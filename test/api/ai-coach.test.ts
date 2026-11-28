@@ -5,7 +5,7 @@ import { apiApp } from "../../src/api";
 import { MAX_TOOL_ROUNDS, STOP_MESSAGES } from "../../src/ai/coach";
 import { COACH_INSTRUCTIONS } from "../../src/ai/coach-prompt";
 import { INSTRUCTIONS } from "../../src/ai/mcp";
-import { FAKE_REPLY_CHUNKS, anthropic, gemini, openai, sseEvents } from "../../src/ai/providers";
+import { FAKE_REPLY_CHUNKS, GEMINI_FALLBACKS, anthropic, gemini, openai, sseEvents } from "../../src/ai/providers";
 import { TOOLS } from "../../src/ai/tools";
 import type { AppContext } from "../../src/types";
 import { ANTHROPIC_KEYS, GEMINI_KEYS, OPENAI_KEYS } from "../ai-coach-mock";
@@ -317,6 +317,64 @@ describe("the loop, on Google's Gemini API", () => {
     expect(region.body.error).toContain("free tier isn't available");
     const down = await coach(token, ask("hello"), { provider: "gemini", key: GEMINI_KEYS.down });
     expect(down.status).toBe(502);
+    expect(down.body.error).toBe(`Gemini's ${gemini.defaultModel} is overloaded right now — try again in a minute, or pick another model in Settings`);
+  });
+
+  it("falls back to the next model when the chosen one is overloaded, and says which answered", async () => {
+    const { token } = await signedInProUser();
+    const res = await coach(token, ask("hello"), { provider: "gemini", key: GEMINI_KEYS.busy });
+    expect(res.status).toBe(200);
+    expect(res.text).toContain("ECHO");
+    expect(res.done).toEqual({ stop: "end", model: GEMINI_FALLBACKS[0] });
+  });
+
+  it("moves on from a model whose quota is spent, and names the daily limit when none answers", async () => {
+    const { token } = await signedInProUser();
+    const res = await coach(token, ask("hello"), { provider: "gemini", key: GEMINI_KEYS.spent });
+    expect(res.done).toEqual({ stop: "end", model: GEMINI_FALLBACKS[0] });
+    const none = await coach(token, ask("hello"), { provider: "gemini", key: GEMINI_KEYS.spentAll });
+    expect(none.status).toBe(429);
+    expect(none.headers.get("Retry-After")).toBe("55524");
+    expect(none.body.error).toBe(
+      `your Google account has used today's free Gemini allowance for ${gemini.defaultModel} — pick another model in Settings, enable billing in Google AI Studio, or try again tomorrow`
+    );
+  });
+
+  it("stops waiting for a model that never answers, and retries a later round on the model that did", async () => {
+    const asked: string[] = [];
+    const frame = (parts: object[]) => `data: ${JSON.stringify({ candidates: [{ content: { role: "model", parts }, finishReason: "STOP" }] })}\n\n`;
+    let failNext = false;
+    const convo = gemini.start({
+      key: GEMINI_KEYS.ok,
+      model: gemini.defaultModel,
+      system: "s",
+      messages: [{ role: "user", content: "hello" }],
+      tools: [],
+      context: {},
+      openTimeoutMs: 20,
+      fetch: (url, init) => {
+        const model = /models\/([^:]+):/.exec(url)![1];
+        asked.push(model);
+        // Google holding the connection open and saying nothing.
+        if (model === gemini.defaultModel)
+          return new Promise((_, reject) => init.signal!.addEventListener("abort", () => reject(new Error("aborted"))));
+        if (failNext) {
+          failNext = false;
+          return Promise.resolve(new Response("{}", { status: 503 }));
+        }
+        const round = JSON.parse(String(init.body)).contents.length;
+        return Promise.resolve(new Response(frame(round === 1 ? [{ functionCall: { name: "get_profile", args: {} } }] : [{ text: "done" }])));
+      },
+    });
+    const first = await (await convo.request())(() => {});
+    expect(first.stop).toBe("tools");
+    expect(convo.model!()).toBe(GEMINI_FALLBACKS[0]);
+    convo.addResults([{ call: first.calls[0], text: "{}", isError: false }]);
+    failNext = true;
+    let text = "";
+    expect((await (await convo.request())((d) => void (text += d))).stop).toBe("end");
+    expect(text).toBe("done");
+    expect(asked).toEqual([gemini.defaultModel, GEMINI_FALLBACKS[0], GEMINI_FALLBACKS[0], GEMINI_FALLBACKS[0]]);
   });
 
   it("verifies a key against the account's chat models, and takes one of them", async () => {
