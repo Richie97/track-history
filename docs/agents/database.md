@@ -44,7 +44,7 @@ Catalog rows are matched **by name** in every later migration (`0026`, `0040`, `
 
 `0039_lap_shares.sql` (NS-56) adds `item_shares.lap_id` and `lap_b_id` (both cascading from `laps`) for the lap and two-lap-comparison kinds, and **drops and re-creates the session index** with `AND lap_id IS NULL` — a lap's row fills `session_id` too — beside new partial unique indexes on `(lap_id)` and `(lap_id, lap_b_id)`; the pair is ordered, so A against B and B against A are two links.
 
-`0043_wrapped_images.sql` (NS-36, #155) adds `wrapped_images` — `(user_id, year)` primary key, `image` (a 1200×630 JPEG `BLOB`, capped at 400 KB by the route) and `updated_at` in ms, written by the upsert in `PUT /api/wrapped/:year/image` rather than a trigger, since it doubles as the `og:image` URL's cache-buster. The season's link-preview poster, uploaded by the owner's browser. In D1 and not R2 so that `ON DELETE CASCADE` from `users` is the whole of its cleanup — no tombstone, no sweep. D1 hands the blob back as an array of byte values, which the share route turns into bytes.
+`0043_wrapped_images.sql` (NS-36, #155) adds `wrapped_images` — `(user_id, year)` primary key, `image` (a 1200×630 JPEG `BLOB`, capped at 400 KB by the route) and `updated_at` in ms, written by the upsert in `PUT /api/wrapped/:year/image` rather than a trigger, since it doubles as the `og:image` URL's cache-buster. The season's link-preview poster, uploaded by whichever of the owner's clients opened the season (the browser, or either phone app). In D1 and not R2 so that `ON DELETE CASCADE` from `users` is the whole of its cleanup — no tombstone, no sweep. D1 hands the blob back as an array of byte values, which the share route turns into bytes.
 
 `0034_stripe.sql` (NS-49)
 

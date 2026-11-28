@@ -147,4 +147,48 @@ public object WrappedStory {
         val who = if (share) "${data.name?.takeIf { it.isNotEmpty() } ?: "A driver"}'s" else "My"
         return Poster("$who ${data.year} Track Evolution", headline, rows)
     }
+
+    // ---- The link preview (#155) -------------------------------------------
+
+    /**
+     * The lines the share link's preview image draws — what `previewBlob` in
+     * `public/js/wrapped-image.js` hands to its canvas. The *public* poster:
+     * `pro` dropped, so the tire row can never appear on a page that never
+     * carries one, and in the third person.
+     */
+    public fun previewLines(data: Wrapped, units: UnitSystem): Poster =
+        posterLines(data.copy(pro = null), units, share = true)
+
+    /**
+     * What the preview image would say, as one string: the upload is skipped
+     * while this is what this device last sent. The web's
+     * `JSON.stringify(posterLines(…))`, character for character.
+     */
+    public fun previewSignature(data: Wrapped, units: UnitSystem): String {
+        val p = previewLines(data, units)
+        fun list(items: List<String>) = items.joinToString(",", "[", "]") { jsonString(it) }
+        val rows = p.rows.joinToString(",") { list(listOf(it.first, it.second)) }
+        return "{\"title\":${jsonString(p.title)},\"headline\":${list(p.headline)},\"rows\":[$rows]}"
+    }
+
+    /**
+     * One string as `JSON.stringify` writes it: quotes, backslashes and control
+     * characters escaped, everything else as it is.
+     */
+    internal fun jsonString(s: String): String = buildString {
+        append('"')
+        for (ch in s) {
+            when (ch) {
+                '"' -> append("\\\"")
+                '\\' -> append("\\\\")
+                '\b' -> append("\\b")
+                '\u000C' -> append("\\f")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                else -> if (ch.code < 0x20) append("\\u").append(ch.code.toString(16).padStart(4, '0')) else append(ch)
+            }
+        }
+        append('"')
+    }
 }

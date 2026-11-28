@@ -35,6 +35,13 @@ struct WrappedStoryTests {
         var data: Wrapped
         var cards: [CardCase]
         var poster: Posters
+        var preview: Preview
+    }
+
+    struct Preview: Decodable {
+        struct Signature: Decodable { var imperial: String; var metric: String }
+        var lines: PosterCase
+        var signature: Signature
     }
 
     struct DaysCase: Decodable { var d: Double; var expected: String }
@@ -79,6 +86,19 @@ struct WrappedStoryTests {
             let actual = cards.map { CardCase(kind: $0.kind.rawValue, locked: $0.locked ? true : nil) }
             #expect(actual == s.cards, "\(s.name)")
         }
+    }
+
+    @Test func theLinkPreviewMatchesTheWebImplementation() throws {
+        for s in try fixture().seasons {
+            #expect(poster(WrappedStory.previewLines(s.data, .imperial)) == s.preview.lines, "\(s.name) lines")
+            #expect(WrappedStory.previewSignature(s.data, .imperial) == s.preview.signature.imperial, "\(s.name) imperial")
+            #expect(WrappedStory.previewSignature(s.data, .metric) == s.preview.signature.metric, "\(s.name) metric")
+        }
+    }
+
+    /// A track name is the driver's own words; the signature must survive them.
+    @Test func theSignatureEscapesLikeJSONStringify() {
+        #expect(WrappedStory.jsonString("a \"b\" c\\d/e\n\u{01}é−") == "\"a \\\"b\\\" c\\\\d/e\\n\\u0001é−\"")
     }
 
     @Test func posterLinesMatchTheWebImplementation() throws {

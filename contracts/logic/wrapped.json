@@ -1,5 +1,5 @@
 {
-  "description": "Season Wrapped's presentation rules from public/js/wrapped.js: the dashboard hero's window (wrappedSeason), the card list with its skip and locked rules (wrappedCards — `locked` only on the two Pro cards when `pro` is null, and no Pro card at all when the key is absent), and the poster's words (posterLines) in both unit systems, owner and shared. Both native ports (WrappedStory) assert equality with it. Regenerate with `npm run contracts:logic`; never hand-edit.",
+  "description": "Season Wrapped's presentation rules from public/js/wrapped.js: the dashboard hero's window (wrappedSeason), the card list with its skip and locked rules (wrappedCards — `locked` only on the two Pro cards when `pro` is null, and no Pro card at all when the key is absent), and the poster's words (posterLines) in both unit systems, owner and shared, plus the link preview's lines and its skip-the-upload signature (previewSignature, public/js/wrapped-image.js). Both native ports (WrappedStory) assert equality with it. Regenerate with `npm run contracts:logic`; never hand-edit.",
   "source": "public/js/wrapped.js",
   "season": [
     {
@@ -198,6 +198,35 @@
             ]
           ]
         }
+      },
+      "preview": {
+        "lines": {
+          "title": "Eric's 2026 Track Evolution",
+          "headline": [
+            "14 track days",
+            "6 tracks",
+            "1,923 laps",
+            "4,281 track miles"
+          ],
+          "rows": [
+            [
+              "Most driven",
+              "Virginia International Raceway (Full)"
+            ],
+            [
+              "Biggest improvement",
+              "Summit Point (Main Circuit), −4.83 s"
+            ],
+            [
+              "Fastest lap",
+              "Virginia International Raceway (Full), 2:00.03"
+            ]
+          ]
+        },
+        "signature": {
+          "imperial": "{\"title\":\"Eric's 2026 Track Evolution\",\"headline\":[\"14 track days\",\"6 tracks\",\"1,923 laps\",\"4,281 track miles\"],\"rows\":[[\"Most driven\",\"Virginia International Raceway (Full)\"],[\"Biggest improvement\",\"Summit Point (Main Circuit), −4.83 s\"],[\"Fastest lap\",\"Virginia International Raceway (Full), 2:00.03\"]]}",
+          "metric": "{\"title\":\"Eric's 2026 Track Evolution\",\"headline\":[\"14 track days\",\"6 tracks\",\"1,923 laps\",\"6,890 track km\"],\"rows\":[[\"Most driven\",\"Virginia International Raceway (Full)\"],[\"Biggest improvement\",\"Summit Point (Main Circuit), −4.83 s\"],[\"Fastest lap\",\"Virginia International Raceway (Full), 2:00.03\"]]}"
+        }
       }
     },
     {
@@ -388,6 +417,35 @@
             ]
           ]
         }
+      },
+      "preview": {
+        "lines": {
+          "title": "Eric's 2026 Track Evolution",
+          "headline": [
+            "14 track days",
+            "6 tracks",
+            "1,923 laps",
+            "4,281 track miles"
+          ],
+          "rows": [
+            [
+              "Most driven",
+              "Virginia International Raceway (Full)"
+            ],
+            [
+              "Biggest improvement",
+              "Summit Point (Main Circuit), −4.83 s"
+            ],
+            [
+              "Fastest lap",
+              "Virginia International Raceway (Full), 2:00.03"
+            ]
+          ]
+        },
+        "signature": {
+          "imperial": "{\"title\":\"Eric's 2026 Track Evolution\",\"headline\":[\"14 track days\",\"6 tracks\",\"1,923 laps\",\"4,281 track miles\"],\"rows\":[[\"Most driven\",\"Virginia International Raceway (Full)\"],[\"Biggest improvement\",\"Summit Point (Main Circuit), −4.83 s\"],[\"Fastest lap\",\"Virginia International Raceway (Full), 2:00.03\"]]}",
+          "metric": "{\"title\":\"Eric's 2026 Track Evolution\",\"headline\":[\"14 track days\",\"6 tracks\",\"1,923 laps\",\"6,890 track km\"],\"rows\":[[\"Most driven\",\"Virginia International Raceway (Full)\"],[\"Biggest improvement\",\"Summit Point (Main Circuit), −4.83 s\"],[\"Fastest lap\",\"Virginia International Raceway (Full), 2:00.03\"]]}"
+        }
       }
     },
     {
@@ -569,6 +627,35 @@
             ]
           ]
         }
+      },
+      "preview": {
+        "lines": {
+          "title": "Eric's 2026 Track Evolution",
+          "headline": [
+            "14 track days",
+            "6 tracks",
+            "1,923 laps",
+            "4,281 track miles"
+          ],
+          "rows": [
+            [
+              "Most driven",
+              "Virginia International Raceway (Full)"
+            ],
+            [
+              "Biggest improvement",
+              "Summit Point (Main Circuit), −4.83 s"
+            ],
+            [
+              "Fastest lap",
+              "Virginia International Raceway (Full), 2:00.03"
+            ]
+          ]
+        },
+        "signature": {
+          "imperial": "{\"title\":\"Eric's 2026 Track Evolution\",\"headline\":[\"14 track days\",\"6 tracks\",\"1,923 laps\",\"4,281 track miles\"],\"rows\":[[\"Most driven\",\"Virginia International Raceway (Full)\"],[\"Biggest improvement\",\"Summit Point (Main Circuit), −4.83 s\"],[\"Fastest lap\",\"Virginia International Raceway (Full), 2:00.03\"]]}",
+          "metric": "{\"title\":\"Eric's 2026 Track Evolution\",\"headline\":[\"14 track days\",\"6 tracks\",\"1,923 laps\",\"6,890 track km\"],\"rows\":[[\"Most driven\",\"Virginia International Raceway (Full)\"],[\"Biggest improvement\",\"Summit Point (Main Circuit), −4.83 s\"],[\"Fastest lap\",\"Virginia International Raceway (Full), 2:00.03\"]]}"
+        }
       }
     },
     {
@@ -728,6 +815,35 @@
             ]
           ]
         }
+      },
+      "preview": {
+        "lines": {
+          "title": "Eric's 2026 Track Evolution",
+          "headline": [
+            "14 track days",
+            "6 tracks",
+            "1,923 laps",
+            "4,281 track miles"
+          ],
+          "rows": [
+            [
+              "Most driven",
+              "Virginia International Raceway (Full)"
+            ],
+            [
+              "Biggest improvement",
+              "Summit Point (Main Circuit), −4.83 s"
+            ],
+            [
+              "Fastest lap",
+              "Virginia International Raceway (Full), 2:00.03"
+            ]
+          ]
+        },
+        "signature": {
+          "imperial": "{\"title\":\"Eric's 2026 Track Evolution\",\"headline\":[\"14 track days\",\"6 tracks\",\"1,923 laps\",\"4,281 track miles\"],\"rows\":[[\"Most driven\",\"Virginia International Raceway (Full)\"],[\"Biggest improvement\",\"Summit Point (Main Circuit), −4.83 s\"],[\"Fastest lap\",\"Virginia International Raceway (Full), 2:00.03\"]]}",
+          "metric": "{\"title\":\"Eric's 2026 Track Evolution\",\"headline\":[\"14 track days\",\"6 tracks\",\"1,923 laps\",\"6,890 track km\"],\"rows\":[[\"Most driven\",\"Virginia International Raceway (Full)\"],[\"Biggest improvement\",\"Summit Point (Main Circuit), −4.83 s\"],[\"Fastest lap\",\"Virginia International Raceway (Full), 2:00.03\"]]}"
+        }
       }
     },
     {
@@ -883,6 +999,35 @@
             ]
           ]
         }
+      },
+      "preview": {
+        "lines": {
+          "title": "Eric's 2026 Track Evolution",
+          "headline": [
+            "14 track days",
+            "6 tracks",
+            "1,923 laps",
+            "4,281 track miles"
+          ],
+          "rows": [
+            [
+              "Most driven",
+              "Virginia International Raceway (Full)"
+            ],
+            [
+              "Biggest improvement",
+              "Summit Point (Main Circuit), −4.83 s"
+            ],
+            [
+              "Fastest lap",
+              "Virginia International Raceway (Full), 2:00.03"
+            ]
+          ]
+        },
+        "signature": {
+          "imperial": "{\"title\":\"Eric's 2026 Track Evolution\",\"headline\":[\"14 track days\",\"6 tracks\",\"1,923 laps\",\"4,281 track miles\"],\"rows\":[[\"Most driven\",\"Virginia International Raceway (Full)\"],[\"Biggest improvement\",\"Summit Point (Main Circuit), −4.83 s\"],[\"Fastest lap\",\"Virginia International Raceway (Full), 2:00.03\"]]}",
+          "metric": "{\"title\":\"Eric's 2026 Track Evolution\",\"headline\":[\"14 track days\",\"6 tracks\",\"1,923 laps\",\"6,890 track km\"],\"rows\":[[\"Most driven\",\"Virginia International Raceway (Full)\"],[\"Biggest improvement\",\"Summit Point (Main Circuit), −4.83 s\"],[\"Fastest lap\",\"Virginia International Raceway (Full), 2:00.03\"]]}"
+        }
       }
     },
     {
@@ -984,6 +1129,26 @@
               "Home Circuit"
             ]
           ]
+        }
+      },
+      "preview": {
+        "lines": {
+          "title": "A driver's 2026 Track Evolution",
+          "headline": [
+            "0.5 track days",
+            "1 track",
+            "1 lap"
+          ],
+          "rows": [
+            [
+              "Most driven",
+              "Home Circuit"
+            ]
+          ]
+        },
+        "signature": {
+          "imperial": "{\"title\":\"A driver's 2026 Track Evolution\",\"headline\":[\"0.5 track days\",\"1 track\",\"1 lap\"],\"rows\":[[\"Most driven\",\"Home Circuit\"]]}",
+          "metric": "{\"title\":\"A driver's 2026 Track Evolution\",\"headline\":[\"0.5 track days\",\"1 track\",\"1 lap\"],\"rows\":[[\"Most driven\",\"Home Circuit\"]]}"
         }
       }
     },
@@ -1148,6 +1313,35 @@
               "Virginia International Raceway (Full), 2:00.03"
             ]
           ]
+        }
+      },
+      "preview": {
+        "lines": {
+          "title": "Eric's 2026 Track Evolution",
+          "headline": [
+            "14 track days",
+            "6 tracks",
+            "1,923 laps",
+            "4,281 track miles"
+          ],
+          "rows": [
+            [
+              "Most driven",
+              "Virginia International Raceway (Full)"
+            ],
+            [
+              "Biggest improvement",
+              "Home Circuit, −3.00 s"
+            ],
+            [
+              "Fastest lap",
+              "Virginia International Raceway (Full), 2:00.03"
+            ]
+          ]
+        },
+        "signature": {
+          "imperial": "{\"title\":\"Eric's 2026 Track Evolution\",\"headline\":[\"14 track days\",\"6 tracks\",\"1,923 laps\",\"4,281 track miles\"],\"rows\":[[\"Most driven\",\"Virginia International Raceway (Full)\"],[\"Biggest improvement\",\"Home Circuit, −3.00 s\"],[\"Fastest lap\",\"Virginia International Raceway (Full), 2:00.03\"]]}",
+          "metric": "{\"title\":\"Eric's 2026 Track Evolution\",\"headline\":[\"14 track days\",\"6 tracks\",\"1,923 laps\",\"6,890 track km\"],\"rows\":[[\"Most driven\",\"Virginia International Raceway (Full)\"],[\"Biggest improvement\",\"Home Circuit, −3.00 s\"],[\"Fastest lap\",\"Virginia International Raceway (Full), 2:00.03\"]]}"
         }
       }
     }

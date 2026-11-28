@@ -67,6 +67,26 @@ struct APIClientTests {
         }
     }
 
+    @Test func theSeasonsLinkPreviewImageIsSentAsAJPEG() async throws {
+        let seen = Recorder()
+        let api = client { request in
+            seen.record(request)
+            if request.url?.path.hasSuffix("/2026/image") == true { return (200, Data(#"{"ok":true}"#.utf8)) }
+            return (404, Data(#"{"error":"no events in 1999"}"#.utf8))
+        }
+        try await api.putWrappedImage(year: 2026, jpeg: Data([0xFF, 0xD8, 1, 2, 3]))
+        #expect(seen.last?.httpMethod == "PUT")
+        #expect(seen.last?.url?.absoluteString == "https://example.test/api/wrapped/2026/image")
+        #expect(seen.last?.value(forHTTPHeaderField: "Content-Type") == "image/jpeg")
+        #expect(seen.last?.value(forHTTPHeaderField: "Authorization") != nil)
+        do {
+            try await api.putWrappedImage(year: 1999, jpeg: Data([0xFF, 0xD8]))
+            Issue.record("a year with no track days must throw")
+        } catch let error as APIError {
+            #expect(error.status == 404)
+        }
+    }
+
     @Test func thePublicSharePageIsFetchedWithoutAToken() async throws {
         let seen = Recorder()
         let api = client { request in

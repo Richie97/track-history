@@ -79,6 +79,7 @@ import io.ktor.http.ContentDisposition
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.content.TextContent
 import io.ktor.http.contentType
@@ -991,6 +992,19 @@ public class ApiClient private constructor(
      */
     public suspend fun wrapped(year: Int): Wrapped =
         get("/wrapped/$year", Wrapped.serializer())
+
+    /**
+     * The season's link-preview image (#155): the 1200×630 poster as a JPEG,
+     * which the share page then names as its `og:image`. Free, like the share.
+     * Straight to the transport, past the offline layer: a picture is not
+     * something to queue and replay — the next visit to the story sends it —
+     * and never for a coach reading a student, whose share link it isn't.
+     */
+    public suspend fun putWrappedImage(year: Int, jpeg: ByteArray) {
+        ownOnly()
+        val (status, text) = rawSendContent("PUT", "/wrapped/$year/image", ByteArrayContent(jpeg, ContentType.Image.JPEG))
+        if (status !in 200..299) throw ApiException.from(status, text)
+    }
 
     /**
      * One shared leaderboard lap, opened from a row whose `lapId` is non-null

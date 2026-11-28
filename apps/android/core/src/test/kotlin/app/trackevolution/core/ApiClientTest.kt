@@ -132,6 +132,23 @@ class ApiClientTest {
         assertEquals("no events in 1999", empty.message)
     }
 
+    @Test
+    fun `sends the season's link-preview image as a JPEG, past the offline layer`() = runTest {
+        val api = client { request ->
+            if (request.url.encodedPath.endsWith("/2026/image")) respondJson("""{"ok":true}""")
+            else respondJson("""{"error":"no events in 1999"}""", HttpStatusCode.NotFound)
+        }
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2, 3)
+        api.putWrappedImage(2026, jpeg)
+        val sent = recorded.single()
+        assertEquals("PUT", sent.method.value)
+        assertEquals("https://example.test/api/wrapped/2026/image", sent.url.toString())
+        assertEquals("image/jpeg", sent.body.contentType.toString())
+        assertEquals("Bearer tok", sent.headers["Authorization"])
+        assertTrue(jpeg.contentEquals((sent.body as io.ktor.http.content.ByteArrayContent).bytes()))
+        assertEquals(404, assertThrows<ApiException> { api.putWrappedImage(1999, jpeg) }.status)
+    }
+
     // ---- Error mapping ----------------------------------------------------
 
     @Test
