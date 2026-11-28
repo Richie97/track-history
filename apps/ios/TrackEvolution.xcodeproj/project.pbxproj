@@ -73,6 +73,7 @@
 		79DB087EDD43CCC5CE9D378E /* ProgressChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41D9EC7D2504A9022D639B5C /* ProgressChart.swift */; };
 		7B49A6D31F7C9CF7C5D56FC6 /* CoachingScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEA2FA46EA9E691B024C2097 /* CoachingScreen.swift */; };
 		7D8383BD1872AF68D53716DD /* DebugImportFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFC506BB6A47DA40FDE9F249 /* DebugImportFixture.swift */; };
+		7E3880BDC64E9AC8F2080396 /* WrappedPreviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6CA99C23BF660381E5F2EE7 /* WrappedPreviewTests.swift */; };
 		83821546D274D664B88FFDE0 /* LapStageDemo.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5A80C4599B1CD3194472490 /* LapStageDemo.swift */; };
 		8942CFCB809A0BD25305A821 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 490360DEB9D237C16354DD63 /* Components.swift */; };
 		8956AB4D920BC0AFC8FFE7C4 /* ChecklistTemplateUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CE53488843E1D73126026F6 /* ChecklistTemplateUITests.swift */; };
@@ -140,6 +141,7 @@
 		F87B8589AAC23215D4995227 /* DevServerSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA9909D90A12012D6F62C72B /* DevServerSignIn.swift */; };
 		F8BF1DC67E401FF5B97B9614 /* CompareLapsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EBA185EA22E05A952A0F1AD /* CompareLapsScreen.swift */; };
 		F903D5D339EABBC96E51A877 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D10939598E67F796CA22FCE3 /* Assets.xcassets */; };
+		FAEAF725BCAE534B04E66D1E /* WrappedPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC05A00E56538858DFD01C9D /* WrappedPreview.swift */; };
 		FE1DBD9FE6647218B6AEB845 /* ReviewScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12317D03A02B7DF755F9A335 /* ReviewScreen.swift */; };
 		FE2FF5815321210450E62E5B /* PushController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D5496448608B705525659F2 /* PushController.swift */; };
 /* End PBXBuildFile section */
@@ -263,6 +265,7 @@
 		B3D113641EFB7147F63686D3 /* TrackMapScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackMapScreen.swift; sourceTree = "<group>"; };
 		B3FF04EE56EF96EE2E8F5283 /* PaywallSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallSheet.swift; sourceTree = "<group>"; };
 		B4630A11194CA0906744BD96 /* TrackEvolutionUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TrackEvolutionUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B6CA99C23BF660381E5F2EE7 /* WrappedPreviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WrappedPreviewTests.swift; sourceTree = "<group>"; };
 		B84545EEFA513CC785A84F2E /* RecordingScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingScreen.swift; sourceTree = "<group>"; };
 		B8DBFF02978726AA4E08D545 /* LayoutClassTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LayoutClassTests.swift; sourceTree = "<group>"; };
 		B94370814D6F989DAC6AD7C6 /* FrictionCircle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrictionCircle.swift; sourceTree = "<group>"; };
@@ -284,6 +287,7 @@
 		D358F4274F4336277BF03823 /* StageLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StageLayout.swift; sourceTree = "<group>"; };
 		DA978A264D14BAB2CBE1D837 /* CoachingRoutesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachingRoutesTests.swift; sourceTree = "<group>"; };
 		DB86532EC2352982F4BBBF83 /* ItemShareTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemShareTests.swift; sourceTree = "<group>"; };
+		DC05A00E56538858DFD01C9D /* WrappedPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WrappedPreview.swift; sourceTree = "<group>"; };
 		DE19F08670203224D23A5F6F /* GarageViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GarageViews.swift; sourceTree = "<group>"; };
 		DF458BC0BC4540AA03653819 /* TrackEvolutionApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackEvolutionApp.swift; sourceTree = "<group>"; };
 		DF71BFD1447FEAD3D7528461 /* LocationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationService.swift; sourceTree = "<group>"; };
@@ -394,6 +398,7 @@
 				B3D113641EFB7147F63686D3 /* TrackMapScreen.swift */,
 				6C37B0DDB941D4C18A32BA87 /* TrackScreen.swift */,
 				CE140B76E79AB433F9FA1E96 /* VehicleScreen.swift */,
+				DC05A00E56538858DFD01C9D /* WrappedPreview.swift */,
 				FF9570CFC110307BABC907C9 /* WrappedScreen.swift */,
 				2A3C2DC76F19E2E03698D46A /* YouTubeUpload.swift */,
 			);
@@ -475,6 +480,7 @@
 				15CB5BD5A978768E69931470 /* SetupNotebookTests.swift */,
 				FCE2F6B38983A3D79840630E /* StageContinuityTests.swift */,
 				24D9BCE7CA1674A655852C55 /* StageLayoutTests.swift */,
+				B6CA99C23BF660381E5F2EE7 /* WrappedPreviewTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -865,6 +871,7 @@
 				0C6C6E94CEE1F31E72BB6A12 /* TrackScreen.swift in Sources */,
 				34446D1A60916C974D7DCF59 /* Typography.swift in Sources */,
 				49A0B66026E0F7DC363FFBA6 /* VehicleScreen.swift in Sources */,
+				FAEAF725BCAE534B04E66D1E /* WrappedPreview.swift in Sources */,
 				16F76D3ABFB5F0B3629DEE17 /* WrappedScreen.swift in Sources */,
 				058BB8ECDAD1E4FD37EF8440 /* YouTubeUpload.swift in Sources */,
 			);
@@ -891,6 +898,7 @@
 				EBE358C8B49D452A68EEE40E /* SetupNotebookTests.swift in Sources */,
 				CB5BE31C3FC1F59277D16225 /* StageContinuityTests.swift in Sources */,
 				5EF9C64FB364CB3642ED4988 /* StageLayoutTests.swift in Sources */,
+				7E3880BDC64E9AC8F2080396 /* WrappedPreviewTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

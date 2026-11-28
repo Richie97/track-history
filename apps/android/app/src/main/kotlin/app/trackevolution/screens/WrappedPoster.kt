@@ -67,7 +67,18 @@ object WrappedPoster {
         context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }
 
-    fun draw(context: Context, data: Wrapped, units: UnitSystem, dark: Boolean, wide: Boolean): Bitmap {
+    /**
+     * [lines] are the words to draw when they aren't the owner's own — the link
+     * preview's public, third-person ones ([WrappedPreview]). Wide only.
+     */
+    fun draw(
+        context: Context,
+        data: Wrapped,
+        units: UnitSystem,
+        dark: Boolean,
+        wide: Boolean,
+        lines: WrappedStory.Poster? = null,
+    ): Bitmap {
         val c = if (dark) DarkTrackColors else LightTrackColors
         val w = if (wide) WIDE_W else STORY_W
         val h = if (wide) WIDE_H else STORY_H
@@ -75,7 +86,7 @@ object WrappedPoster {
         val canvas = Canvas(bitmap)
         val fonts = Fonts(context)
         background(canvas, w, h, c)
-        if (wide) drawWide(canvas, data, units, c, fonts) else drawStory(canvas, data, units, c, fonts)
+        if (wide) drawWide(canvas, lines ?: WrappedStory.posterLines(data, units), c, fonts) else drawStory(canvas, data, units, c, fonts)
         return bitmap
     }
 
@@ -192,11 +203,10 @@ object WrappedPoster {
         canvas.drawText("trackevolution.app", pad, h - pad, paint(f, 36f, 500, c.textMuted.toArgb()))
     }
 
-    private fun drawWide(canvas: Canvas, data: Wrapped, units: UnitSystem, c: TrackColors, f: Fonts) {
+    private fun drawWide(canvas: Canvas, p: WrappedStory.Poster, c: TrackColors, f: Fonts) {
         val w = WIDE_W.toFloat()
         val h = WIDE_H.toFloat()
         val pad = 64f
-        val p = WrappedStory.posterLines(data, units)
         mark(canvas, pad, pad, 52f, c)
         canvas.drawText("Track Evolution", pad + 70f, pad + 36f, paint(f, 28f, 600, c.textStrong.toArgb()))
         val leftW = 560f

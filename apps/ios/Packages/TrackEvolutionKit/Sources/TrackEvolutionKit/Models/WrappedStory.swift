@@ -165,4 +165,51 @@ public enum WrappedStory {
         let who = share ? "\(data.name.flatMap { $0.isEmpty ? nil : $0 } ?? "A driver")'s" : "My"
         return Poster(title: "\(who) \(data.year) Track Evolution", headline: headline, rows: rows)
     }
+
+    // MARK: - The link preview (#155)
+
+    /// The lines the share link's preview image draws — what `previewBlob` in
+    /// `public/js/wrapped-image.js` hands to its canvas. The *public* poster:
+    /// `pro` dropped, so the tire row can never appear on a page that never
+    /// carries one, and in the third person.
+    public static func previewLines(_ data: Wrapped, _ units: UnitSystem) -> Poster {
+        var open = data
+        open.pro = nil
+        return posterLines(open, units, share: true)
+    }
+
+    /// What the preview image would say, as one string: the upload is skipped
+    /// while this is what this device last sent. The web's
+    /// `JSON.stringify(posterLines(…))`, character for character — written out
+    /// by hand because `JSONEncoder` orders keys and escapes `/` its own way.
+    public static func previewSignature(_ data: Wrapped, _ units: UnitSystem) -> String {
+        let p = previewLines(data, units)
+        let list = { (items: [String]) in "[" + items.map(jsonString).joined(separator: ",") + "]" }
+        return "{\"title\":\(jsonString(p.title)),\"headline\":\(list(p.headline)),\"rows\":[\(p.rows.map(list).joined(separator: ","))]}"
+    }
+
+    /// One string as `JSON.stringify` writes it: quotes, backslashes and
+    /// control characters escaped, everything else as it is.
+    static func jsonString(_ s: String) -> String {
+        var out = "\""
+        for u in s.unicodeScalars {
+            switch u {
+            case "\"": out += "\\\""
+            case "\\": out += "\\\\"
+            case "\u{08}": out += "\\b"
+            case "\u{0C}": out += "\\f"
+            case "\n": out += "\\n"
+            case "\r": out += "\\r"
+            case "\t": out += "\\t"
+            default:
+                if u.value < 0x20 {
+                    let hex = String(u.value, radix: 16)
+                    out += "\\u" + String(repeating: "0", count: 4 - hex.count) + hex
+                } else {
+                    out.unicodeScalars.append(u)
+                }
+            }
+        }
+        return out + "\""
+    }
 }

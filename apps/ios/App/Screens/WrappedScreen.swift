@@ -17,6 +17,7 @@ struct WrappedScreen: View {
     let year: Int
 
     @Environment(AuthController.self) private var auth
+    @Environment(\.unitSystem) private var units
     @State private var model: WrappedModel?
 
     /// A season that is over has had its chance; only this year and later can
@@ -61,6 +62,11 @@ struct WrappedScreen: View {
                     )
                     // A new year is a new story, from its cover.
                     .id(data.year)
+                    // The share link's preview image (#155), once per season
+                    // opened; it sends nothing without a share link.
+                    .task(id: data.year) {
+                        await WrappedPreview.send(data, units: units, slug: auth.me?.user.shareSlug, api: auth.api)
+                    }
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -662,9 +668,12 @@ struct WrappedPosterImage: View {
     let data: Wrapped
     let units: UnitSystem
     let wide: Bool
+    /// The lines to draw when they aren't the owner's own — the link preview's
+    /// public, third-person ones (`WrappedPreview`).
+    var lines: WrappedStory.Poster?
 
     var body: some View {
-        let p = WrappedStory.posterLines(data, units)
+        let p = lines ?? WrappedStory.posterLines(data, units)
         Group {
             if wide { wideLayout(p) } else { storyLayout(p) }
         }

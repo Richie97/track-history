@@ -473,8 +473,13 @@ Features added after the rewrite shipped, and where they landed:
   server-side choice promised — an endpoint client (`wrapped(year)`), a screen,
   and the one pure layer ported as `WrappedStory` (the reveal window, the card
   list with its locked/skipped rules, the poster's words), pinned by
-  `contracts/logic/wrapped.json`. The public share page and its link preview
-  stay web: a shared season is a URL, and the web is where a URL lands.
+  `contracts/logic/wrapped.json`. The public share page stays web: a shared
+  season is a URL, and the web is where a URL lands. Its link-preview *image*
+  does not (2026-11, #155): the picture is uploaded by the client that opens
+  the season, so a driver who only has the phone would share a link with the
+  brand card for ever — both apps draw and send it too (`WrappedPreview`, with
+  `previewLines` / `previewSignature` in `WrappedStory`, pinned by the same
+  fixture).
 - **Lap detail** (2026-09, [#267](https://github.com/Richie97/track-history/issues/267)
   iOS, [#268](https://github.com/Richie97/track-history/issues/268) Android) —
   **native only, by design.** On the phones every lap row on the event page

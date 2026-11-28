@@ -289,6 +289,27 @@ public actor APIClient {
         try await get("/wrapped/\(year)", as: Wrapped.self)
     }
 
+    /// The season's link-preview image (#155): the 1200×630 poster as a JPEG,
+    /// which the share page then names as its `og:image`. Free, like the share.
+    /// Straight to the transport, past the offline layer: a picture is not
+    /// something to queue and replay — the next visit to the story sends it —
+    /// and never for a coach reading a student, whose share link it isn't.
+    public func putWrappedImage(year: Int, jpeg: Data) async throws {
+        guard studentId == nil else { throw APIError.readOnly }
+        let response: (status: Int, data: Data)
+        do {
+            response = try await rawSend(
+                "PUT", "/wrapped/\(year)/image", query: nil, body: jpeg, authenticated: true, prefix: "/api",
+                contentType: "image/jpeg"
+            )
+        } catch {
+            throw APIError.transport(error.localizedDescription)
+        }
+        guard (200..<300).contains(response.status) else {
+            throw APIError.from(status: response.status, body: response.data)
+        }
+    }
+
     /// One shared leaderboard lap, opened from a row whose `lapId` is non-nil
     /// (NS-35). `id` is the viewer's own track — a lap is only reachable from a
     /// track the viewer actually has — and the server re-checks every condition,
@@ -1121,14 +1142,15 @@ public actor APIClient {
         body: Data?,
         authenticated: Bool,
         prefix: String,
-        headers: [String: String] = [:]
+        headers: [String: String] = [:],
+        contentType: String = "application/json"
     ) async throws -> (status: Int, data: Data) {
         var request = URLRequest(url: try url(for: path, query: query, prefix: prefix))
         request.httpMethod = method
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         if let body {
             request.httpBody = body
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue(contentType, forHTTPHeaderField: "Content-Type")
         }
         if authenticated, let token = await tokens.currentToken() {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")

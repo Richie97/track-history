@@ -62,6 +62,25 @@ class WrappedStoryTest {
     }
 
     @Test
+    fun `the link preview matches the web implementation`() {
+        for (s in seasons()) {
+            val name = s["name"]!!.jsonPrimitive.content
+            val preview = s["preview"]!!.jsonObject
+            val signature = preview["signature"]!!.jsonObject
+            val d = data(s)
+            assertEquals(posterOf(preview["lines"]!!.jsonObject), WrappedStory.previewLines(d, UnitSystem.IMPERIAL), "$name lines")
+            assertEquals(signature["imperial"]!!.jsonPrimitive.content, WrappedStory.previewSignature(d, UnitSystem.IMPERIAL), "$name imperial")
+            assertEquals(signature["metric"]!!.jsonPrimitive.content, WrappedStory.previewSignature(d, UnitSystem.METRIC), "$name metric")
+        }
+    }
+
+    /** A track name is the driver's own words; the signature must survive them. */
+    @Test
+    fun `the signature escapes like JSON stringify`() {
+        assertEquals("\"a \\\"b\\\" c\\\\d/e\\n\\u0001é−\"", WrappedStory.jsonString("a \"b\" c\\d/e\n\u0001é−"))
+    }
+
+    @Test
     fun `posterLines match the web implementation`() {
         for (s in seasons()) {
             val name = s["name"]!!.jsonPrimitive.content

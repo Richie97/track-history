@@ -98,6 +98,11 @@ fun WrappedScreen(
     shareUrlFor: (Int) -> String?,
     onClose: () -> Unit,
     onSubscribe: () -> Unit,
+    /**
+     * The share link's preview image (#155), offered each season opened —
+     * [WrappedPreview.send], which sends nothing without a share link.
+     */
+    sendPreview: suspend (Wrapped, UnitSystem) -> Unit = { _, _ -> },
 ) {
     val colors = TrackTheme.colors
     LaunchedEffect(Unit) { if (model.phase == WrappedModel.Phase.Loading) model.load() }
@@ -153,6 +158,8 @@ fun WrappedScreen(
             // Centred and capped at the web's 520–560: a story is a phone-shaped
             // thing, and on a tablet it stays one down the middle.
             is WrappedModel.Phase.Ready -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                val units = LocalUnitSystem.current
+                LaunchedEffect(phase.data.year) { sendPreview(phase.data, units) }
                 WrappedStoryView(
                     data = phase.data,
                     index = model.index,

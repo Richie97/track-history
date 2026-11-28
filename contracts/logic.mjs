@@ -305,6 +305,7 @@ import {
 import { nextDaySheet, nextTimeNote, pressureLoop, recordHotSheet } from "../public/js/health.js";
 import { COST_FIELDS, centsToDollars, dollarsToCents, fmtSpend } from "../public/js/costs.js";
 import { fmtDays, fmtGain, posterLines, trackDistance, wrappedCards, wrappedSeason } from "../public/js/wrapped.js";
+import { previewSignature } from "../public/js/wrapped-image.js";
 import { sessionsToCreate, stagedSummary } from "../public/js/event-form.js";
 import {
   BACKOFF_BASE_MS,
@@ -2565,7 +2566,8 @@ const wrappedFixture = {
     "Season Wrapped's presentation rules from public/js/wrapped.js: the dashboard hero's window " +
     "(wrappedSeason), the card list with its skip and locked rules (wrappedCards — `locked` only on " +
     "the two Pro cards when `pro` is null, and no Pro card at all when the key is absent), and the " +
-    "poster's words (posterLines) in both unit systems, owner and shared. Both native ports " +
+    "poster's words (posterLines) in both unit systems, owner and shared, plus the link preview's " +
+    "lines and its skip-the-upload signature (previewSignature, public/js/wrapped-image.js). Both native ports " +
     "(WrappedStory) assert equality with it. Regenerate with `npm run contracts:logic`; never hand-edit.",
   source: "public/js/wrapped.js",
   season: [
@@ -2579,6 +2581,12 @@ const wrappedFixture = {
       imperial: posterLines(data, "imperial"),
       metric: posterLines(data, "metric"),
       shared: posterLines(data, "imperial", { share: true }),
+    },
+    // The share link's preview image (#155): the lines it draws — the public
+    // poster, so never the Pro tire row — and the string an upload is skipped on.
+    preview: {
+      lines: posterLines({ ...data, pro: null }, "imperial", { share: true }),
+      signature: { imperial: previewSignature(data, "imperial"), metric: previewSignature(data, "metric") },
     },
   })),
   format: {
