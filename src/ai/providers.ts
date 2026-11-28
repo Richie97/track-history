@@ -46,6 +46,8 @@ export type Conversation = {
   // and throws ProviderError otherwise. `final` forbids further tool calls.
   request(opts?: { final?: boolean }): Promise<TurnReader>;
   addResults(outputs: ToolOutput[]): void;
+  // The model that is answering, when it may not be the one asked for.
+  model?(): string;
 };
 
 export type StartOptions = {
@@ -56,6 +58,8 @@ export type StartOptions = {
   tools: ToolSpec[];
   context: CoachContext;
   fetch: FetchLike;
+  // How long to wait for the provider to start answering (tests shorten it).
+  openTimeoutMs?: number;
 };
 
 export type Provider = {
@@ -152,11 +156,21 @@ const unavailable = (name: string) => new ProviderError(502, `${name} is unavail
 // One outbound provider call. A transport failure is theirs being down, and
 // the error object is dropped rather than rethrown: nothing derived from the
 // request (its headers carry the key) leaves this function.
-async function call(name: string, fetchImpl: FetchLike, url: string, init: RequestInit): Promise<Response> {
+//
+// The wait for the provider's status line is bounded: an overloaded provider
+// can hold the connection open and say nothing, and the driver would watch
+// "Thinking…" until something else gave up. The timer covers only that wait —
+// it is cleared once the response has started, so a long stream is never cut.
+const RESPONSE_TIMEOUT_MS = 60_000;
+async function call(name: string, fetchImpl: FetchLike, url: string, init: RequestInit, timeoutMs = RESPONSE_TIMEOUT_MS): Promise<Response> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), timeoutMs);
   try {
-    return await fetchImpl(url, init);
+    return await fetchImpl(url, { ...init, signal: abort.signal });
   } catch {
     throw unavailable(name);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -474,6 +488,16 @@ export const openai: Provider = {
 // Tool schemas go as `parametersJsonSchema` (plain JSON Schema): `parameters`
 // is an OpenAPI subset that refuses `additionalProperties`. Thinking is left
 // at each model's default, since the control differs by model generation.
+//
+// Overload. Google sheds load per model, and hardest on the free tier and the
+// newest model: the request is answered 503 ("high demand") or, as often, not
+// answered at all for a minute or more. So the opening request waits a short
+// while and then moves to the next model in GEMINI_FALLBACKS — a reply from an
+// older Flash beats none — and `done` names the model that answered. A 429
+// moves on too, since Google's quotas are per model; if no model answers, the
+// first 429 is what the driver is told. Only the
+// opening request falls back: once a turn has been read the history carries
+// that model's thought signatures, so later rounds retry the same model once.
 
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta";
 const geminiHeaders = (key: string) => ({ "x-goog-api-key": key, "content-type": "application/json" });
@@ -484,11 +508,28 @@ const GEMINI_CHAT_MODEL = /^gemini-[a-z0-9][a-z0-9.-]{0,80}$/;
 const GEMINI_NOT_CHAT = /(image|tts|audio|live|embedding|transcribe|robotics|computer-use|banana|veo|lyria)/;
 const isGeminiChatModel = (id: string) => GEMINI_CHAT_MODEL.test(id) && !GEMINI_NOT_CHAT.test(id);
 
+// Tried in order when the chosen model is overloaded, skipping the chosen one.
+export const GEMINI_FALLBACKS = ["gemini-3.6-flash", "gemini-flash-lite-latest"];
+// The opening request decides which tools to call: seconds when Google is
+// healthy. Later rounds may think over a telemetry result for much longer.
+const GEMINI_OPEN_TIMEOUT_MS = 15_000;
+const GEMINI_ROUND_TIMEOUT_MS = 120_000;
+
 // Finish reasons that are the model or its filters declining, not a fault.
 const GEMINI_DECLINED = new Set(["SAFETY", "RECITATION", "LANGUAGE", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"]);
 
-const geminiRateLimited = (retryAfter: string | null) =>
-  new ProviderError(
+// The free tier's limits are per model and per day as well as per minute, and
+// one reply spends a request per round of the loop — a day's allowance is a
+// handful of debriefs. A long wait is the daily one, and "wait a minute" would
+// be wrong for it.
+const geminiRateLimited = (retryAfter: string | null, model: string | null = null) =>
+  Number(retryAfter) > 600
+    ? new ProviderError(
+        429,
+        `your Google account has used today's free Gemini allowance${model ? ` for ${model}` : ""} — pick another model in Settings, enable billing in Google AI Studio, or try again tomorrow`,
+        retryAfter
+      )
+    : new ProviderError(
     429,
     "Gemini is rate limiting your Google account, not Track Evolution — the free tier's limits are low; wait a minute and try again, or enable billing in Google AI Studio",
     retryAfter
@@ -507,7 +548,7 @@ async function geminiFailure(res: Response, model: string | null, custom = false
   if (res.status === 429) {
     // RetryInfo's `retryDelay` is seconds with an "s" suffix ("34s").
     const delay = details.map((d) => /^(\d+)(?:\.\d+)?s$/.exec(String(d?.retryDelay ?? ""))?.[1]).find(Boolean);
-    return geminiRateLimited(res.headers.get("Retry-After") ?? delay ?? null);
+    return geminiRateLimited(res.headers.get("Retry-After") ?? delay ?? null, model);
   }
   // The free tier is not offered everywhere; Google answers this until the
   // account has billing.
@@ -530,18 +571,23 @@ export const gemini: Provider = {
   ],
   acceptsModel: (id) => gemini.models.some((m) => m.id === id) || isGeminiChatModel(id),
 
-  start({ key, model, system, messages, tools, fetch }) {
+  start({ key, model: asked, system, messages, tools, fetch, openTimeoutMs = GEMINI_OPEN_TIMEOUT_MS }) {
     const contents: { role: "user" | "model"; parts: any[] }[] = messages.map((m) => ({
       role: m.role === "assistant" ? "model" : "user",
       parts: [{ text: m.content }],
     }));
-    const custom = !gemini.models.some((m) => m.id === model);
+    const custom = !gemini.models.some((m) => m.id === asked);
     let minted = 0;
+    // The model answering: the one asked for until the opening request has to
+    // fall back, and fixed from the first answer on.
+    let model = asked;
+    let opened = false;
 
     return {
+      model: () => model,
+
       async request({ final = false } = {}) {
-        // `model` passed acceptsModel, so it is a bare id; encoded all the same.
-        const res = await call("Gemini", fetch, `${GEMINI_URL}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
+        const init = {
           method: "POST",
           headers: geminiHeaders(key),
           body: JSON.stringify({
@@ -551,8 +597,41 @@ export const gemini: Provider = {
             toolConfig: { functionCallingConfig: { mode: final ? "NONE" : "AUTO" } },
             generationConfig: { maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS },
           }),
-        });
-        if (!res.ok) throw await geminiFailure(res, model, custom);
+        };
+        const candidates = opened ? [model, model] : [asked, ...GEMINI_FALLBACKS.filter((m) => m !== asked)];
+        let res: Response | null = null;
+        let limited: ProviderError | null = null;
+        for (const candidate of candidates) {
+          let answer: Response;
+          try {
+            // The id passed acceptsModel, so it is bare; encoded all the same.
+            answer = await call(
+              "Gemini",
+              fetch,
+              `${GEMINI_URL}/models/${encodeURIComponent(candidate)}:streamGenerateContent?alt=sse`,
+              init,
+              opened ? GEMINI_ROUND_TIMEOUT_MS : openTimeoutMs
+            );
+          } catch {
+            continue; // no answer in time, or no connection: the next one
+          }
+          if (answer.status >= 500) {
+            await answer.body?.cancel().catch(() => {});
+            continue;
+          }
+          if (answer.status === 429 && !opened) {
+            limited ??= await geminiFailure(answer, candidate);
+            continue;
+          }
+          // Anything else is this account's answer, whichever model gave it.
+          if (!answer.ok) throw await geminiFailure(answer, candidate, custom && candidate === asked);
+          res = answer;
+          model = candidate;
+          break;
+        }
+        if (!res)
+          throw limited ?? new ProviderError(502, `Gemini's ${model} is overloaded right now — try again in a minute, or pick another model in Settings`);
+        opened = true;
         const body = requireStream("Gemini", res);
 
         return async (onText) => {

@@ -119,6 +119,18 @@ jobs:
       # including one that never opened a PR — and a merge commit on main is
       # not the commit the PR's CI tested. A store upload is the wrong place to
       # discover either.
+      # Robolectric downloads its Android images from Maven Central at test
+      # time, into ~/.m2, and a failed download fails every class on that SDK
+      # level (`AssertionError at MavenArtifactFetcher`) — which stopped this
+      # deploy on 2026-11-28 on code whose own CI had passed. Same cache, same
+      # key, as android.yml (the reasoning is there), so either workflow's run
+      # on main fills it for both.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('apps/android/gradle/libs.versions.toml') }}
+          restore-keys: robolectric-
+
       - name: Tests
         working-directory: apps/android
         run: ./gradlew :core:test :app:testDebugUnitTest --no-daemon

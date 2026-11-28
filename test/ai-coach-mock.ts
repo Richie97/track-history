@@ -20,6 +20,7 @@
 // part, so a test can assert that nothing of it reaches the client.
 
 import type { MockAgent } from "undici";
+import { GEMINI_FALLBACKS } from "../src/ai/providers";
 
 export const ANTHROPIC_KEYS = {
   ok: "sk-ant-test-ok",
@@ -43,6 +44,12 @@ export const GEMINI_KEYS = {
   limited: "AIza-test-gemini-limited",
   region: "AIza-test-gemini-region",
   down: "AIza-test-gemini-down",
+  // The default model is overloaded; the first fallback answers.
+  busy: "AIza-test-gemini-busy",
+  // The default model's daily quota is used up: the fallback answers (spent),
+  // or nothing does (spentAll).
+  spent: "AIza-test-gemini-spent",
+  spentAll: "AIza-test-gemini-spent-all",
 };
 export const GEMINI_MODEL = "gemini-3.8-flash";
 
@@ -315,6 +322,19 @@ export function mockAiProviders(fetchMock: MockAgent) {
     },
   };
   generate(GEMINI_KEYS.bad).reply(400, geminiBad).persist();
+  // Out for the day on the default model (a long retryDelay); the fallback answers.
+  generate(GEMINI_KEYS.spent)
+    .reply(429, {
+      error: { code: 429, message: "You exceeded your current quota.", status: "RESOURCE_EXHAUSTED", details: [{ retryDelay: "55524s" }] },
+    })
+    .persist();
+  generate(GEMINI_KEYS.spentAll)
+    .reply(429, {
+      error: { code: 429, message: "You exceeded your current quota.", status: "RESOURCE_EXHAUSTED", details: [{ retryDelay: "55524s" }] },
+    })
+    .persist();
+  for (const model of GEMINI_FALLBACKS) generate(GEMINI_KEYS.spentAll, model).reply(503, {}).persist();
+  for (const model of GEMINI_FALLBACKS) generate(GEMINI_KEYS.limited, model).reply(503, {}).persist();
   generate(GEMINI_KEYS.limited)
     .reply(429, {
       error: {
@@ -328,9 +348,11 @@ export function mockAiProviders(fetchMock: MockAgent) {
   generate(GEMINI_KEYS.region)
     .reply(400, { error: { code: 400, message: "Gemini API free tier is not available in your country.", status: "FAILED_PRECONDITION" } })
     .persist();
-  generate(GEMINI_KEYS.down).reply(503, { error: { code: 503, message: "The model is overloaded.", status: "UNAVAILABLE" } }).persist();
-  for (const model of [GEMINI_MODEL, "gemini-4-argon"])
-    generate(GEMINI_KEYS.ok, model)
+  const overloaded = { error: { code: 503, message: "This model is currently experiencing high demand.", status: "UNAVAILABLE" } };
+  for (const model of [GEMINI_MODEL, ...GEMINI_FALLBACKS]) generate(GEMINI_KEYS.down, model).reply(503, overloaded).persist();
+  generate(GEMINI_KEYS.busy).reply(503, overloaded).persist();
+  for (const [key, model] of [[GEMINI_KEYS.ok, GEMINI_MODEL], [GEMINI_KEYS.ok, "gemini-4-argon"], [GEMINI_KEYS.busy, GEMINI_FALLBACKS[0]], [GEMINI_KEYS.spent, GEMINI_FALLBACKS[0]]])
+    generate(key, model)
       .reply(200, async (opts: { body?: unknown }) => geminiReply(JSON.parse(await bodyText(opts.body))), sse)
       .persist();
   const geminiModels = (key: string) => g.intercept({ method: "GET", path: "/v1beta/models?pageSize=1000", headers: { "x-goog-api-key": key } });

@@ -126,7 +126,7 @@ export async function startCoach(run: CoachRun): Promise<(emit: Emit) => Promise
 
   return async (emit) => {
     const done = (stop: CoachStop) =>
-      emit("done", { stop, model: request.model, ...(stop === "end" ? {} : { message: STOP_MESSAGES[stop] }) });
+      emit("done", { stop, model: convo.model?.() ?? request.model, ...(stop === "end" ? {} : { message: STOP_MESSAGES[stop] }) });
     let calls = 0;
     let limited = false;
     for (let round = 1; ; round++) {

@@ -104,7 +104,7 @@ an `event:` line, one `data:` line of JSON, a blank line:
 |---|---|---|
 | `text` | `{ "delta": "…" }` | The next piece of the reply. Append in order. |
 | `tool` | `{ "name": "get_session_insights", "label": "Analysing the session…" }` | A tool is running. Show `label` as progress; `name` is the tool's id (new names may appear — never switch on it exhaustively). |
-| `done` | `{ "stop": "end" \| "tool_limit" \| "max_tokens" \| "refusal", "model": "…", "message"?: "…" }` | The reply is complete; nothing follows. `message` is present whenever `stop` is not `end` — the sentence to show under the reply. |
+| `done` | `{ "stop": "end" \| "tool_limit" \| "max_tokens" \| "refusal", "model": "…", "message"?: "…" }` | The reply is complete; nothing follows. `model` is the model that answered, which on Gemini may be a fallback for an overloaded or quota-spent one (`GEMINI_FALLBACKS`), not the one asked for. `message` is present whenever `stop` is not `end` — the sentence to show under the reply. |
 | `error` | `{ "error": "…", "status": 502 }` | The run failed after the stream opened; nothing follows. `status` is what the HTTP status would have been. Whatever `text` arrived before it is an unfinished reply. |
 
 Rules for a parser:
@@ -154,6 +154,8 @@ event.
 | 424 | `your <Provider> account is out of credit — …`, `your <Provider> account can't use the model <id>`, `the model <id> doesn't work with the AI Coach — pick another in Settings` | the driver's account with the provider, or a hand-picked model the provider refused the request for | the message |
 | 429 | `<Provider> is rate limiting your account — …` | the provider's 429; its `Retry-After` is passed on | the message |
 | 429 | `rate limited — too many AI Coach requests; wait a minute` | our own limit (`AI_COACH`, 10 a minute per user), `Retry-After: 60` | the message |
+| 429 | `your Google account has used today's free Gemini allowance for <id> — …` | Gemini's daily free-tier limit for that model (a 429 with a long `retryDelay`), when no fallback model answered either | the message |
+| 502 | `Gemini's <id> is overloaded right now — try again in a minute, or pick another model in Settings` | Gemini answered 5xx, or did not answer in time, on the chosen model and on each fallback | the message, and *Try again* |
 | 502 | `<Provider> is unavailable right now — try again shortly` | the provider's 5xx, a dropped connection, a malformed stream | the message, and *Try again* |
 
 A provider's bad key is **424, never 401**: a 401 from our API means the app
