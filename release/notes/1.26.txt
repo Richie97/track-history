@@ -1,0 +1,2 @@
+- AI Coach (Pro): ask for a debrief of a session, an explanation of the gap between two laps, or a plan for your next visit, written from your own telemetry and history. It runs on your own Anthropic, OpenAI or Google Gemini key, added in Settings.
+- Bug fixes and polish.

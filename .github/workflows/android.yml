@@ -82,6 +82,19 @@ jobs:
       # survives on real SQLite rather than only in the in-memory fake :core
       # tests against — and the queue holds recorded sessions that exist nowhere
       # else until they replay, so "it probably persists" is not good enough.
+      # Robolectric fetches its Android images (`android-all-instrumented`, one
+      # per SDK level a test names) from Maven Central **at test time**, into
+      # ~/.m2 — outside Gradle's dependency cache, so setup-gradle never saves
+      # them. A failed download fails every class on that SDK level with a bare
+      # `AssertionError at MavenArtifactFetcher`, which is how main went red on
+      # 2026-11-28: only the five `@Config(sdk = [34])` classes, on code whose
+      # PR run had passed. Cached here so a normal run downloads nothing.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('apps/android/gradle/libs.versions.toml') }}
+          restore-keys: robolectric-
+
       - name: App unit tests
         working-directory: apps/android
         run: ./gradlew :app:testDebugUnitTest --no-daemon
