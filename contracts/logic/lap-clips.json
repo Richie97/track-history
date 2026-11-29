@@ -1,5 +1,5 @@
 {
-  "description": "Best-lap video clips (NS-45) from public/js/import/clip.js: clipCandidate, clipWindow and estimateClipBytes over the committed video fixtures and synthetic laps, clipOffer over whole reviews, and the row's and Settings' wording. Both phones' ports must match it exactly (windows to 1e-9). Regenerate with `npm run contracts:logic`; never hand-edit.",
+  "description": "Best-lap video clips (NS-45) from public/js/import/clip.js: clipCandidate, clipWindow and estimateClipBytes over the committed video fixtures and synthetic laps, clipOffer over whole reviews, the row's and Settings' wording, and (#430) clipNeedsEncode and clipEncodeSize. Both phones' ports must match it exactly (windows to 1e-9). Regenerate with `npm run contracts:logic`; never hand-edit.",
   "source": "public/js/import/clip.js",
   "PRE_ROLL_S": 3,
   "POST_ROLL_S": 4,
@@ -553,7 +553,7 @@
           2,
           3
         ],
-        "estimateBytes": 83416667,
+        "estimateBytes": 41505750,
         "windows": [
           {
             "startS": 97,
@@ -599,7 +599,7 @@
         "everyLapNums": [
           1
         ],
-        "estimateBytes": 310950000,
+        "estimateBytes": 40112550,
         "windows": [
           {
             "startS": 0,
@@ -642,7 +642,7 @@
           1,
           2
         ],
-        "estimateBytes": 163273453,
+        "estimateBytes": 47484900,
         "windows": [
           {
             "startS": 7,
@@ -689,7 +689,7 @@
         "everyLapNums": [
           2
         ],
-        "estimateBytes": 364200000,
+        "estimateBytes": 234909000,
         "windows": [
           null,
           {
@@ -733,7 +733,7 @@
           1,
           2
         ],
-        "estimateBytes": 98540000,
+        "estimateBytes": 41068440,
         "windows": [
           {
             "startS": 52.3,
@@ -786,7 +786,7 @@
         "everyLapNums": [
           2
         ],
-        "estimateBytes": 412000000,
+        "estimateBytes": 39861000,
         "windows": [
           null,
           {
@@ -1127,7 +1127,7 @@
         "auto_renew": true
       },
       "clips": {
-        "used_bytes": 21174836480,
+        "used_bytes": 21444836480,
         "quota_bytes": 21474836480,
         "coach_count": 2
       },
@@ -1138,8 +1138,8 @@
         "every": 1
       },
       "bytes": {
-        "best": 310950000,
-        "every": 310950000
+        "best": 40112550,
+        "every": 40112550
       }
     },
     {
@@ -1316,8 +1316,8 @@
         "every": 3
       },
       "bytes": {
-        "best": 83416667,
-        "every": 251222223
+        "best": 41505750,
+        "every": 125001000
       }
     },
     {
@@ -1347,8 +1347,8 @@
         "every": 3
       },
       "bytes": {
-        "best": 83416667,
-        "every": 251222223
+        "best": 41505750,
+        "every": 125001000
       }
     }
   ],
@@ -1537,6 +1537,131 @@
     [
       true,
       "Save lap videos"
+    ]
+  ],
+  "CLIP_VIDEO_BPS": 3000000,
+  "CLIP_AUDIO_BPS": 96000,
+  "CLIP_MAX_LONG": 1920,
+  "CLIP_MAX_SHORT": 1080,
+  "clipNeedsEncode": [
+    [
+      1000000000,
+      1000,
+      true
+    ],
+    [
+      387000000,
+      1000,
+      false
+    ],
+    [
+      387000001,
+      1000,
+      true
+    ],
+    [
+      100000000,
+      1000,
+      false
+    ],
+    [
+      null,
+      1000,
+      true
+    ],
+    [
+      1000000000,
+      0,
+      true
+    ],
+    [
+      2460000000,
+      3600,
+      true
+    ]
+  ],
+  "clipEncodeSize": [
+    [
+      1280,
+      720,
+      {
+        "width": 1280,
+        "height": 720
+      }
+    ],
+    [
+      1920,
+      1080,
+      {
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    [
+      3840,
+      2160,
+      {
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    [
+      2160,
+      3840,
+      {
+        "width": 1080,
+        "height": 1920
+      }
+    ],
+    [
+      5312,
+      2988,
+      {
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    [
+      4000,
+      3000,
+      {
+        "width": 1440,
+        "height": 1080
+      }
+    ],
+    [
+      2704,
+      1520,
+      {
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    [
+      853,
+      481,
+      {
+        "width": 854,
+        "height": 482
+      }
+    ],
+    [
+      640,
+      360,
+      {
+        "width": 640,
+        "height": 360
+      }
+    ],
+    [
+      0,
+      720,
+      null
+    ],
+    [
+      null,
+      720,
+      null
     ]
   ]
 }

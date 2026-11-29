@@ -9,11 +9,14 @@
 // web's own: the import review offers the clip from it and mp4cut.js cuts the
 // window it names.
 //
+// Since #430 a clip is re-encoded to H.264 at about 3 Mbps (CLIP_VIDEO_BPS and
+// the rest below) wherever the client can, which halves a PDR clip.
+//
 // Times are seconds on the telemetry clock (a lap's startT/endT), which the
 // spec takes to be the file's media timeline: the telemetry track is muxed into
 // the same MP4. The window here is the *requested* cut; a passthrough cut
-// starts at the keyframe before it, so the native cutter reports the lap's real
-// offset inside the clip it made.
+// starts at the keyframe before it, so every cutter reports the lap's real
+// offset inside the clip it made (an encoded cut starts on the window).
 
 import { canSaveLapVideo } from "../entitlement.js";
 
@@ -125,14 +128,56 @@ export function offersEveryLap(items) {
   return reviewClipCount(items, "every") > reviewClipCount(items, "best");
 }
 
-// Roughly how big the cut will be: the file's average bitrate over the window.
-// A passthrough cut keeps the source's bitrate, so this is close; it is what
-// the row's "about N MB" and the quota check use. null when there's nothing to
-// estimate from.
+// What a clip is encoded to (#430): H.264 video at CLIP_VIDEO_BPS plus AAC
+// audio at CLIP_AUDIO_BPS, no larger than CLIP_MAX_LONG × CLIP_MAX_SHORT. A
+// PDR's 720p or 1080p keeps its own size; a 4K GoPro comes down to 1080p,
+// which 3 Mbps can carry and 4K can't. A source whose average bitrate is
+// already at or under the target is cut passthrough instead (clipNeedsEncode):
+// re-encoding it would cost minutes and win nothing.
+export const CLIP_VIDEO_BPS = 3_000_000;
+export const CLIP_AUDIO_BPS = 96_000;
+export const CLIP_MAX_LONG = 1920;
+export const CLIP_MAX_SHORT = 1080;
+// The target as bytes per second of clip.
+const CLIP_BYTES_PER_S = (CLIP_VIDEO_BPS + CLIP_AUDIO_BPS) / 8;
+
+// The source's average bytes per second, or null.
+function sourceBytesPerS(fileBytes, durationS) {
+  if (!finite(fileBytes) || fileBytes <= 0 || !finite(durationS) || durationS <= 0) return null;
+  return fileBytes / durationS;
+}
+
+// Whether a clip of this file is re-encoded: its average bitrate is above the
+// target. An unknown size or duration says yes: every camera this imports
+// records far above 3 Mbps.
+export function clipNeedsEncode(fileBytes, durationS) {
+  const rate = sourceBytesPerS(fileBytes, durationS);
+  return rate == null || rate > CLIP_BYTES_PER_S;
+}
+
+// The size a clip is encoded at: the source's, scaled down to fit inside
+// CLIP_MAX_LONG × CLIP_MAX_SHORT (either orientation) and rounded to even
+// numbers, which H.264's 4:2:0 needs. Never scaled up. null without a size.
+export function clipEncodeSize(width, height) {
+  if (!finite(width) || !finite(height) || width <= 0 || height <= 0) return null;
+  const long = Math.max(width, height);
+  const short = Math.min(width, height);
+  const scale = Math.min(1, CLIP_MAX_LONG / long, CLIP_MAX_SHORT / short);
+  const even = (v) => Math.max(2, 2 * Math.round((v * scale) / 2));
+  return { width: even(width), height: even(height) };
+}
+
+// Roughly how big the clip will be: the window at the target bitrate, or at
+// the file's own average bitrate when that is lower (a passthrough cut). It is
+// what the row's "about N MB" and the quota check use. On the web a browser
+// that can't encode cuts passthrough and uploads more than this says; the
+// server's quota check at create is the one that counts. null when there's
+// nothing to estimate from.
 export function estimateClipBytes(lap, fileBytes, durationS) {
   const w = clipWindow(lap, durationS);
-  if (!w || !finite(fileBytes) || fileBytes <= 0 || durationS <= 0) return null;
-  return Math.round((fileBytes / durationS) * (w.endS - w.startS));
+  const rate = sourceBytesPerS(fileBytes, durationS);
+  if (!w || rate == null) return null;
+  return Math.round(Math.min(rate, CLIP_BYTES_PER_S) * (w.endS - w.startS));
 }
 
 // Which state the review row is in, over the review's items — each

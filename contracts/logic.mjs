@@ -124,6 +124,12 @@ import {
   clipWindow,
   estimateClipBytes,
   fmtClipBytes,
+  clipNeedsEncode,
+  clipEncodeSize,
+  CLIP_VIDEO_BPS,
+  CLIP_AUDIO_BPS,
+  CLIP_MAX_LONG,
+  CLIP_MAX_SHORT,
 } from "../public/js/import/clip.js";
 import { PROFILE_GROUPS, profileBody, profileSections } from "../public/js/profile.js";
 import { inviteExpiryText, lastViewedText, studentLine } from "../public/js/coaching.js";
@@ -2077,7 +2083,7 @@ const clipOfferCases = [
   { name: "a .vbo and a .csv: no row", items: [["a .vbo has no video", true], ["a Track Precision .csv has no video", true]], entitlement: PRO, clips: null },
   { name: "the only video unticked: no row", items: [["pdr-beacons.mp4", false], ["a .vbo has no video", true]], entitlement: PRO, clips: null },
   { name: "a clip still waiting for its line: no row yet", items: [["no laps at all (a clip still waiting for a line)", true]], entitlement: PRO, clips: null },
-  { name: "full once this review's clips are added", items: [["pre-roll would start before 0", true]], entitlement: PRO, clips: { used_bytes: 20 * GiB - 300_000_000, quota_bytes: 20 * GiB, coach_count: 2 } },
+  { name: "full once this review's clips are added", items: [["pre-roll would start before 0", true]], entitlement: PRO, clips: { used_bytes: 20 * GiB - 30_000_000, quota_bytes: 20 * GiB, coach_count: 2 } },
   { name: "exactly at the quota is not over it", items: [["pdr-beacons.mp4", true]], entitlement: PRO, clips: { used_bytes: 20 * GiB, quota_bytes: 20 * GiB + 0, coach_count: 0 }, note: "estimate added" },
   { name: "a cached /me older than the field: never full", items: [["pdr-beacons.mp4", true]], entitlement: PRO, clips: null },
   // NS-50: the every-lap scope over the same reviews.
@@ -2114,7 +2120,7 @@ const lapClipsFixture = {
   description:
     "Best-lap video clips (NS-45) from public/js/import/clip.js: clipCandidate, clipWindow and " +
     "estimateClipBytes over the committed video fixtures and synthetic laps, clipOffer over whole " +
-    "reviews, and the row's and Settings' wording. Both phones' ports must match it exactly " +
+    "reviews, the row's and Settings' wording, and (#430) clipNeedsEncode and clipEncodeSize. Both phones' ports must match it exactly " +
     "(windows to 1e-9). Regenerate with `npm run contracts:logic`; never hand-edit.",
   source: "public/js/import/clip.js",
   PRE_ROLL_S,
@@ -2135,6 +2141,33 @@ const lapClipsFixture = {
   everyLapOfferText: [[0, 0], [1, 0], [1, 95_000_000], [14, Math.round(1.3 * GiB)], [65, 6 * GiB]].map(([n, b]) => [n, b, everyLapOfferText(n, b)]),
   everyLapFullText: [null, { used_bytes: 49 * GiB, quota_bytes: 50 * GiB, coach_count: 0 }].map((c) => [c, everyLapFullText(c)]),
   clipRowTitle: [false, true].map((v) => [v, clipRowTitle(v)]),
+  // #430: what a clip is encoded to, and when it is cut passthrough instead.
+  CLIP_VIDEO_BPS,
+  CLIP_AUDIO_BPS,
+  CLIP_MAX_LONG,
+  CLIP_MAX_SHORT,
+  clipNeedsEncode: [
+    [1_000_000_000, 1000],
+    [387_000_000, 1000],
+    [387_000_001, 1000],
+    [100_000_000, 1000],
+    [null, 1000],
+    [1_000_000_000, 0],
+    [41_000_000 * 60, 60 * 60],
+  ].map(([b, d]) => [b, d, clipNeedsEncode(b, d)]),
+  clipEncodeSize: [
+    [1280, 720],
+    [1920, 1080],
+    [3840, 2160],
+    [2160, 3840],
+    [5312, 2988],
+    [4000, 3000],
+    [2704, 1520],
+    [853, 481],
+    [640, 360],
+    [0, 720],
+    [null, 720],
+  ].map(([w, h]) => [w, h, clipEncodeSize(w, h)]),
 };
 
 const videoFixture = {

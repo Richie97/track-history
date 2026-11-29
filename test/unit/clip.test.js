@@ -24,6 +24,8 @@ import {
   clipWindow,
   playbackStartMs,
   estimateClipBytes,
+  clipNeedsEncode,
+  clipEncodeSize,
   fmtClipBytes,
 } from "../../public/js/import/clip.js";
 import { canSaveLapVideo } from "../../public/js/entitlement.js";
@@ -103,11 +105,53 @@ describe("clipCandidate", () => {
 });
 
 describe("estimateClipBytes", () => {
-  it("is the file's bitrate over the window", () => {
-    // 1 GB over 1000 s is 1 MB/s; a 100 s lap plus 7 s padding is 107 MB.
-    expect(estimateClipBytes(lap(100_000, 100, 200), 1_000_000_000, 1000)).toBe(107_000_000);
+  it("is the window at the target bitrate when the file is above it", () => {
+    // 1 GB over 1000 s is 8 Mbps, above the 3.096 Mbps target; a 100 s lap
+    // plus 7 s padding is 107 s × 387,000 B/s.
+    expect(estimateClipBytes(lap(100_000, 100, 200), 1_000_000_000, 1000)).toBe(41_409_000);
     expect(estimateClipBytes(lap(100_000, 100, 200), 0, 1000)).toBeNull();
     expect(estimateClipBytes(lap(100_000, null, 200), 1e9, 1000)).toBeNull();
+  });
+
+  it("is the file's own bitrate when that is lower (a passthrough cut)", () => {
+    // 100 MB over 1000 s is 100 kB/s.
+    expect(estimateClipBytes(lap(100_000, 100, 200), 100_000_000, 1000)).toBe(10_700_000);
+  });
+});
+
+describe("clipNeedsEncode", () => {
+  it("encodes a file above the target and cuts one at or under it passthrough", () => {
+    expect(clipNeedsEncode(1_000_000_000, 1000)).toBe(true);
+    expect(clipNeedsEncode(387_000_000, 1000)).toBe(false);
+    expect(clipNeedsEncode(387_000_001, 1000)).toBe(true);
+    expect(clipNeedsEncode(100_000_000, 1000)).toBe(false);
+  });
+
+  it("encodes when there is nothing to judge by", () => {
+    expect(clipNeedsEncode(undefined, 1000)).toBe(true);
+    expect(clipNeedsEncode(1e9, 0)).toBe(true);
+  });
+});
+
+describe("clipEncodeSize", () => {
+  it("keeps a PDR's 720p and 1080p", () => {
+    expect(clipEncodeSize(1280, 720)).toEqual({ width: 1280, height: 720 });
+    expect(clipEncodeSize(1920, 1080)).toEqual({ width: 1920, height: 1080 });
+  });
+
+  it("brings 4K and 5.3K down to fit 1920 × 1080, in either orientation", () => {
+    expect(clipEncodeSize(3840, 2160)).toEqual({ width: 1920, height: 1080 });
+    expect(clipEncodeSize(2160, 3840)).toEqual({ width: 1080, height: 1920 });
+    expect(clipEncodeSize(5312, 2988)).toEqual({ width: 1920, height: 1080 });
+    // 4:3 is held by its short side.
+    expect(clipEncodeSize(4000, 3000)).toEqual({ width: 1440, height: 1080 });
+  });
+
+  it("rounds to even and never scales up", () => {
+    expect(clipEncodeSize(853, 481)).toEqual({ width: 854, height: 482 });
+    expect(clipEncodeSize(640, 360)).toEqual({ width: 640, height: 360 });
+    expect(clipEncodeSize(0, 720)).toBeNull();
+    expect(clipEncodeSize(null, 720)).toBeNull();
   });
 });
 
@@ -130,9 +174,9 @@ describe("clipOffer", () => {
   });
 
   it("is full once this review's estimates would pass the quota — at it is fine", () => {
-    expect(clipOffer([video()], PRO, { ...room, used_bytes: 20 * GiB - 107_000_000 })).toBe("on");
-    expect(clipOffer([video()], PRO, { ...room, used_bytes: 20 * GiB - 106_999_999 })).toBe("full");
-    expect(clipOffer([video(), video()], PRO, { ...room, used_bytes: 20 * GiB - 150_000_000 })).toBe("full");
+    expect(clipOffer([video()], PRO, { ...room, used_bytes: 20 * GiB - 41_409_000 })).toBe("on");
+    expect(clipOffer([video()], PRO, { ...room, used_bytes: 20 * GiB - 41_408_999 })).toBe("full");
+    expect(clipOffer([video(), video()], PRO, { ...room, used_bytes: 20 * GiB - 60_000_000 })).toBe("full");
     // A cached /me from before the field knows nothing is full.
     expect(clipOffer([video()], PRO, undefined)).toBe("on");
   });
@@ -206,14 +250,15 @@ describe("every-lap clips", () => {
     const items = [item(pdr(laps)), item({ kind: "gopro", durationS: 1000, laps }), item(pdr(laps), false)];
     expect(reviewClipCount(items, "best")).toBe(2);
     expect(reviewClipCount(items, "every")).toBe(4);
-    // 5 MB/s over 101 + 7, 100 + 7 and 100 + 7 seconds, plus the GoPro's 107.
-    expect(reviewClipBytes(items, "every")).toBe(5_000_000 * (108 + 107 + 107 + 107));
-    expect(reviewClipBytes(items, "best")).toBe(5_000_000 * (107 + 107));
+    // The target's 387,000 B/s (the 5 MB/s source is above it) over 101 + 7,
+    // 100 + 7 and 100 + 7 seconds, plus the GoPro's 107.
+    expect(reviewClipBytes(items, "every")).toBe(387_000 * (108 + 107 + 107 + 107));
+    expect(reviewClipBytes(items, "best")).toBe(387_000 * (107 + 107));
   });
 
   it("decides full against the picked scope", () => {
     const items = [item(pdr(laps))];
-    const room = { used_bytes: 0, quota_bytes: 5_000_000 * 200, coach_count: 0 };
+    const room = { used_bytes: 0, quota_bytes: 387_000 * 200, coach_count: 0 };
     expect(clipOffer(items, PRO, room)).toBe("on");
     expect(clipOffer(items, PRO, room, "best")).toBe("on");
     expect(clipOffer(items, PRO, room, "every")).toBe("full");
