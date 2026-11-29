@@ -1,0 +1,4 @@
+- Lap clips are compressed before they upload, so saving one is faster and uses far less data.
+- Sharing your Season Wrapped from the phone apps now shows a preview image with the link.
+- AI Coach: a busy Google Gemini model no longer leaves a request hanging.
+- Bug fixes and polish.
