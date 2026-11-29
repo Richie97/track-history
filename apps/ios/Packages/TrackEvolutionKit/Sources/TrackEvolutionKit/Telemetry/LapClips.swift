@@ -11,7 +11,7 @@ import Foundation
 /// ticket 1 verified on PDR and PDR 2.5 footage to be — the file's media
 /// timeline. The window is the *requested* cut: a passthrough cut starts at the
 /// keyframe before it, so `ClipCutter` in the app reports the lap's real offset
-/// inside the clip it made.
+/// inside the clip it made (an encoded cut, #430, starts on the window).
 public enum LapClips {
     /// Seconds kept before the lap starts and after it ends, clamped to the file.
     /// The tail is the longer: a lap's `endT` can sit a beat early of the car
@@ -163,11 +163,61 @@ public enum LapClips {
         reviewClipCount(items, .every) > reviewClipCount(items, .best)
     }
 
-    /// Roughly how big the cut will be: the file's average bitrate over the
-    /// window. nil when there's nothing to estimate from.
+    /// What a clip is encoded to (#430): H.264 video at `CLIP_VIDEO_BPS` plus AAC
+    /// audio at `CLIP_AUDIO_BPS`, no larger than `CLIP_MAX_LONG` × `CLIP_MAX_SHORT`.
+    /// A PDR's 720p or 1080p keeps its own size; a 4K GoPro comes down to 1080p.
+    /// A source whose average bitrate is already at or under the target is cut
+    /// passthrough instead (`clipNeedsEncode`).
+    public static let CLIP_VIDEO_BPS = 3_000_000
+    public static let CLIP_AUDIO_BPS = 96_000
+    public static let CLIP_MAX_LONG = 1920
+    public static let CLIP_MAX_SHORT = 1080
+    /// The target as bytes per second of clip.
+    private static let CLIP_BYTES_PER_S = Double(CLIP_VIDEO_BPS + CLIP_AUDIO_BPS) / 8
+
+    /// The source's average bytes per second, or nil.
+    private static func sourceBytesPerS(_ fileBytes: Int?, _ durationS: Double?) -> Double? {
+        guard let fileBytes, fileBytes > 0, let durationS, durationS.isFinite, durationS > 0 else { return nil }
+        return Double(fileBytes) / durationS
+    }
+
+    /// Whether a clip of this file is re-encoded: its average bitrate is above
+    /// the target. An unknown size or duration says yes: every camera this
+    /// imports records far above 3 Mbps.
+    public static func clipNeedsEncode(_ fileBytes: Int?, _ durationS: Double?) -> Bool {
+        guard let rate = sourceBytesPerS(fileBytes, durationS) else { return true }
+        return rate > CLIP_BYTES_PER_S
+    }
+
+    /// The size a clip is encoded at.
+    public struct EncodeSize: Hashable, Sendable, Decodable {
+        public var width: Int
+        public var height: Int
+
+        public init(width: Int, height: Int) {
+            self.width = width
+            self.height = height
+        }
+    }
+
+    /// The source's size scaled down to fit inside `CLIP_MAX_LONG` ×
+    /// `CLIP_MAX_SHORT` (either orientation) and rounded to even numbers, which
+    /// H.264's 4:2:0 needs. Never scaled up. nil without a size.
+    public static func clipEncodeSize(_ width: Double?, _ height: Double?) -> EncodeSize? {
+        guard let width, let height, width.isFinite, height.isFinite, width > 0, height > 0 else { return nil }
+        let long = max(width, height)
+        let short = min(width, height)
+        let scale = min(1, Double(CLIP_MAX_LONG) / long, Double(CLIP_MAX_SHORT) / short)
+        func even(_ v: Double) -> Int { max(2, 2 * (JSMath.roundToInt((v * scale) / 2) ?? 1)) }
+        return EncodeSize(width: even(width), height: even(height))
+    }
+
+    /// Roughly how big the clip will be: the window at the target bitrate, or at
+    /// the file's own average bitrate when that is lower (a passthrough cut).
+    /// nil when there's nothing to estimate from.
     public static func estimateClipBytes(_ lap: ParsedLap?, _ fileBytes: Int?, _ durationS: Double) -> Int? {
-        guard let w = clipWindow(lap, durationS), let fileBytes, fileBytes > 0, durationS > 0 else { return nil }
-        return JSMath.roundToInt((Double(fileBytes) / durationS) * (w.endS - w.startS))
+        guard let w = clipWindow(lap, durationS), let rate = sourceBytesPerS(fileBytes, durationS) else { return nil }
+        return JSMath.roundToInt(min(rate, CLIP_BYTES_PER_S) * (w.endS - w.startS))
     }
 
     /// Which state the review row is in, over the review's items. `clips` is

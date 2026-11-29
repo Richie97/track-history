@@ -158,6 +158,11 @@ final class ClipUploader {
     /// The cut before the newest, which the next waits for: one cut at a time,
     /// since each reads the source and writes a file the size of a lap.
     private var cutChain: Task<Void, Never>?
+    /// The cut running now, so `clear()` can stop an encode (#430) — minutes of
+    /// work for an account that is going away.
+    private var currentCut: Task<ClipCutter.Cut, any Error>?
+    /// Bumped by `clear()`: a cut from before it is dropped, not queued.
+    private var cutEpoch = 0
     /// Cuts waiting for a session id: a review that saved onto the New Event
     /// form hands its drafts over before the event exists (#344), and the form
     /// posts them later. Held in memory — with their sources — until then.
@@ -339,10 +344,18 @@ final class ClipUploader {
         let key = Self.key(sessionId, request.lap.timeMs, request.lapNum)
         cutting.insert(key)
         let previous = cutChain
+        let epoch = cutEpoch
         cutChain = Task {
             await previous?.value
             defer { cutting.remove(key) }
+            guard epoch == cutEpoch else { return }
             let id = UUID().uuidString
+            // An encode (#430) takes most of a lap's length: ask iOS for time to
+            // finish if the driver leaves the app meanwhile. If that runs out,
+            // the suspended encode fails on return and `ClipCutter` falls back
+            // to the passthrough cut, so the clip still comes.
+            let background = BackgroundTime(name: "clip cut")
+            defer { background.end() }
             do {
                 let output = try ClipCutter.directory().appending(path: "\(id).mp4")
                 var sourceURL = request.source.url
@@ -352,17 +365,27 @@ final class ClipUploader {
                 }
                 #endif
                 let from = sourceURL
-                let cut = try await Task.detached(priority: .utility) {
+                let task = Task.detached(priority: .utility) {
                     // `request` rides along so its source stays open until the cut is done.
                     _ = request
                     return try await ClipCutter.cut(source: from, window: window, lapStartS: lapStartS, to: output)
-                }.value
+                }
+                currentCut = task
+                defer { currentCut = nil }
+                let cut = try await task.value
+                guard epoch == cutEpoch else {
+                    try? FileManager.default.removeItem(at: output)
+                    return
+                }
+                Self.log.notice("clip cut \(cut.encoded ? "encoded" : "passthrough", privacy: .public): \(cut.sizeBytes) bytes")
                 enqueue(ClipUploadJob(
                     id: id, sessionId: sessionId, timeMs: request.lap.timeMs, lapNum: request.lapNum,
                     file: output.lastPathComponent, sizeBytes: cut.sizeBytes, durationMs: cut.durationMs,
                     lapOffsetMs: cut.lapOffsetMs, createdAtMs: Self.nowMs
                 ))
             } catch {
+                // A cut stopped by `clear()` belonged to the account that left.
+                if epoch != cutEpoch { return }
                 Self.log.error("clip cut failed: \(error.localizedDescription, privacy: .public)")
                 manifest.failedCuts.append(.init(sessionId: sessionId, timeMs: request.lap.timeMs, lapNum: request.lapNum))
                 persist()
@@ -386,6 +409,8 @@ final class ClipUploader {
     /// Sign-out, or another server: the jobs are the account's, so they go —
     /// files, transfers and all.
     func clear() {
+        cutEpoch += 1
+        currentCut?.cancel()
         transport?.cancelAll()
         inFlight = [:]
         sentInBackground = []
@@ -869,5 +894,25 @@ final class ClipTransport: NSObject, URLSessionDataDelegate, @unchecked Sendable
 
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
         onFinishEvents()
+    }
+}
+
+/// A `beginBackgroundTask` that is always ended exactly once: by the cut when
+/// it finishes, or by iOS's expiration handler — which must end it, or the app
+/// is killed rather than suspended.
+@MainActor
+private final class BackgroundTime {
+    private var id: UIBackgroundTaskIdentifier = .invalid
+
+    init(name: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
+            MainActor.assumeIsolated { self?.end() }
+        }
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }

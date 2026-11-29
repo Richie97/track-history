@@ -1,11 +1,21 @@
 import AVFoundation
 import CoreMedia
 import Foundation
+import OSLog
 import TrackEvolutionKit
 
-/// Cuts a session's best lap out of the source video, on the device and without
-/// re-encoding (NS-45).
+/// Cuts a session's best lap out of the source video, on the device (NS-45).
 ///
+/// **Since #430 a clip is re-encoded** to H.264 at about 3 Mbps (`ClipEncode`)
+/// whenever `LapClips.clipNeedsEncode` says the source's average bitrate is
+/// above that — every PDR and GoPro is — which roughly halves it. An encode
+/// starts on the window's first frame, so its offset is simply the lap's start
+/// against that frame. An encode that fails for any reason but cancellation
+/// (the hardware encoder is taken away when the app is suspended, say) falls
+/// back to the passthrough cut below, so a clip is never lost to compression;
+/// a source already at or under the target is cut passthrough from the start.
+///
+/// The passthrough cut:
 /// An `AVMutableComposition` holding **only the first real video track and the
 /// first audio track** over the requested `LapClips.clipWindow`, exported with
 /// `AVAssetExportPresetPassthrough` to `.mp4` in the clips directory. Three
@@ -35,7 +45,11 @@ enum ClipCutter {
         var sizeBytes: Int
         var durationMs: Int
         var lapOffsetMs: Int
+        /// Whether the clip was re-encoded (#430) rather than cut passthrough.
+        var encoded: Bool = false
     }
+
+    private static let log = Logger(subsystem: "app.trackevolution", category: "clips")
 
     enum Failure: Error, Equatable {
         case noVideoTrack
@@ -76,6 +90,26 @@ enum ClipCutter {
             end: CMTime(seconds: window.endS, preferredTimescale: timescale)
         )
         try? FileManager.default.removeItem(at: output)
+
+        // #430: re-encode when the source is above the target bitrate. The
+        // judgement is the file's own size over its own duration, as the
+        // review's estimate made it.
+        let fileBytes = try? source.resourceValues(forKeys: [.fileSizeKey]).fileSize
+        let durationS = try? await asset.load(.duration).seconds
+        if LapClips.clipNeedsEncode(fileBytes, durationS) {
+            do {
+                let packets = audio == nil ? try? AACPacketFile(url: source) : nil
+                let first = try await ClipEncode.write(
+                    asset: asset, video: video, audio: audio, packets: packets, range: range, to: output
+                )
+                return try await finishEncoded(output: output, firstFrameSourceS: first.seconds, lapStartS: lapStartS)
+            } catch {
+                try? FileManager.default.removeItem(at: output)
+                if error is CancellationError || Task.isCancelled { throw CancellationError() }
+                log.error("clip encode failed, cutting passthrough: \(String(describing: error), privacy: .public)")
+            }
+        }
+        try Task.checkCancellation()
 
         // The Corvette's PDR writes an AAC track AVFoundation won't expose (its
         // media timescale is 440,988 against a 44.1 kHz rate) while AudioToolbox
@@ -128,21 +162,45 @@ enum ClipCutter {
         return try await finish(output: output, source: video, requestedStart: range.start, lapStartS: lapStartS)
     }
 
-    /// The cut as the upload declares it, read back from the file.
+    /// The passthrough cut as the upload declares it, read back from the file.
     private static func finish(output: URL, source video: AVAssetTrack, requestedStart: CMTime, lapStartS: Double) async throws -> Cut {
+        let size = try outputSize(output)
+        let measured = try await measure(output: output, source: video, requestedStart: requestedStart)
+        return makeCut(output: output, sizeBytes: size, durationS: measured.durationS,
+                       firstFrameSourceS: measured.firstFrameSourceS, lapStartS: lapStartS, encoded: false)
+    }
+
+    /// The encoded cut as the upload declares it: its real size on disk, and the
+    /// offset from the first frame the encoder was handed, which the file
+    /// presents first — an encode has no edit list to see through.
+    private static func finishEncoded(output: URL, firstFrameSourceS: Double, lapStartS: Double) async throws -> Cut {
+        let size = try outputSize(output)
+        let durationS = try await AVURLAsset(url: output, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+            .load(.duration).seconds
+        return makeCut(output: output, sizeBytes: size, durationS: durationS,
+                       firstFrameSourceS: firstFrameSourceS, lapStartS: lapStartS, encoded: true)
+    }
+
+    private static func outputSize(_ output: URL) throws -> Int {
         let size = (try? output.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         guard size > 0 else {
             try? FileManager.default.removeItem(at: output)
             throw Failure.emptyOutput
         }
-        let measured = try await measure(output: output, source: video, requestedStart: requestedStart)
-        let durationMs = Int((measured.durationS * 1000).rounded())
-        let offsetMs = Int(((lapStartS - measured.firstFrameSourceS) * 1000).rounded())
+        return size
+    }
+
+    private static func makeCut(
+        output: URL, sizeBytes: Int, durationS: Double, firstFrameSourceS: Double, lapStartS: Double, encoded: Bool
+    ) -> Cut {
+        let durationMs = Int((durationS * 1000).rounded())
+        let offsetMs = Int(((lapStartS - firstFrameSourceS) * 1000).rounded())
         return Cut(
             url: output,
-            sizeBytes: size,
+            sizeBytes: sizeBytes,
             durationMs: durationMs,
-            lapOffsetMs: min(max(0, offsetMs), max(0, durationMs - 1))
+            lapOffsetMs: min(max(0, offsetMs), max(0, durationMs - 1)),
+            encoded: encoded
         )
     }
 

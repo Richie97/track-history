@@ -232,6 +232,14 @@ dependencies {
     // own consumer rules, so proguard-rules.pro needs nothing for it.
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)
+    // The clip's re-encode (#430): Transformer cuts the lap's window to H.264
+    // at 3 Mbps + AAC, and media3-effect's Presentation scales a 4K source
+    // down to 1080p. media3-muxer is on the classpath for the Muxer interface
+    // ClipEncoder wraps to drop the source's metadata (its GPS). Consumer
+    // rules ship with all three too.
+    implementation(libs.media3.transformer)
+    implementation(libs.media3.effect)
+    implementation(libs.media3.muxer)
 
     // The racing line on a real map (NS-53): Google Maps through maps-compose,
     // in :app alone so :core's checkNoAndroidDependency stays untouched.

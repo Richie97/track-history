@@ -1,21 +1,31 @@
 package app.trackevolution.videoimport
 
 import android.content.ContentResolver
+import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.media.MediaMuxer
 import android.net.Uri
+import android.util.Log
 import app.trackevolution.core.telemetry.LapClips
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileDescriptor
 import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 
 /**
- * Cuts a session's best lap out of the source video, on the device, without
- * re-encoding (NS-45).
+ * Cuts a lap out of the source video, on the device (NS-45).
+ *
+ * [clip] is the entry point: since #430 a source whose average bitrate is
+ * above the target (`LapClips.clipNeedsEncode` — every PDR and GoPro) is
+ * re-encoded to H.264 at about 3 Mbps by [ClipEncoder], and only a source
+ * already at or under it, or one the device's codecs fail on, gets the
+ * passthrough [cut] described below.
  *
  * `MediaExtractor` reads the samples through the same seekable descriptor
  * [ContentByteSource] opens — the video is still never copied whole — and
@@ -43,8 +53,8 @@ import kotlin.math.roundToInt
  * first sample's presentation time — which is what the server stores and the
  * players seek to.
  *
- * Blocking; the caller runs it on `Dispatchers.IO`, outside the save's job.
- * Robolectric has no `MediaMuxer`, so this is tested on a device
+ * [cut] is blocking ([clip] runs it on `Dispatchers.IO`), outside the save's
+ * job. Robolectric has no `MediaMuxer`, so this is tested on a device
  * (`ClipCutterTest`, androidTest).
  */
 object ClipCutter {
@@ -59,8 +69,31 @@ object ClipCutter {
     private const val DEFAULT_BUFFER = 4 * 1024 * 1024
 
     /**
-     * Cuts [window] out of [uri] into [out]. Throws on anything that leaves no
-     * usable clip — after deleting whatever was written.
+     * The clip of [window] out of [uri], in [out]: re-encoded when the source
+     * runs above the target bitrate (#430), the passthrough [cut] otherwise —
+     * and the passthrough cut too when the encode fails for any reason but
+     * cancellation, since a full-size clip beats none. Throws on anything that
+     * leaves no usable clip, after deleting whatever was written.
+     */
+    suspend fun clip(context: Context, uri: Uri, window: LapClips.ClipWindow, out: File): Cut {
+        val source = withContext(Dispatchers.IO) { runCatching { ClipEncoder.probe(context, uri) }.getOrNull() }
+        if (LapClips.clipNeedsEncode(source?.bytes, source?.durationS)) {
+            try {
+                return ClipEncoder.encode(context, uri, window, out, source)
+            } catch (e: CancellationException) {
+                out.delete()
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "couldn't encode the clip; cutting it passthrough", e)
+                out.delete()
+            }
+        }
+        return withContext(Dispatchers.IO) { cut(context.contentResolver, uri, window, out) }
+    }
+
+    /**
+     * The passthrough cut of [window] out of [uri] into [out]. Throws on
+     * anything that leaves no usable clip — after deleting whatever was written.
      */
     fun cut(resolver: ContentResolver, uri: Uri, window: LapClips.ClipWindow, out: File): Cut {
         val pfd = resolver.openFileDescriptor(uri, "r") ?: throw java.io.FileNotFoundException("Couldn't open $uri")
@@ -192,7 +225,9 @@ object ClipCutter {
         return maxOf(DEFAULT_BUFFER, declared)
     }
 
-    private fun durationMs(file: File): Int? {
+    private const val TAG = "clip-cut"
+
+    internal fun durationMs(file: File): Int? {
         val retriever = MediaMetadataRetriever()
         return try {
             retriever.setDataSource(file.path)

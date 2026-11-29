@@ -48,7 +48,8 @@ The three clients are deliberately **not** at parity:
   hand. The web played, downloaded and deleted clips from day one, and
   [NS-47](NS-47-web-clip-upload.md) gave it the remuxer and the upload, so
   the feature is on all three clients now. Saving **every lap** of a PDR
-  import ([NS-50](NS-50-every-lap-clips.md)) landed on all three at once. **Watching** a lap with the charts in step
+  import ([NS-50](NS-50-every-lap-clips.md)) landed on all three at once, and
+  so did compressing clips to H.264 at about 3 Mbps (#430). **Watching** a lap with the charts in step
   ([NS-51](NS-51-video-synced-laps.md)) is for all three too: the web landed
   first (ticket 1, which writes the pure half, `public/js/video-sync.js`, and
   its fixture), and the phones port that half and build their own stages

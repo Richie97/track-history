@@ -9,7 +9,14 @@ import app.trackevolution.core.telemetry.LapClips.MAX_CLIP_S
 import app.trackevolution.core.telemetry.LapClips.OfferItem
 import app.trackevolution.core.telemetry.LapClips.POST_ROLL_S
 import app.trackevolution.core.telemetry.LapClips.PRE_ROLL_S
+import app.trackevolution.core.telemetry.LapClips.CLIP_AUDIO_BPS
+import app.trackevolution.core.telemetry.LapClips.CLIP_MAX_LONG
+import app.trackevolution.core.telemetry.LapClips.CLIP_MAX_SHORT
+import app.trackevolution.core.telemetry.LapClips.CLIP_VIDEO_BPS
+import app.trackevolution.core.telemetry.LapClips.ClipSize
 import app.trackevolution.core.telemetry.LapClips.clipCandidate
+import app.trackevolution.core.telemetry.LapClips.clipEncodeSize
+import app.trackevolution.core.telemetry.LapClips.clipNeedsEncode
 import app.trackevolution.core.telemetry.LapClips.clipCandidates
 import app.trackevolution.core.telemetry.LapClips.clipRowTitle
 import app.trackevolution.core.telemetry.LapClips.everyLapFullText
@@ -30,6 +37,9 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -106,6 +116,24 @@ class LapClipsTest {
         assertEquals(fixture["VIDEO_KINDS"]!!.jsonArray.map { it.jsonPrimitive.content }, LapClips.VIDEO_KINDS)
         assertEquals(fixture["EVERY_LAP_KINDS"]!!.jsonArray.map { it.jsonPrimitive.content }, LapClips.EVERY_LAP_KINDS)
         assertEquals(fixture["CLIP_SCOPES"]!!.jsonArray.map { it.jsonPrimitive.content }, LapClips.CLIP_SCOPES)
+        assertEquals(fixture["CLIP_VIDEO_BPS"]!!.jsonPrimitive.int, CLIP_VIDEO_BPS)
+        assertEquals(fixture["CLIP_AUDIO_BPS"]!!.jsonPrimitive.int, CLIP_AUDIO_BPS)
+        assertEquals(fixture["CLIP_MAX_LONG"]!!.jsonPrimitive.int, CLIP_MAX_LONG)
+        assertEquals(fixture["CLIP_MAX_SHORT"]!!.jsonPrimitive.int, CLIP_MAX_SHORT)
+    }
+
+    @Test
+    fun `clipNeedsEncode and clipEncodeSize match the reference`() {
+        for (element in fixture["clipNeedsEncode"]!!.jsonArray) {
+            val row = element.jsonArray
+            val bytes = row[0].let { if (it is JsonNull) null else it.jsonPrimitive.longOrNull }
+            assertEquals(row[2].jsonPrimitive.boolean, clipNeedsEncode(bytes, row[1].dbl()), "clipNeedsEncode $row")
+        }
+        for (element in fixture["clipEncodeSize"]!!.jsonArray) {
+            val row = element.jsonArray
+            val want = row[2].let { if (it is JsonNull) null else ClipSize(it.jsonObject["width"]!!.jsonPrimitive.int, it.jsonObject["height"]!!.jsonPrimitive.int) }
+            assertEquals(want, clipEncodeSize(row[0].dbl(), row[1].dbl()), "clipEncodeSize $row")
+        }
     }
 
     @Test
@@ -292,11 +320,61 @@ class LapClipsTest {
     }
 
     @Test
-    fun `estimateClipBytes is the file's bitrate over the window`() {
-        // 1 GB over 1000 s is 1 MB/s; a 100 s lap plus 7 s padding is 107 MB.
-        assertEquals(107_000_000L, estimateClipBytes(lap(100_000, 100.0, 200.0), 1_000_000_000, 1000.0))
+    fun `estimateClipBytes is the window at the target bitrate when the file is above it`() {
+        // 1 GB over 1000 s is 8 Mbps, above the 3.096 Mbps target; a 100 s lap
+        // plus 7 s padding is 107 s × 387,000 B/s.
+        assertEquals(41_409_000L, estimateClipBytes(lap(100_000, 100.0, 200.0), 1_000_000_000, 1000.0))
         assertNull(estimateClipBytes(lap(100_000, 100.0, 200.0), 0, 1000.0))
         assertNull(estimateClipBytes(lap(100_000, null, 200.0), 1_000_000_000, 1000.0))
+    }
+
+    @Test
+    fun `estimateClipBytes is the file's own bitrate when that is lower (a passthrough cut)`() {
+        // 100 MB over 1000 s is 100 kB/s.
+        assertEquals(10_700_000L, estimateClipBytes(lap(100_000, 100.0, 200.0), 100_000_000, 1000.0))
+    }
+
+    @Nested
+    inner class ClipNeedsEncode {
+        @Test
+        fun `encodes a file above the target and cuts one at or under it passthrough`() {
+            assertTrue(clipNeedsEncode(1_000_000_000, 1000.0))
+            assertFalse(clipNeedsEncode(387_000_000, 1000.0))
+            assertTrue(clipNeedsEncode(387_000_001, 1000.0))
+            assertFalse(clipNeedsEncode(100_000_000, 1000.0))
+        }
+
+        @Test
+        fun `encodes when there is nothing to judge by`() {
+            assertTrue(clipNeedsEncode(null, 1000.0))
+            assertTrue(clipNeedsEncode(1_000_000_000, 0.0))
+        }
+    }
+
+    @Nested
+    inner class ClipEncodeSize {
+        @Test
+        fun `keeps a PDR's 720p and 1080p`() {
+            assertEquals(ClipSize(1280, 720), clipEncodeSize(1280, 720))
+            assertEquals(ClipSize(1920, 1080), clipEncodeSize(1920, 1080))
+        }
+
+        @Test
+        fun `brings 4K and 5_3K down to fit 1920 x 1080, in either orientation`() {
+            assertEquals(ClipSize(1920, 1080), clipEncodeSize(3840, 2160))
+            assertEquals(ClipSize(1080, 1920), clipEncodeSize(2160, 3840))
+            assertEquals(ClipSize(1920, 1080), clipEncodeSize(5312, 2988))
+            // 4:3 is held by its short side.
+            assertEquals(ClipSize(1440, 1080), clipEncodeSize(4000, 3000))
+        }
+
+        @Test
+        fun `rounds to even and never scales up`() {
+            assertEquals(ClipSize(854, 482), clipEncodeSize(853, 481))
+            assertEquals(ClipSize(640, 360), clipEncodeSize(640, 360))
+            assertNull(clipEncodeSize(0, 720))
+            assertNull(clipEncodeSize(null as Int?, 720))
+        }
     }
 
     @Nested
@@ -326,9 +404,9 @@ class LapClipsTest {
 
         @Test
         fun `is full once this review's estimates would pass the quota — at it is fine`() {
-            assertEquals(ClipOffer.ON, clipOffer(listOf(video()), pro, room.copy(usedBytes = 20 * gib - 107_000_000)))
-            assertEquals(ClipOffer.FULL, clipOffer(listOf(video()), pro, room.copy(usedBytes = 20 * gib - 106_999_999)))
-            assertEquals(ClipOffer.FULL, clipOffer(listOf(video(), video()), pro, room.copy(usedBytes = 20 * gib - 150_000_000)))
+            assertEquals(ClipOffer.ON, clipOffer(listOf(video()), pro, room.copy(usedBytes = 20 * gib - 41_409_000)))
+            assertEquals(ClipOffer.FULL, clipOffer(listOf(video()), pro, room.copy(usedBytes = 20 * gib - 41_408_999)))
+            assertEquals(ClipOffer.FULL, clipOffer(listOf(video(), video()), pro, room.copy(usedBytes = 20 * gib - 60_000_000)))
             // A cached /me from before the field knows nothing is full.
             assertEquals(ClipOffer.ON, clipOffer(listOf(video()), pro, null))
         }
@@ -421,15 +499,16 @@ class LapClipsTest {
             val items = listOf(item(pdr(laps)), item(gopro(laps)), item(pdr(laps), include = false))
             assertEquals(2, reviewClipCount(items, ClipScope.BEST))
             assertEquals(4, reviewClipCount(items, ClipScope.EVERY))
-            // 5 MB/s over 101 + 7, 100 + 7 and 100 + 7 seconds, plus the GoPro's 107.
-            assertEquals(5_000_000L * (108 + 107 + 107 + 107), reviewClipBytes(items, ClipScope.EVERY))
-            assertEquals(5_000_000L * (107 + 107), reviewClipBytes(items, ClipScope.BEST))
+            // The target's 387,000 B/s (the 5 MB/s source is above it) over
+            // 101 + 7, 100 + 7 and 100 + 7 seconds, plus the GoPro's 107.
+            assertEquals(387_000L * (108 + 107 + 107 + 107), reviewClipBytes(items, ClipScope.EVERY))
+            assertEquals(387_000L * (107 + 107), reviewClipBytes(items, ClipScope.BEST))
         }
 
         @Test
         fun `decides full against the picked scope`() {
             val items = listOf(item(pdr(laps)))
-            val room = ClipStorage(usedBytes = 0, quotaBytes = 5_000_000L * 200, coachCount = 0)
+            val room = ClipStorage(usedBytes = 0, quotaBytes = 387_000L * 200, coachCount = 0)
             assertEquals(ClipOffer.ON, clipOffer(items, pro, room))
             assertEquals(ClipOffer.ON, clipOffer(items, pro, room, ClipScope.BEST))
             assertEquals(ClipOffer.FULL, clipOffer(items, pro, room, ClipScope.EVERY))

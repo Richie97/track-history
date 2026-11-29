@@ -51,6 +51,19 @@ uploaded onto that session.
 
 ## Fixed decisions
 
+> **Amended by #430 (compressed clips).** Every client now re-encodes a clip
+> to H.264 at about 3 Mbps (`CLIP_VIDEO_BPS` in `clip.js`) when the source is
+> above that bitrate. On the web that is `public/js/import/clipencode.js`
+> (WebCodecs, the sound copied as recorded), and `mp4cut.js` below is its
+> fallback for a browser that can't decode the source or encode H.264. The
+> encoded path gives up two rows of this table by decision: **Memory** (the
+> encoded picture is held in memory, and the uploader cuts at most two clips
+> ahead of the one it is sending) and **Determinism** (a closed tab's re-cut
+> declares a different size, so its upload starts over instead of resuming).
+> A clip also starts on the window rather than the keyframe before it, so
+> its lap offset is `PRE_ROLL_S` to within a frame. HEVC sources come out as
+> H.264, which Firefox plays.
+
 | | |
 |---|---|
 | What is stored | **Unchanged from NS-45.** One clip per imported video session, that session's best lap, picked by `clipCandidate`, windowed by `clipWindow`, posted with `POST /sessions/:id/clip` keyed on `time_ms`. A web clip and a phone clip are indistinguishable to the server and to every player. |

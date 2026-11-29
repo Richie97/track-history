@@ -51,8 +51,8 @@ import java.util.UUID
  * activity at all — has to reach the same manifest the UI reads.
  *
  * The order of things is the spec's: the session has been posted before a
- * request arrives here; the cut runs on [Dispatchers.IO] in this object's own
- * scope, **outside the save's job**, so a slow or failing cut can't hold up or
+ * request arrives here; the cut (`ClipCutter.clip`: an H.264 encode or a
+ * passthrough cut) runs in this object's own scope, **outside the save's job**, so a slow or failing cut can't hold up or
  * fail the save; the job is written `CUTTING` first so the lap page can say
  * *Preparing video* from the moment the review closes; and only a finished
  * cut is handed to WorkManager.
@@ -68,8 +68,9 @@ import java.util.UUID
  * its lap.
  *
  * **One cut and one upload at a time** (NS-50): a session saved lap by lap
- * hands over a job per lap at once, and eight `MediaMuxer` cuts of the same
- * source or eight 50 MiB parts in flight help nobody. Cuts run in the order
+ * hands over a job per lap at once, and eight cuts (since #430, H.264
+ * encodes on the one hardware encoder) of the same source or eight 50 MiB
+ * parts in flight help nobody. Cuts run in the order
  * they were asked for ([cutLock]); each job keeps its own unique work, so
  * every NS-45 rule about scheduling one job holds, and the workers take turns
  * on [uploadLock] — a fair mutex, so they go in the order they arrived.
@@ -228,7 +229,7 @@ internal class ClipUploads(
                 cutLock.withLock {
                     // Signed out while it waited its turn: nothing to cut for.
                     if (manifest.get(job.id) == null) return@launch
-                    ClipCutter.cut(appContext.contentResolver, request.source, request.window, out)
+                    ClipCutter.clip(appContext, request.source, request.window, out)
                 }
             } catch (e: CancellationException) {
                 throw e
