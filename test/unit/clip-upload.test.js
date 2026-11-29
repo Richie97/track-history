@@ -252,8 +252,9 @@ describe("what the page says", () => {
 // --- the driver ------------------------------------------------------------------
 
 // A fake server and clock for createClipUploads. Every call is recorded.
-function harness({ parts = 3, partBytes = 4, size = 10, tempIds = {}, createAnswers = [], putAnswers = [] } = {}) {
+function harness({ parts = 3, partBytes = 4, size = 10, tempIds = {}, createAnswers = [], putAnswers = [], maxReady } = {}) {
   const calls = [];
+  const cuts = [];
   let clock = now;
   const timers = [];
   const finished = [];
@@ -262,7 +263,8 @@ function harness({ parts = 3, partBytes = 4, size = 10, tempIds = {}, createAnsw
     now: () => clock,
     setTimer: (fn, ms) => (timers.push({ fn, at: clock + ms }), timers.length),
     clearTimer: () => {},
-    cut: async () => ({ blob, sizeBytes: size, durationMs: 5000, lapOffsetMs: 3000 }),
+    cut: async () => (cuts.push(1), { blob, sizeBytes: size, durationMs: 5000, lapOffsetMs: 3000 }),
+    maxReady,
     tempIdState: async (id) => tempIds[id] ?? { mapped: null, queued: false },
     create: async (sessionId, body) => {
       calls.push(["create", sessionId, body.size_bytes]);
@@ -284,6 +286,7 @@ function harness({ parts = 3, partBytes = 4, size = 10, tempIds = {}, createAnsw
   return {
     uploads,
     calls,
+    cuts,
     finished,
     timers,
     settle,
@@ -489,5 +492,46 @@ describe("every-lap jobs", () => {
     for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
     expect(most).toBe(1);
     expect(bodies.map((b) => b.lap_num).sort()).toEqual([1, 2, 3]);
+  });
+});
+
+// #430: an encoded clip is held in memory until it's sent, so the app caps how
+// many cut clips may wait for the network.
+describe("maxReady", () => {
+  it("holds the next cut until a waiting clip is sent", async () => {
+    const tempIds = { "tmp-1": { mapped: null, queued: true } };
+    const h = harness({ tempIds, maxReady: 2 });
+    for (const lapNum of [1, 2, 3]) h.uploads.enqueue({ ...enqueueArgs("tmp-1"), lapNum });
+    await drain(h);
+    // Two cut and waiting for their session; the third hasn't been cut.
+    expect(h.cuts.length).toBe(2);
+    expect(h.uploads.statuses().map((s) => s.state)).toEqual(["waiting", "waiting", "cutting"]);
+    // The session lands: the two upload, and the third is cut and follows.
+    tempIds["tmp-1"] = { mapped: 42, queued: false };
+    h.uploads.kick();
+    await drain(h);
+    await drain(h);
+    expect(h.cuts.length).toBe(3);
+    expect(h.calls.filter((c) => c[0] === "create").map((c) => c[1])).toEqual([42, 42, 42]);
+    expect(h.finished.length).toBe(3);
+  });
+
+  it("is unlimited by default", async () => {
+    const tempIds = { "tmp-1": { mapped: null, queued: true } };
+    const h = harness({ tempIds });
+    for (const lapNum of [1, 2, 3]) h.uploads.enqueue({ ...enqueueArgs("tmp-1"), lapNum });
+    await drain(h);
+    expect(h.cuts.length).toBe(3);
+  });
+
+  it("lets a held cut go when everything is cancelled", async () => {
+    const tempIds = { "tmp-1": { mapped: null, queued: true } };
+    const h = harness({ tempIds, maxReady: 1 });
+    const third = [1, 2].map((lapNum) => h.uploads.enqueue({ ...enqueueArgs("tmp-1"), lapNum }));
+    await drain(h);
+    h.uploads.cancelAll();
+    await Promise.all(third);
+    expect(h.cuts.length).toBe(1);
+    expect(h.uploads.statuses()).toEqual([]);
   });
 });

@@ -332,14 +332,19 @@ export function clipBannerText(statuses) {
 // The uploader, with every outside effect injected so the tests drive it with
 // no network, file or clock:
 //   cut(file, window, lapStartS)   → { blob, sizeBytes, durationMs, lapOffsetMs }
-//                                    (cutClip from mp4cut.js; app.js wires the live set)
+//                                    (cutOrEncodeClip from clipencode.js; app.js wires the live set)
 //   create(sessionId, body)        → a Response (above)
 //   putPart(clipId, n, blob, onProgress(sentBytes)) → a Response
 //   complete(clipId)               → a Response
 //   tempIdState(tempId)            → (a promise of) { mapped, queued }
 //   onFinished(sessionId)          → the page re-reads the event
 //   now(), setTimer(fn, ms) → handle, clearTimer(handle)
+//   maxReady                       → how many cut clips may wait for the
+//                                    network before the next cut starts (#430:
+//                                    an encoded clip is held in memory);
+//                                    unlimited by default
 export function createClipUploads(deps) {
+  const maxReady = deps.maxReady ?? Infinity;
   const now = deps.now ?? (() => Date.now());
   const setTimer = deps.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
   const clearTimer = deps.clearTimer ?? ((h) => clearTimeout(h));
@@ -382,6 +387,14 @@ export function createClipUploads(deps) {
   // Cuts run one after another: a session saved lap by lap enqueues a dozen at
   // once, and each cut reads the source's moov.
   let cutChain = Promise.resolve();
+  // Cuts waiting for maxReady to make room, woken whenever a clip finishes.
+  let roomWaiters = [];
+  const readyCount = () => entries.filter((e) => e.blob && (e.state === "uploading" || e.state === "waiting")).length;
+  const wakeCutters = () => {
+    const waiting = roomWaiters;
+    roomWaiters = [];
+    for (const wake of waiting) wake();
+  };
 
   // Hand one saved lap over. Never throws: a cut that fails is a failed entry,
   // said on the session card, and the session is already saved.
@@ -390,7 +403,10 @@ export function createClipUploads(deps) {
     const entry = { key: `clip-${++seq}`, job: null, blob: null, state: "cutting", sent: 0, session: sessionId, timeMs, lapNum };
     entries.push(entry);
     emit();
-    const turn = cutChain.then(() => (gen === generation ? deps.cut(file, window, lapStartS) : null));
+    const turn = cutChain.then(async () => {
+      while (gen === generation && readyCount() >= maxReady) await new Promise((wake) => roomWaiters.push(wake));
+      return gen === generation ? deps.cut(file, window, lapStartS) : null;
+    });
     cutChain = turn.catch(() => {});
     try {
       const cut = await turn;
@@ -435,6 +451,7 @@ export function createClipUploads(deps) {
       entry.reason = outcome.reason;
     }
     entry.blob = null;
+    wakeCutters();
   }
 
   async function run() {
@@ -531,6 +548,7 @@ export function createClipUploads(deps) {
     abortCurrent?.();
     abortCurrent = null;
     entries.length = 0;
+    wakeCutters();
     emit();
   }
 

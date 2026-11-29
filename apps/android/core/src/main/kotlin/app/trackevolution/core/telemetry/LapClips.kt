@@ -23,7 +23,7 @@ import kotlin.math.min
  * verified on real PDR and PDR 2.5 footage to within a quarter second (the
  * spec's *As built*). The window here is the *requested* cut; a passthrough cut
  * starts at the keyframe before it, so `ClipCutter` reports the lap's real
- * offset inside the clip it made.
+ * offset inside the clip it made (an encoded cut, #430, starts on the window).
  */
 public object LapClips {
     /** Seconds kept before the lap starts, clamped to the file. */
@@ -177,16 +177,69 @@ public object LapClips {
         reviewClipCount(items, ClipScope.EVERY) > reviewClipCount(items, ClipScope.BEST)
 
     /**
-     * Roughly how big the cut will be: the file's average bitrate over the
-     * window. A passthrough cut keeps the source's bitrate, so this is close
-     * (within 1–7% on real footage); it is what the row's "about N MB" and the
-     * quota check use. Null when there's nothing to estimate from.
+     * What a clip is encoded to (#430): H.264 video at [CLIP_VIDEO_BPS] plus
+     * AAC audio at [CLIP_AUDIO_BPS], no larger than [CLIP_MAX_LONG] ×
+     * [CLIP_MAX_SHORT]. A PDR's 720p or 1080p keeps its own size; a 4K GoPro
+     * comes down to 1080p. A source whose average bitrate is already at or
+     * under the target is cut passthrough instead ([clipNeedsEncode]).
+     */
+    public const val CLIP_VIDEO_BPS: Int = 3_000_000
+    public const val CLIP_AUDIO_BPS: Int = 96_000
+    public const val CLIP_MAX_LONG: Int = 1920
+    public const val CLIP_MAX_SHORT: Int = 1080
+
+    /** The target as bytes per second of clip. */
+    private const val CLIP_BYTES_PER_S: Double = (CLIP_VIDEO_BPS + CLIP_AUDIO_BPS) / 8.0
+
+    /** The source's average bytes per second, or null. */
+    private fun sourceBytesPerS(fileBytes: Long?, durationS: Double?): Double? {
+        if (fileBytes == null || fileBytes <= 0 || !durationS.finite() || durationS!! <= 0) return null
+        return fileBytes.toDouble() / durationS
+    }
+
+    /**
+     * Whether a clip of this file is re-encoded: its average bitrate is above
+     * the target. An unknown size or duration says yes: every camera this
+     * imports records far above 3 Mbps.
+     */
+    public fun clipNeedsEncode(fileBytes: Long?, durationS: Double?): Boolean {
+        val rate = sourceBytesPerS(fileBytes, durationS)
+        return rate == null || rate > CLIP_BYTES_PER_S
+    }
+
+    /** `{ width, height }` — the size a clip is encoded at. */
+    public data class ClipSize(val width: Int, val height: Int)
+
+    /**
+     * The size a clip is encoded at: the source's, scaled down to fit inside
+     * [CLIP_MAX_LONG] × [CLIP_MAX_SHORT] (either orientation) and rounded to
+     * even numbers, which H.264's 4:2:0 needs. Never scaled up. Null without a
+     * size.
+     */
+    public fun clipEncodeSize(width: Double?, height: Double?): ClipSize? {
+        if (!width.finite() || !height.finite() || width!! <= 0 || height!! <= 0) return null
+        val long = max(width, height)
+        val short = min(width, height)
+        val scale = minOf(1.0, CLIP_MAX_LONG / long, CLIP_MAX_SHORT / short)
+        // Math.round in JS: half up — floor(x + 0.5).
+        fun even(v: Double): Int = max(2.0, 2 * Math.floor((v * scale) / 2 + 0.5)).toInt()
+        return ClipSize(width = even(width), height = even(height))
+    }
+
+    public fun clipEncodeSize(width: Int?, height: Int?): ClipSize? = clipEncodeSize(width?.toDouble(), height?.toDouble())
+
+    /**
+     * Roughly how big the clip will be: the window at the target bitrate, or
+     * at the file's own average bitrate when that is lower (a passthrough
+     * cut). It is what the row's "about N MB" and the quota check use; the
+     * server's quota check at create is the one that counts. Null when there's
+     * nothing to estimate from.
      */
     public fun estimateClipBytes(lap: ParsedLap?, fileBytes: Long?, durationS: Double?): Long? {
         val w = clipWindow(lap, durationS) ?: return null
-        if (fileBytes == null || fileBytes <= 0 || durationS!! <= 0) return null
+        val rate = sourceBytesPerS(fileBytes, durationS) ?: return null
         // Math.round in JS: half up, on the double — floor(x + 0.5).
-        return Math.floor((fileBytes.toDouble() / durationS) * (w.endS - w.startS) + 0.5).toLong()
+        return Math.floor(min(rate, CLIP_BYTES_PER_S) * (w.endS - w.startS) + 0.5).toLong()
     }
 
     /**

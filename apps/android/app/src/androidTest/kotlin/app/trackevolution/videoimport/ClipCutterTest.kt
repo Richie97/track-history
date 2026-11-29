@@ -16,12 +16,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.math.abs
 
 /**
- * The passthrough cut (NS-45), on a device: Robolectric has no `MediaMuxer`,
- * so this is the one instrumented suite in the app. Run it with
+ * The passthrough cut (NS-45) and the H.264 encode (#430), on a device:
+ * Robolectric has no `MediaMuxer` and no codecs, so this is the one
+ * instrumented suite in the app. Run it with
  * `./gradlew :app:connectedDebugAndroidTest` against an emulator; no CI job
  * does.
  *
@@ -40,7 +42,10 @@ import kotlin.math.abs
  * - an MJPEG still as the **first** video track (a PDR 2.5 cover image);
  * - keyframes only every 1.48 s (the Corvette PDR writes one every 1.475 s),
  *   so the cut starts before the window and the offset must be measured;
- * - a location tag, which the clip must not carry.
+ * - a location tag, which the clip must not carry — encoded or not.
+ *
+ * Its bitrate is far under the target, so [ClipCutter.clip] would cut it
+ * passthrough; the encode case drives [ClipEncoder] directly.
  *
  * The real-footage cases run only when a recording has been pushed to the
  * app's private `files/footage/`, and are skipped otherwise — the
@@ -104,7 +109,7 @@ class ClipCutterTest {
         testContext.assets.open("clip-source.mp4").use { input -> source.outputStream().use { input.copyTo(it) } }
         assertTrue("the source carries a location, so its absence below means something", carriesLocation(source))
 
-        // A lap from 8 s to 10 s, padded 3 s before and 2 s after.
+        // A lap from 8 s to 10 s, padded 3 s before and 4 s after.
         val window = LapClips.clipWindow(
             app.trackevolution.core.telemetry.ParsedLap(timeMs = 2000, estimated = false, startT = 8.0, endT = 10.0),
             20.0,
@@ -120,7 +125,7 @@ class ClipCutterTest {
         val (first, sync) = firstVideoSample(out)
         assertEquals("the clip starts at its own zero", 0L, first)
         assertTrue("on a keyframe", sync)
-        assertTrue("about 12 − 4.44 s long: ${cut.durationMs}", abs(cut.durationMs - 7560) <= 100)
+        assertTrue("about 14 − 4.44 s long: ${cut.durationMs}", abs(cut.durationMs - 9560) <= 100)
         assertEquals(out.length(), cut.sizeBytes)
         assertTrue("no location metadata", !carriesLocation(out) && location(out) == null)
         out.delete()
@@ -138,11 +143,41 @@ class ClipCutterTest {
         assertTrue("a failed cut writes nothing", !out.exists())
     }
 
+    @Test
+    fun encodesTheWindowToH264WithoutTheCoverImageOrTheLocation(): Unit = runBlocking {
+        val source = File(context.cacheDir, "clip-source.mp4")
+        testContext.assets.open("clip-source.mp4").use { input -> source.outputStream().use { input.copyTo(it) } }
+        val uri = Uri.fromFile(source)
+        val probe = ClipEncoder.probe(context, uri)
+        assertEquals(160, probe.width)
+        assertEquals(120, probe.height)
+        // A lap from 8 s to 10 s, padded 3 s before and 4 s after.
+        val window = LapClips.clipWindow(
+            app.trackevolution.core.telemetry.ParsedLap(timeMs = 2000, estimated = false, startT = 8.0, endT = 10.0),
+            20.0,
+        )!!
+        val out = File(context.filesDir, "clips/test-encode.mp4")
+        val cut = ClipEncoder.encode(context, uri, window, out, probe)
+
+        // Transformer writes the tracks in whichever order they come ready.
+        assertEquals("one H.264 picture track (not the MJPEG cover) and one AAC track", listOf("audio/mp4a-latm", "video/avc"), tracks(out).sorted())
+        // An encoded clip starts on the window, not on the keyframe before it.
+        assertEquals(3000, cut.lapOffsetMs)
+        val (first, sync) = firstVideoSample(out)
+        assertTrue("the first frame is at the clip's zero, within a frame: $first", first in 0..40_000)
+        assertTrue("on a keyframe", sync)
+        assertTrue("about 14 − 5 s long: ${cut.durationMs}", abs(cut.durationMs - 9000) <= 150)
+        assertEquals(out.length(), cut.sizeBytes)
+        assertTrue("no location metadata", !carriesLocation(out) && location(out) == null)
+        out.delete()
+    }
+
     // ---- Real footage, when it has been pushed ------------------------------
 
     /**
      * The whole path on a real recording: parse it as the importer does, take
-     * `clipCandidate`, cut. Push with
+     * `clipCandidate`, and make the clip as the app does ([ClipCutter.clip] —
+     * a PDR is above the target, so this is the H.264 encode). Push with
      * `adb exec-in run-as app.trackevolution sh -c 'mkdir -p files/footage && cat > files/footage/<name>' < <file>`
      * (a file `adb push`ed into the app's external dir is invisible to it).
      */
@@ -160,7 +195,7 @@ class ClipCutterTest {
 
         val out = File(context.filesDir, "footage-out/${name.substringBeforeLast('.')}-lap.mp4")
         val started = System.nanoTime()
-        val cut = ClipCutter.cut(context.contentResolver, Uri.fromFile(file), window, out)
+        val cut = runBlocking { ClipCutter.clip(context, Uri.fromFile(file), window, out) }
         val seconds = (System.nanoTime() - started) / 1e9
         Log.i(
             "ClipCutterTest",
@@ -172,7 +207,10 @@ class ClipCutterTest {
         assertNull(location(out))
         assertTrue("never before the requested pre-roll: ${cut.lapOffsetMs}", cut.lapOffsetMs >= 3000 - 1)
         assertTrue("within a keyframe interval of it: ${cut.lapOffsetMs}", cut.lapOffsetMs <= 3000 + keyframeSlackMs)
-        assertTrue("estimate within 15%: $estimate vs ${cut.sizeBytes}", abs(estimate - cut.sizeBytes) < cut.sizeBytes * 0.15)
+        // The estimate is the target bitrate over the window; a hardware
+        // encoder's rate control lands near it, not on it.
+        assertTrue("estimate within 25%: $estimate vs ${cut.sizeBytes}", abs(estimate - cut.sizeBytes) < cut.sizeBytes * 0.25)
+        assertTrue("well under the source's bitrate: ${cut.sizeBytes}", cut.sizeBytes < file.length() / parsed.durationS!! * (window.endS - window.startS) * 0.8)
     }
 
     @Test

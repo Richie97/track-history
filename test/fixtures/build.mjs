@@ -999,6 +999,11 @@ export function buildCutSourceMp4({
   audioDelayS = 0, // an empty edit ahead of the sound
   audioSttsShort = false, // the Corvette's stts, one sample short of its stsz
   lead = "jpeg", // a cover-image track ahead of the picture: "jpeg", "mp4v-jpeg" or null
+  // Picture samples as one length-prefixed H.264 NAL unit each (#430's
+  // encoder reads them): "idr" makes every sync sample an IDR, "first" only
+  // the first — the rest intra but not IDR, as a Corvette PDR writes them —
+  // and "none" none at all.
+  nal = null,
   telemetry = true,
   location = true,
   co64 = false,
@@ -1017,6 +1022,12 @@ export function buildCutSourceMp4({
   const shift = bframes ? CUT_BFRAME_SHIFT : 0;
   const sync = disp.map((_, i) => (syncAt ? syncAt.includes(i) : i % gopFrames === 0));
   const vSamples = disp.map((_, i) => cutSampleBytes("VIDE", i, cutVideoSize(i, sync[i])));
+  if (nal) {
+    vSamples.forEach((b, i) => {
+      new DataView(b.buffer).setUint32(0, b.length - 4);
+      b[4] = (nal === "idr" ? sync[i] : nal === "first" && i === 0) ? 0x65 : 0x41;
+    });
+  }
   const aSamples = Array.from({ length: nA }, (_, j) => cutSampleBytes("SOUN", j, cutAudioSize(j)));
 
   // Interleave half-second chunks: picture, sound, telemetry.

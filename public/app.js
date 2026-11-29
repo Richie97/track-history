@@ -102,7 +102,7 @@ import {
   PLANS_DISABLED, billedText, checkoutIdFrom, endedText, fmtPlanPrice, plansEnabled, subscribeLabel, trialLine,
 } from "./js/billing.js";
 import { clipStorageLine, lapVideoList, lapVideoStep, playbackStartMs } from "./js/import/clip.js";
-import { cutClip } from "./js/import/mp4cut.js";
+import { cutOrEncodeClip } from "./js/import/clipencode.js";
 import {
   GOOGLE_PERMISSIONS_URL, YOUTUBE_CONNECT_TEXT, YOUTUBE_DEFAULT_PRIVACY, YOUTUBE_DELETE_NOTE, YOUTUBE_DISCONNECT_NOTE,
   YOUTUBE_KIDS_TEXT, YOUTUBE_LINKS, YOUTUBE_OFFLINE, YOUTUBE_PRIVACY, YOUTUBE_RESULT_TEXT, youtubeAccountLine,
@@ -2462,14 +2462,17 @@ const healthDayBySession = new Map();
 
 // ---------- best-lap video uploads (NS-47) ------------------------------------
 //
-// The browser's own uploader: a video import's best lap is cut with mp4cut.js
-// and sent from this tab after its session saves. It lives here, at module
+// The browser's own uploader: a video import's best lap is re-encoded by
+// clipencode.js (or cut passthrough by mp4cut.js where the browser can't encode,
+// #430) and sent from this tab after its session saves. It lives here, at module
 // level, so navigating the app never stops it; the shell's #clip-banner and the
 // event page's per-session lines are painted in place from its subscription,
 // the way #sync-banner is from the offline layer's.
 
 const clipUploads = createClipUploads({
-  cut: cutClip,
+  cut: cutOrEncodeClip,
+  // An encoded clip is held in memory until it's sent: cut no further ahead.
+  maxReady: 2,
   create: liveCreate,
   putPart: livePutPart,
   complete: liveComplete,

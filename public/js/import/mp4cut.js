@@ -113,10 +113,10 @@ function mp4vObjectType(dv, entry) {
   return dv.getUint8(p);
 }
 
-const timescaleOf = (dv, mdhd) => (dv.getUint8(mdhd.body) === 1 ? dv.getUint32(mdhd.body + 20) : dv.getUint32(mdhd.body + 12));
+export const timescaleOf = (dv, mdhd) => (dv.getUint8(mdhd.body) === 1 ? dv.getUint32(mdhd.body + 20) : dv.getUint32(mdhd.body + 12));
 
 // One track's boxes and its edit, or null when it isn't a whole track.
-function readTrack(dv, trak, movieTs) {
+export function readTrack(dv, trak, movieTs) {
   const tkhd = child(dv, trak, "tkhd");
   const mdia = child(dv, trak, "mdia");
   const mdhd = mdia && child(dv, mdia, "mdhd");
@@ -280,7 +280,8 @@ export function sampleTable(dv, stbl) {
 }
 
 // Each sample's presentation time on the movie timeline, in seconds.
-function presentation(table, track) {
+// Exported for clipencode.js, as are the writers below.
+export function presentation(table, track) {
   const { count, dts, cto } = table;
   const { emptyS, mediaTime } = track.edit;
   const out = new Float64Array(count);
@@ -290,9 +291,9 @@ function presentation(table, track) {
 
 // --- writing -------------------------------------------------------------------
 
-const te = new TextEncoder();
+export const te = new TextEncoder();
 
-function concat(parts) {
+export function concat(parts) {
   const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0));
   let o = 0;
   for (const p of parts) {
@@ -302,7 +303,7 @@ function concat(parts) {
   return out;
 }
 
-function box(type, ...parts) {
+export function box(type, ...parts) {
   const body = concat(parts);
   const out = new Uint8Array(8 + body.length);
   new DataView(out.buffer).setUint32(0, out.length);
@@ -311,13 +312,13 @@ function box(type, ...parts) {
   return out;
 }
 
-const fullBox = (type, version, flags, ...parts) =>
+export const fullBox = (type, version, flags, ...parts) =>
   box(type, new Uint8Array([version, (flags >> 16) & 0xff, (flags >> 8) & 0xff, flags & 0xff]), ...parts);
 
 // Big-endian u32s. An argument may be an array — a sample table — which is
 // written in place rather than spread: spreading 45,000 sizes into a call
 // overruns Safari's argument limit.
-function u32(...vals) {
+export function u32(...vals) {
   let n = 0;
   for (const v of vals) n += typeof v === "number" ? 1 : v.length;
   const out = new Uint8Array(n * 4);
@@ -348,20 +349,20 @@ function i64(v) {
   return out;
 }
 
-const copyBox = (dv, b) => new Uint8Array(dv.buffer.slice(dv.byteOffset + b.start, dv.byteOffset + b.start + b.size));
+export const copyBox = (dv, b) => new Uint8Array(dv.buffer.slice(dv.byteOffset + b.start, dv.byteOffset + b.start + b.size));
 
 // A copied full box with a field patched at `off` bytes into its payload
 // (after the version/flags word's start). `width` 4 or 8.
-function patch(bytes, b, off, width, value) {
+export function patch(bytes, b, off, width, value) {
   const view = new DataView(bytes.buffer);
   const at = b.body - b.start + off;
   if (width === 8) view.setBigUint64(at, BigInt(value));
   else view.setUint32(at, value);
 }
 
-const isV1 = (dv, b) => dv.getUint8(b.body) === 1;
+export const isV1 = (dv, b) => dv.getUint8(b.body) === 1;
 
-function mvhdBox(dv, mvhd, duration) {
+export function mvhdBox(dv, mvhd, duration) {
   const out = copyBox(dv, mvhd);
   if (isV1(dv, mvhd)) patch(out, mvhd, 24, 8, duration);
   else patch(out, mvhd, 16, 4, duration);
@@ -373,7 +374,7 @@ function mvhdBox(dv, mvhd, duration) {
 // always enabled and in the movie: a source may leave its picture track
 // disabled behind a cover image (Android's ClipCutterTest source does), and
 // AVFoundation won't open a movie whose tracks are all disabled.
-function tkhdBox(dv, tkhd, trackId, duration) {
+export function tkhdBox(dv, tkhd, trackId, duration) {
   const out = copyBox(dv, tkhd);
   out[tkhd.body - tkhd.start + 3] |= 0x03;
   if (isV1(dv, tkhd)) {
@@ -394,7 +395,7 @@ function mdhdBox(dv, mdhd, duration) {
 }
 
 // [{ duration (movie ticks), mediaTime (media ticks, -1 empty) }]
-function elstBox(edits) {
+export function elstBox(edits) {
   const v1 = edits.some((e) => e.duration > 0xffffffff || e.mediaTime > 0x7fffffff);
   const rate = u32(0x00010000);
   const rows = edits.map((e) =>
@@ -406,7 +407,7 @@ function elstBox(edits) {
 const HANDLER_NAMES = { vide: "VideoHandler", soun: "SoundHandler" };
 
 // [count, value] runs, for stts and ctts.
-function runLength(values) {
+export function runLength(values) {
   const runs = [];
   for (const v of values) {
     const last = runs[runs.length - 1];
@@ -416,9 +417,11 @@ function runLength(values) {
   return runs;
 }
 
-function stblBox(dv, track, out, chunkOffsets) {
+// `stsd` is the sample description box's bytes: the source's, copied, or the
+// encoder's (clipencode.js).
+export function stblBox(stsd, out, chunkOffsets) {
   const sttsRuns = runLength(out.delta);
-  const parts = [copyBox(dv, track.stsd), fullBox("stts", 0, 0, u32(sttsRuns.length, sttsRuns.flat()))];
+  const parts = [stsd, fullBox("stts", 0, 0, u32(sttsRuns.length, sttsRuns.flat()))];
   if (out.cto) {
     const runs = runLength(out.cto);
     parts.push(fullBox("ctts", 0, 0, u32(runs.length, runs.flat())));
@@ -436,7 +439,9 @@ function stblBox(dv, track, out, chunkOffsets) {
   return box("stbl", ...parts);
 }
 
-function trakBox(dv, track, out, trackId, chunkOffsets) {
+// `track` is { handler, stsd, tkhd, mdhd }: the box bytes the trak is built
+// around (`trackBoxes` copies a source track's; clipencode.js writes its own).
+export function trakBox(track, out, trackId, chunkOffsets) {
   const media = track.handler === "vide"
     ? fullBox("vmhd", 0, 1, new Uint8Array(8))
     : fullBox("smhd", 0, 0, new Uint8Array(4));
@@ -446,19 +451,27 @@ function trakBox(dv, track, out, trackId, chunkOffsets) {
   );
   const mdia = box(
     "mdia",
-    mdhdBox(dv, track.mdhd, out.mediaDuration),
+    track.mdhd(out.mediaDuration),
     hdlr,
-    box("minf", media, dinf, stblBox(dv, track, out, chunkOffsets))
+    box("minf", media, dinf, stblBox(track.stsd, out, chunkOffsets))
   );
-  return box("trak", tkhdBox(dv, track.tkhd, trackId, out.trackDuration), elstBox(out.edits), mdia);
+  return box("trak", track.tkhd(trackId, out.trackDuration), elstBox(out.edits), mdia);
 }
+
+// A source track's boxes for trakBox, copied and patched.
+export const trackBoxes = (dv, track) => ({
+  handler: track.handler,
+  stsd: copyBox(dv, track.stsd),
+  tkhd: (trackId, duration) => tkhdBox(dv, track.tkhd, trackId, duration),
+  mdhd: (duration) => mdhdBox(dv, track.mdhd, duration),
+});
 
 // --- the cut -----------------------------------------------------------------------
 
 // One track's kept samples [from, to) rewritten for the clip: durations,
 // composition offsets shifted non-negative, sync indices, and its chunks — runs
 // contiguous in the source, broken at a description change or CHUNK_S.
-function keep(table, track, from, to) {
+export function keep(table, track, from, to) {
   const n = to - from;
   const delta = Array.from(table.delta.subarray(from, to));
   const size = Array.from(table.size.subarray(from, to));
@@ -518,10 +531,10 @@ export async function cutClip(
   }
 }
 
-async function cut(file, window, lapStartS, maxBytes) {
-  if (!window || !(window.endS > window.startS) || !Number.isFinite(lapStartS)) {
-    throw new ClipCutError("window-outside", "No window to cut");
-  }
+// The source's moov, read and checked: { dv, mvhd, movieTs, movieDurationS,
+// vt, at } — the picked video track and the audio track or null, each
+// readTrack's shape. Throws ClipCutError. Shared with clipencode.js.
+export async function openSource(file) {
   const { moov: dv, size: moovSize } = await readMoov(file);
   const root = { start: 0, body: 8, size: moovSize };
   const top = children(dv, root);
@@ -536,6 +549,15 @@ async function cut(file, window, lapStartS, maxBytes) {
   if (picked.video == null) throw new ClipCutError("no-video", "No video track to cut");
   const vt = tracks[picked.video];
   const at = picked.audio == null ? null : tracks[picked.audio];
+  const movieDur = isV1(dv, mvhd) ? Number(dv.getBigUint64(mvhd.body + 24)) : dv.getUint32(mvhd.body + 16);
+  return { dv, mvhd, movieTs, movieDurationS: movieDur / movieTs, vt, at };
+}
+
+async function cut(file, window, lapStartS, maxBytes) {
+  if (!window || !(window.endS > window.startS) || !Number.isFinite(lapStartS)) {
+    throw new ClipCutError("window-outside", "No window to cut");
+  }
+  const { dv, mvhd, movieTs, vt, at } = await openSource(file);
 
   // The video: from the last sync sample at or before the window's start (or,
   // when the window starts before the first one, the first inside it) to the
@@ -625,8 +647,8 @@ async function cut(file, window, lapStartS, maxBytes) {
     box(
       "moov",
       mvhdBox(dv, mvhd, movieDuration),
-      trakBox(dv, vt, video, 1, video.chunks.map((c) => base + c.rel)),
-      ...(audio ? [trakBox(dv, at, audio, 2, audio.chunks.map((c) => base + c.rel))] : [])
+      trakBox(trackBoxes(dv, vt), video, 1, video.chunks.map((c) => base + c.rel)),
+      ...(audio ? [trakBox(trackBoxes(dv, at), audio, 2, audio.chunks.map((c) => base + c.rel))] : [])
     );
   // stco entries are fixed-width, so the moov's size doesn't depend on them:
   // measure once, then write with the real base.

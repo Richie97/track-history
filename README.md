@@ -2355,8 +2355,11 @@ its `namespace_id` is account-scoped like the MCP ones.
 
 A Pro driver importing a video can save a clip of each session's best lap
 (NS-45, `docs/specs/native/NS-45-best-lap-clips.md`, and for the browser
-NS-47, `NS-47-web-clip-upload.md`). The device cuts it — passthrough, no
-re-encode, video and audio only, a few seconds either side — and uploads it;
+NS-47, `NS-47-web-clip-upload.md`). The device cuts it — video and audio only,
+a few seconds either side, **re-encoded to H.264 at about 3 Mbps** (#430:
+`CLIP_VIDEO_BPS` and `clipEncodeSize` in `clip.js`, no larger than 1080p),
+which halves a PDR clip, or passthrough when the source is already at or
+under that bitrate or the device can't encode — and uploads it;
 the telemetry stays the record and a clip that fails never costs the session.
 The cut window and the review row's rules are `public/js/import/clip.js`,
 which both phones port, pinned by `contracts/logic/lap-clips.json`. It landed
@@ -2446,7 +2449,7 @@ The `CLIP_PARTS` rate limit allows 60 part uploads a minute per user. The web
 fetches the signed URL with `api(path, { cache: false })`, which neither reads
 nor writes the offline cache, and `sw.js` skips `/clips/` and the clip API.
 
-At ~150 MB a clip and R2's $0.015/GB-month (10 GB free, free egress), a
+At ~45 MB a compressed clip (it was ~150 MB passthrough) and R2's $0.015/GB-month (10 GB free, free egress), a
 driver at the full quota costs about $0.30 a month; see the spec's *Cost*.
 
 **In the browser** (NS-47): the web importer's review draws the same row from
@@ -2455,12 +2458,22 @@ disabled when storage is full — with *"Uploads from this tab"* where the
 phones say Wi-Fi. Saving posts each session, then hands its best lap to the
 uploader in `public/js/import/clip-upload.js`:
 
-- **The cut is `mp4cut.js`**, a dependency-free passthrough remuxer that reads
-  only the source's `moov` and returns a `Blob` of the new header plus
-  `File.slice()` ranges of the source — so the video is never read into
-  memory, and each 50 MiB part streams from disk. The same file always cuts to
-  the same bytes, which is how a closed tab resumes: cut it again and the
-  create answers the parts already held.
+- **The cut is `clipencode.js`** (#430): WebCodecs decodes the window from
+  the IDR before it (a Corvette PDR has one IDR per file, so that file's IDR
+  primes the decoder and the window's intra picture follows as a delta chunk),
+  re-encodes it to H.264 at 3 Mbps and muxes it with `mp4cut.js`'s writers,
+  copying the AAC as `File.slice()` ranges. The encoded picture is held in
+  memory, so the uploader cuts at most two clips ahead (`maxReady`). Measured
+  in a Chromium browser on Apple silicon: 65 s of Corvette 720p in 3 s
+  (28 MB rather than 47 MB, SSIM 0.98), 65 s of CT5-V 1080p in 5 s.
+- **Its fallback is `mp4cut.js`**, a dependency-free passthrough remuxer, for
+  a browser that can't decode the source or encode H.264 (a Chromium built
+  without proprietary codecs, for one). It reads only the source's `moov` and
+  returns a `Blob` of the new header plus `File.slice()` ranges of the source,
+  so the video is never read into memory and each 50 MiB part streams from
+  disk. A passthrough cut is byte-identical every time, so a closed tab
+  resumes: cut it again and the create answers the parts already held. An
+  encoded cut can't do that, and its upload starts over.
 - **The upload** is a JS port of the Kit's `ClipUploadQueue` under the same
   names (now the reference: `contracts/logic/clip-upload.json` is generated
   from it), driven one job and one part at a time **while the tab is open**.

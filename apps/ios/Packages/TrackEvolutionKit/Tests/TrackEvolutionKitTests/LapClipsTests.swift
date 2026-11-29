@@ -22,6 +22,28 @@ struct LapClipsTests {
         #expect(LapClips.VIDEO_KINDS.map(\.rawValue) == f.VIDEO_KINDS)
         #expect(LapClips.EVERY_LAP_KINDS.map(\.rawValue) == f.EVERY_LAP_KINDS)
         #expect(LapClips.CLIP_SCOPES.map(\.rawValue) == f.CLIP_SCOPES)
+        #expect(LapClips.CLIP_VIDEO_BPS == f.CLIP_VIDEO_BPS)
+        #expect(LapClips.CLIP_AUDIO_BPS == f.CLIP_AUDIO_BPS)
+        #expect(LapClips.CLIP_MAX_LONG == f.CLIP_MAX_LONG)
+        #expect(LapClips.CLIP_MAX_SHORT == f.CLIP_MAX_SHORT)
+    }
+
+    @Test func theEncodeRulesMatchTheReference() throws {
+        let f = try LapClipsFixture.load()
+        #expect(!f.clipNeedsEncode.isEmpty)
+        for row in f.clipNeedsEncode {
+            #expect(
+                LapClips.clipNeedsEncode(row.fileBytes, row.durationS) == row.output,
+                "clipNeedsEncode(\(String(describing: row.fileBytes)), \(row.durationS))"
+            )
+        }
+        #expect(!f.clipEncodeSize.isEmpty)
+        for row in f.clipEncodeSize {
+            #expect(
+                LapClips.clipEncodeSize(row.width, row.height) == row.output,
+                "clipEncodeSize(\(String(describing: row.width)), \(String(describing: row.height)))"
+            )
+        }
     }
 
     @Test func everyCaseMatchesTheReference() throws {
@@ -162,10 +184,49 @@ struct LapClipsTests {
         #expect(LapClips.clipCandidate(ParsedTelemetry(kind: .gopro, durationS: 500, laps: [])) == nil)
     }
 
-    @Test func estimateClipBytesIsTheFilesBitrateOverTheWindow() {
-        #expect(LapClips.estimateClipBytes(Self.lap(100_000, 100, 200), 1_000_000_000, 1000) == 107_000_000)
+    @Test func estimateClipBytesIsTheWindowAtTheTargetBitrateWhenTheFileIsAboveIt() {
+        // 1 GB over 1000 s is 8 Mbps, above the 3.096 Mbps target; a 100 s lap
+        // plus 7 s padding is 107 s × 387,000 B/s.
+        #expect(LapClips.estimateClipBytes(Self.lap(100_000, 100, 200), 1_000_000_000, 1000) == 41_409_000)
         #expect(LapClips.estimateClipBytes(Self.lap(100_000, 100, 200), 0, 1000) == nil)
         #expect(LapClips.estimateClipBytes(Self.lap(100_000, nil, 200), 1_000_000_000, 1000) == nil)
+    }
+
+    @Test func estimateClipBytesIsTheFilesOwnBitrateWhenThatIsLower() {
+        // 100 MB over 1000 s is 100 kB/s.
+        #expect(LapClips.estimateClipBytes(Self.lap(100_000, 100, 200), 100_000_000, 1000) == 10_700_000)
+    }
+
+    @Test func clipNeedsEncodeAboveTheTargetAndPassthroughAtOrUnderIt() {
+        #expect(LapClips.clipNeedsEncode(1_000_000_000, 1000))
+        #expect(!LapClips.clipNeedsEncode(387_000_000, 1000))
+        #expect(LapClips.clipNeedsEncode(387_000_001, 1000))
+        #expect(!LapClips.clipNeedsEncode(100_000_000, 1000))
+    }
+
+    @Test func clipNeedsEncodeWhenThereIsNothingToJudgeBy() {
+        #expect(LapClips.clipNeedsEncode(nil, 1000))
+        #expect(LapClips.clipNeedsEncode(1_000_000_000, 0))
+    }
+
+    @Test func clipEncodeSizeKeepsAPDRs720pAnd1080p() {
+        #expect(LapClips.clipEncodeSize(1280, 720) == .init(width: 1280, height: 720))
+        #expect(LapClips.clipEncodeSize(1920, 1080) == .init(width: 1920, height: 1080))
+    }
+
+    @Test func clipEncodeSizeBrings4KDownToFit1920x1080InEitherOrientation() {
+        #expect(LapClips.clipEncodeSize(3840, 2160) == .init(width: 1920, height: 1080))
+        #expect(LapClips.clipEncodeSize(2160, 3840) == .init(width: 1080, height: 1920))
+        #expect(LapClips.clipEncodeSize(5312, 2988) == .init(width: 1920, height: 1080))
+        // 4:3 is held by its short side.
+        #expect(LapClips.clipEncodeSize(4000, 3000) == .init(width: 1440, height: 1080))
+    }
+
+    @Test func clipEncodeSizeRoundsToEvenAndNeverScalesUp() {
+        #expect(LapClips.clipEncodeSize(853, 481) == .init(width: 854, height: 482))
+        #expect(LapClips.clipEncodeSize(640, 360) == .init(width: 640, height: 360))
+        #expect(LapClips.clipEncodeSize(0, 720) == nil)
+        #expect(LapClips.clipEncodeSize(nil, 720) == nil)
     }
 
     private static func video(_ include: Bool = true) -> LapClips.Item {
@@ -193,9 +254,9 @@ struct LapClipsTests {
     }
 
     @Test func clipOfferIsFullOnceThisReviewsEstimatesPassTheQuota() {
-        #expect(LapClips.clipOffer([Self.video()], Self.PRO, Self.storage(used: 20 * Self.GiB - 107_000_000)) == .on)
-        #expect(LapClips.clipOffer([Self.video()], Self.PRO, Self.storage(used: 20 * Self.GiB - 106_999_999)) == .full)
-        #expect(LapClips.clipOffer([Self.video(), Self.video()], Self.PRO, Self.storage(used: 20 * Self.GiB - 150_000_000)) == .full)
+        #expect(LapClips.clipOffer([Self.video()], Self.PRO, Self.storage(used: 20 * Self.GiB - 41_409_000)) == .on)
+        #expect(LapClips.clipOffer([Self.video()], Self.PRO, Self.storage(used: 20 * Self.GiB - 41_408_999)) == .full)
+        #expect(LapClips.clipOffer([Self.video(), Self.video()], Self.PRO, Self.storage(used: 20 * Self.GiB - 60_000_000)) == .full)
         #expect(LapClips.clipOffer([Self.video()], Self.PRO, nil) == .on)
     }
 
@@ -267,14 +328,15 @@ struct LapClipsTests {
         ]
         #expect(LapClips.reviewClipCount(items, .best) == 2)
         #expect(LapClips.reviewClipCount(items, .every) == 4)
-        // 5 MB/s over 101 + 7, 100 + 7 and 100 + 7 seconds, plus the GoPro's 107.
-        #expect(LapClips.reviewClipBytes(items, .every) == 5_000_000 * (108 + 107 + 107 + 107))
-        #expect(LapClips.reviewClipBytes(items, .best) == 5_000_000 * (107 + 107))
+        // The target's 387,000 B/s (the 5 MB/s source is above it) over 101 + 7,
+        // 100 + 7 and 100 + 7 seconds, plus the GoPro's 107.
+        #expect(LapClips.reviewClipBytes(items, .every) == 387_000 * (108 + 107 + 107 + 107))
+        #expect(LapClips.reviewClipBytes(items, .best) == 387_000 * (107 + 107))
     }
 
     @Test func decidesFullAgainstThePickedScope() {
         let items = [Self.item(Self.pdr(Self.everyLaps))]
-        let room = ClipStorage(usedBytes: 0, quotaBytes: 5_000_000 * 200, coachCount: 0)
+        let room = ClipStorage(usedBytes: 0, quotaBytes: 387_000 * 200, coachCount: 0)
         #expect(LapClips.clipOffer(items, Self.PRO, room) == .on)
         #expect(LapClips.clipOffer(items, Self.PRO, room, .best) == .on)
         #expect(LapClips.clipOffer(items, Self.PRO, room, .every) == .full)
@@ -318,6 +380,40 @@ struct LapClipsFixture: Decodable {
     let everyLapOfferText: [EveryLapOfferRow]
     let everyLapFullText: [Row<ClipStorage?, String>]
     let clipRowTitle: [Row<Bool, String>]
+    let CLIP_VIDEO_BPS: Int
+    let CLIP_AUDIO_BPS: Int
+    let CLIP_MAX_LONG: Int
+    let CLIP_MAX_SHORT: Int
+    let clipNeedsEncode: [NeedsEncodeRow]
+    let clipEncodeSize: [EncodeSizeRow]
+
+    /// `[fileBytes, durationS, output]`.
+    struct NeedsEncodeRow: Decodable {
+        let fileBytes: Int?
+        let durationS: Double
+        let output: Bool
+
+        init(from decoder: any Decoder) throws {
+            var c = try decoder.unkeyedContainer()
+            fileBytes = try c.decodeIfPresent(Int.self)
+            durationS = try c.decode(Double.self)
+            output = try c.decode(Bool.self)
+        }
+    }
+
+    /// `[width, height, output]`.
+    struct EncodeSizeRow: Decodable {
+        let width: Double?
+        let height: Double?
+        let output: LapClips.EncodeSize?
+
+        init(from decoder: any Decoder) throws {
+            var c = try decoder.unkeyedContainer()
+            width = try c.decodeIfPresent(Double.self)
+            height = try c.decodeIfPresent(Double.self)
+            output = try c.decodeIfPresent(LapClips.EncodeSize.self)
+        }
+    }
 
     static func load() throws -> LapClipsFixture {
         let data = try Data(contentsOf: RepoRoot.path("contracts/logic/lap-clips.json"))
