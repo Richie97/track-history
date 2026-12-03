@@ -504,6 +504,13 @@ thead th {
 }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 td.date { white-space: nowrap; }
+/* A free-text cell in a list: two lines, then an ellipsis. The row opens the
+   page that shows the whole note, so a long one never sets the row's height. */
+td.notes-cell { min-width: 14em; max-width: 28em; }
+.clamp-2 {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden; overflow-wrap: anywhere;
+}
 tr.rowlink { cursor: pointer; }
 @media (hover: hover) { tr.rowlink:hover td { background: var(--surface-hover); } }
 /* The viewer's own leaderboard row. */
