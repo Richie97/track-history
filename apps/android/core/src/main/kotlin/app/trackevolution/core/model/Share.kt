@@ -67,7 +67,8 @@ public data class SharedTrack(
     @SerialName("track_days") val trackDays: Int,
     @SerialName("best_ms") val bestMs: Int? = null,
     @SerialName("last_date") val lastDate: String? = null,
-    val series: List<TrackSeriesPoint>,
+    /** Not drawn, and optional for the same reason as [Track.series]. */
+    val series: List<TrackSeriesPoint>? = null,
 )
 
 /** `PUT /api/share` — the slug the server settled on. */

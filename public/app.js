@@ -1585,7 +1585,7 @@ async function viewTrack(trackId, params) {
         <td>${fmtConditions(e)}</td>
         <td class="num">${fmtMs(e.best_ms)}</td>
         <td class="num">${fmtConsistency(e.consistency)}</td>
-        ${ro ? "" : `<td>${esc(e.notes ?? "")}</td>`}
+        ${ro ? "" : `<td class="notes-cell">${e.notes ? `<div class="clamp-2">${esc(e.notes)}</div>` : ""}</td>`}
       </tr>`
     )
     .join("");

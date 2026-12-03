@@ -221,6 +221,30 @@ class GoldenContractTest {
     }
 
     /**
+     * `series` (the retired track-card sparkline) is on its way out of the API:
+     * the tracks list and the share page must decode the day the server stops
+     * sending it.
+     */
+    @Test
+    fun `tracks and the share page decode without series`() {
+        fun strip(e: kotlinx.serialization.json.JsonElement): kotlinx.serialization.json.JsonElement = when (e) {
+            is kotlinx.serialization.json.JsonObject ->
+                kotlinx.serialization.json.JsonObject(e.filterKeys { it != "series" }.mapValues { strip(it.value) })
+            is kotlinx.serialization.json.JsonArray -> kotlinx.serialization.json.JsonArray(e.map(::strip))
+            else -> e
+        }
+        val tracks = Goldens.strict.decodeFromJsonElement(
+            ListSerializer(Track.serializer()),
+            strip(Goldens.body("tracks-list")),
+        )
+        assertTrue(tracks.isNotEmpty())
+        assertTrue(tracks.all { it.series == null })
+        val share = Goldens.strict.decodeFromJsonElement(ShareData.serializer(), strip(Goldens.body("share-public")))
+        assertTrue(share.tracks.isNotEmpty())
+        assertTrue(share.tracks.all { it.series == null })
+    }
+
+    /**
      * Strictness is the whole point of the harness: a field the server starts
      * sending must fail a decode rather than vanish.
      */

@@ -191,11 +191,13 @@ export function summarizeTracks(tracks: TrackRow[], events: ComputedEvent[]) {
       // track usually holds two or three events and two points is not a trend.
       //
       // It stays because removing it would break the apps already on people's
-      // phones: `series` is a non-optional field on `Track` and `SharedTrack` in
-      // both the Swift and Kotlin models, so a shipped build stops decoding
-      // GET /api/tracks the day the server leaves it out. It costs one array per
-      // track out of events already in memory, not a query. Drop it once the
-      // builds that need it have aged out.
+      // phones: through 1.27, `series` was a non-optional field on `Track` and
+      // `SharedTrack` in both the Swift and Kotlin models, so those builds stop
+      // decoding GET /api/tracks the day the server leaves it out. The models
+      // made it optional in the release after 1.27. It costs one array per
+      // track out of events already in memory, not a query. Drop it — here, on
+      // the four native models, then `npm run contracts:generate` — once 1.27
+      // and earlier have aged out.
       series: evs
         .filter((e) => e.best_ms != null)
         .map((e) => ({ date: e.start_date, best_ms: e.best_ms })),

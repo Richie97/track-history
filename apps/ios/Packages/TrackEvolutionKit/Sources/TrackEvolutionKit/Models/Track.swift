@@ -24,9 +24,11 @@ public struct Track: Codable, Hashable, Sendable, Identifiable {
     ///
     /// Decoded and not drawn: the track cards' sparkline came off every client
     /// (a track usually holds two or three events, and two points is not a
-    /// trend). The field stays because it is non-optional here and on Android,
-    /// so the server cannot stop sending it while these builds are in the wild.
-    public var series: [TrackSeriesPoint]
+    /// trend). Optional so the server can stop sending it once the builds that
+    /// required it (1.27 and earlier, here and on Android) have aged out; it
+    /// comes off this model in the same change that takes it off
+    /// `summarizeTracks`.
+    public var series: [TrackSeriesPoint]?
     /// Where the track is (NS-57): the place of the newest session here that
     /// kept its anchor, nil without one. The owner's `GET /api/tracks` only —
     /// a coach's view and the share page never carry it. Decoded for
