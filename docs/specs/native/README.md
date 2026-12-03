@@ -637,6 +637,12 @@ Features added after the rewrite shipped, and where they landed:
   setup-vs-lap-times diff — gate on the client through `public/js/entitlement.js`, whose
   predicates both ports carry under the same names even where no native screen
   reads them.
+- **Corner trends across events** ([NS-59](NS-59-corner-trends.md), specced
+  2026-12) — **all three.** A season-review tool by the look of it, and those
+  have stayed web-only, but that rule has always been about the cost of
+  porting analysis. Here the server computes the trend from one lap per event
+  and each client draws a card on its track page, so there is nothing to port
+  beyond the `canViewCornerTrends` predicate. Pro.
 
 ## Specs
 
@@ -731,6 +737,7 @@ change* rule does not apply — see the spec for why.
 | NS-56 | [Share one lap, or two laps compared](NS-56-share-lap-compare.md) | Server + web + iOS + Android | NS-48, #165, #267 / #268 |
 | NS-57 | [Import laps anywhere: the track and the event found from GPS](NS-57-auto-place-laps.md) — built on all three clients; the iOS app half is unverified until CI builds it, and the catalog's curated start/finish lines (half of #487) are not built | Shared (server, web, iOS, Android) | the importers and recorders, NS-53, NS-36 |
 | NS-58 | [The AI Coach: request, stream and errors](NS-58-ai-coach.md) — server (#318), web (#319), iOS and Android (#320) built; connected accounts (#503) are not | Server + all three clients | #315, NS-32 |
+| NS-59 | [Corner trends across events](NS-59-corner-trends.md) — specced, not built | Shared (server, web, iOS, Android) | #189, #165, NS-32, NS-34, #314 |
 | — | iPhone Duo, epic #277 (the epic is the spec) | iOS | NS-34 |
 
 **iPhone Duo (epic #277).** No new layout rules: the Duo's poses fall into
