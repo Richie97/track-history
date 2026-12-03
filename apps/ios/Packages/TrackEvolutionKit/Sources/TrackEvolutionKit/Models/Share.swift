@@ -73,7 +73,8 @@ public struct SharedTrack: Codable, Hashable, Sendable, Identifiable {
     public var trackDays: Int
     public var bestMs: Int?
     public var lastDate: String?
-    public var series: [TrackSeriesPoint]
+    /// Not drawn, and optional for the same reason as `Track.series`.
+    public var series: [TrackSeriesPoint]?
 
     public enum CodingKeys: String, CodingKey {
         case id, name, series

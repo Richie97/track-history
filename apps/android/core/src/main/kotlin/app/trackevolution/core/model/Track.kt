@@ -32,10 +32,11 @@ public data class Track(
      *
      * Decoded and not drawn: the track cards' sparkline came off every client (a
      * track usually holds two or three events, and two points is not a trend).
-     * The field stays because it is non-optional here and on iOS, so the server
-     * cannot stop sending it while these builds are in the wild.
+     * Optional so the server can stop sending it once the builds that
+     * required it (1.27 and earlier, here and on iOS) have aged out; it comes
+     * off this model in the same change that takes it off `summarizeTracks`.
      */
-    val series: List<TrackSeriesPoint>,
+    val series: List<TrackSeriesPoint>? = null,
     /**
      * Where the track is (NS-57): the place of the newest session here that
      * kept its anchor, null without one. The owner's `GET /api/tracks` only —

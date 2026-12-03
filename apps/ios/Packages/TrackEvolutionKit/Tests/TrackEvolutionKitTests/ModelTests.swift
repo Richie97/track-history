@@ -191,6 +191,29 @@ struct ModelTests {
         }
     }
 
+    /// `series` (the retired track-card sparkline) is on its way out of the
+    /// API: the tracks list and the share page must decode the day the server
+    /// stops sending it.
+    @Test func tracksAndTheSharePageDecodeWithoutSeries() throws {
+        func strip(_ value: Any) -> Any {
+            if let dict = value as? [String: Any] {
+                return dict.filter { $0.key != "series" }.mapValues(strip)
+            }
+            if let list = value as? [Any] { return list.map(strip) }
+            return value
+        }
+        func stripped(_ name: String) throws -> Data {
+            let object = try JSONSerialization.jsonObject(with: try Goldens.body(name))
+            return try JSONSerialization.data(withJSONObject: strip(object))
+        }
+        let tracks = try JSONDecoder().decode([Track].self, from: try stripped("tracks-list"))
+        #expect(!tracks.isEmpty)
+        #expect(tracks.allSatisfy { $0.series == nil })
+        let share = try JSONDecoder().decode(ShareData.self, from: try stripped("share-public"))
+        #expect(!share.tracks.isEmpty)
+        #expect(share.tracks.allSatisfy { $0.series == nil })
+    }
+
     /// Migration 0030: a mid-day swap writes the same point on both parts —
     /// the event it happened during and the last session before it.
     @Test func garageMountsCarryTheSwapPointAMidDaySwapHappenedAt() throws {
