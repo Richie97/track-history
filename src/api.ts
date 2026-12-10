@@ -19,7 +19,8 @@ import { maps } from "./routes/maps";
 import { push } from "./routes/push";
 import { apiTokens } from "./routes/apiTokens";
 import { requireApiToken } from "./middleware";
-import { API_TOKEN_SCOPE } from "./lib/apiTokens";
+import { bodyLimit } from "hono/body-limit";
+import { API_TOKEN_SCOPE, MAX_TOKEN_BODY_BYTES, MAX_TOKEN_LAPS } from "./lib/apiTokens";
 
 // The authed /api surface, built around whichever middleware says who the
 // caller is. index.ts mounts it behind requireSession; the MCP tools
@@ -48,6 +49,24 @@ export const TOKEN_ROUTERS = [tracks, events, sessions];
 export function tokenApiApp() {
   const api = new Hono<AppContext>().basePath("/api");
   api.use("*", requireApiToken);
+  api.use(
+    "*",
+    bodyLimit({
+      maxSize: MAX_TOKEN_BODY_BYTES,
+      onError: (c) => c.json({ error: `request body over ${MAX_TOKEN_BODY_BYTES / 1024 / 1024} MiB` }, 413),
+    })
+  );
+  // At most MAX_TOKEN_LAPS laps a request, so one call can't add tens of
+  // thousands of rows. Hono caches the parsed body, so the route reads it again
+  // for free; a body that isn't JSON falls through to the route's own 400.
+  const capLaps: MiddlewareHandler<AppContext> = async (c, next) => {
+    const body = await c.req.json<{ laps?: unknown }>().catch(() => null);
+    if (Array.isArray(body?.laps) && body.laps.length > MAX_TOKEN_LAPS)
+      return c.json({ error: `at most ${MAX_TOKEN_LAPS} laps per request` }, 400);
+    return next();
+  };
+  api.post("/events/:id/sessions", capLaps);
+  api.post("/sessions/:id/laps", capLaps);
   for (const routes of TOKEN_ROUTERS) api.route("/", routes);
   api.notFound((c) => c.json({ error: `API tokens reach only ${API_TOKEN_SCOPE}` }, 403));
   // A script's malformed body is its mistake, not a server error: the routes

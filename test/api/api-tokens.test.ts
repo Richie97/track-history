@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { env, SELF } from "cloudflare:test";
 import { apiClient, createEvent, mcpTokenFor, signedInProUser, signedInUser } from "./helpers";
-import { MAX_API_TOKENS } from "../../src/lib/apiTokens";
+import { MAX_API_TOKENS, MAX_TOKEN_LAPS } from "../../src/lib/apiTokens";
 
 // A request to /api/* that authenticates with a personal API token.
 async function withToken(token: string, method: string, path: string, body?: unknown) {
@@ -195,3 +195,53 @@ describe("what a token can't reach", () => {
     expect((await withToken(mcpToken, "POST", "/events", { track_name: "X", start_date: "2026-01-01" })).status).toBe(401);
   });
 });
+
+describe("the token mount's limits", () => {
+  it(`takes at most ${MAX_TOKEN_LAPS} laps a request`, async () => {
+    const { api } = await signedInUser();
+    const { token } = await mintToken(api);
+    const eventId = await createEvent(api);
+    const laps = (n: number) => Array.from({ length: n }, (_, i) => 90000 + i);
+    const tooMany = await withToken(token, "POST", `/events/${eventId}/sessions`, { laps: laps(MAX_TOKEN_LAPS + 1) });
+    expect(tooMany.status).toBe(400);
+    expect(tooMany.body.error).toMatch(/at most/);
+    expect((await api("GET", `/events/${eventId}`)).body.sessions).toEqual([]);
+    const s = await withToken(token, "POST", `/events/${eventId}/sessions`, { laps: laps(3) });
+    expect(s.status).toBe(201);
+    expect((await withToken(token, "POST", `/sessions/${s.body.id}/laps`, { laps: laps(MAX_TOKEN_LAPS + 1) })).status).toBe(400);
+    // The app's own writes are unchanged.
+    expect((await api("POST", `/sessions/${s.body.id}/laps`, { laps: laps(MAX_TOKEN_LAPS + 1) })).status).toBe(201);
+  });
+
+  it("refuses a body over 1 MiB", async () => {
+    const { api } = await signedInUser();
+    const { token } = await mintToken(api);
+    const res = await withToken(token, "POST", "/events", { track_name: "T", start_date: "2026-01-01", notes: "x".repeat(1024 * 1024) });
+    expect(res.status).toBe(413);
+    expect((await api("GET", "/events")).body).toEqual([]);
+  });
+
+  it("rate-limits an account's tokens together", async () => {
+    const { api } = await signedInUser();
+    const a = (await mintToken(api, "a")).token;
+    const b = (await mintToken(api, "b")).token;
+    // Fixed windows: call until the first refusal, which must come after the
+    // limit and within two windows' worth (the pattern ratelimit.test.ts uses).
+    for (let sent = 0; sent <= 240; sent++) {
+      const res = await SELF.fetch("https://example.com/api/tracks", {
+        headers: { Authorization: `Bearer ${sent % 2 ? a : b}` },
+      });
+      if (res.status === 429) {
+        expect(sent).toBeGreaterThanOrEqual(120);
+        expect(res.headers.get("Retry-After")).toBe("60");
+        // …and the app itself is not limited by it.
+        expect((await api("GET", "/tracks")).status).toBe(200);
+        return;
+      }
+      expect(res.status).toBe(200);
+      await res.arrayBuffer();
+    }
+    throw new Error("never limited");
+  });
+});
+

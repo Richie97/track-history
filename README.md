@@ -2381,6 +2381,11 @@ configure on deploy beyond applying migration `0044`.
   answers `403`. Tokens live in `api_tokens`, not `auth_sessions`, stored
   SHA-256-hashed, so `requireSession` never accepts one and a session is never a
   token. `last_used_at` is refreshed at most hourly.
+- **Limits on the token mount only** (the app's own writes are unchanged): 120
+  requests a minute per account across its tokens (the `API_TOKEN` rate-limit
+  binding in `wrangler.jsonc`, `429` with `Retry-After: 60`; a fork without the
+  binding runs unlimited), bodies up to 1 MiB (`413`), and at most 1,000 laps
+  in one `POST` (`400`).
 
 Try it locally: create a token in Settings on `npm run dev`, then call
 `http://localhost:8787/api/...` with it.

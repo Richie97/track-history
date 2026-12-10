@@ -189,8 +189,20 @@
         <tr><td><code>403</code></td><td>A token can't reach that path. See <a href="#scope">what a token reaches</a>.</td></tr>
         <tr><td><code>404</code></td><td>No such event, session, lap or track in your logbook.</td></tr>
         <tr><td><code>409</code></td><td>A conflict: a track name you already use, or a track that still has events.</td></tr>
+        <tr><td><code>413</code></td><td>The request body is over 1 MiB.</td></tr>
+        <tr><td><code>429</code></td><td>Too many requests. Wait for the <code>Retry-After</code> header's seconds (60), then carry on.</td></tr>
       </tbody>
     </table>
+
+    <h3 id="limits">Limits</h3>
+    <ul>
+      <li>120 requests a minute per account, across all its tokens. A script
+        backfilling a season gets there in a few minutes; on a
+        <code>429</code>, wait a minute and retry.</li>
+      <li>At most 1,000 laps in one request. Split a longer list across
+        <a href="#laps-create">more requests</a>.</li>
+      <li>Request bodies up to 1 MiB.</li>
+    </ul>
 
     <h2 id="quickstart">A track day in three requests</h2>
     <p>Add the event, then a session with its laps, then any laps you find later:</p>
@@ -299,7 +311,7 @@ session = requests.post(f"{API}/events/{event['id']}/sessions", headers=auth, js
       <tbody>
         <tr><td><code>label</code></td><td>string</td><td>For example <em>Session 3</em>.</td></tr>
         <tr><td><code>notes</code></td><td>string</td><td></td></tr>
-        <tr><td><code>laps</code></td><td>array of numbers</td><td>Lap times in milliseconds, in the order you drove them; they're numbered 1, 2, 3… Anything that isn't a positive number is skipped, and fractions are rounded.</td></tr>
+        <tr><td><code>laps</code></td><td>array of numbers</td><td>Lap times in milliseconds, in the order you drove them; they're numbered 1, 2, 3… Anything that isn't a positive number is skipped, and fractions are rounded. At most 1,000.</td></tr>
       </tbody>
     </table>
     <p>
@@ -323,7 +335,8 @@ session = requests.post(f"{API}/events/{event['id']}/sessions", headers=auth, js
     <p>
       Adds <code>laps</code>, an array of times in milliseconds, after the
       session's existing laps and numbered on from them. At least one is
-      required. Answers <code>201</code> with <code>{ "ok": true }</code>.
+      required, and at most 1,000. Answers <code>201</code> with
+      <code>{ "ok": true }</code>.
     </p>
 
     <h3 id="laps-delete"><code>DELETE /api/laps/{id}</code></h3>

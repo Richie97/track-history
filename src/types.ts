@@ -77,6 +77,7 @@ export type Env = {
   CLIP_PARTS?: RateLimit; // per user: PUT /api/clips/:id/parts/:n (NS-45)
   COACH_COMMENTS?: RateLimit; // per author: writing or editing a coach comment (NS-52)
   AI_COACH?: RateLimit; // per user: POST /api/ai/coach and its verify (#318)
+  API_TOKEN?: RateLimit; // per user: every request on a personal API token (0044)
 
   // --- Best-lap video clips (NS-45, routes/clips.ts) -------------------------
   // The R2 bucket the clips live in (r2_buckets in wrangler.jsonc). Optional so

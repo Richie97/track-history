@@ -16,6 +16,12 @@ export const MAX_TOKEN_NAME = 60;
 // refreshed at most this often, so a busy script isn't a write per request.
 export const TOKEN_TOUCH_MS = 60 * 60 * 1000;
 
+// Caps on the token mount only (the app's own writes are unchanged): a
+// script's request body, and laps in one POST. A season of lap times is a few
+// KB; telemetry comes from importing in the app.
+export const MAX_TOKEN_BODY_BYTES = 1024 * 1024;
+export const MAX_TOKEN_LAPS = 1000;
+
 // What the token mount reaches. Everything else answers 403 to a token.
 export const API_TOKEN_SCOPE = "tracks, events, sessions and laps";
 
