@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { AppContext, Env } from "./types";
 import { requireSession } from "./middleware";
 import { auth } from "./routes/auth";
-import { apiApp } from "./api";
+import { apiApp, tokenApiApp } from "./api";
 import { publicShare, sharePage } from "./routes/share";
 import { wellKnown } from "./routes/wellKnown";
 import { download } from "./routes/download";
@@ -18,6 +18,8 @@ import { itemSharePage, itemSharePublic } from "./routes/itemSharePublic";
 import { youtubeConnect } from "./routes/youtube";
 import { sweepYouTube, youtubeQueue } from "./youtube/step";
 import { aiCoach } from "./routes/aiCoach";
+import { isApiToken } from "./lib/apiTokens";
+import { bearerToken } from "./lib/session";
 
 export type { Env, AppContext } from "./types";
 
@@ -28,6 +30,9 @@ const api = apiApp(requireSession);
 // again, run as the student behind requireCoachGrant — GET only, on the
 // allow-list in lib/coaching.ts.
 const studentApi = apiApp(requireCoachGrant);
+// A driver's own scripts, on a personal API token (migration 0044): the
+// logbook routers only, behind requireApiToken (api.ts tokenApiApp).
+const tokenApi = tokenApiApp();
 
 const app = new Hono<AppContext>();
 
@@ -61,6 +66,13 @@ app.route("/clips", clipFiles);
 // Connecting YouTube (NS-46): the consent round trip with Google, opened in
 // the system browser by the phones — /youtube/* is in run_worker_first.
 app.route("/youtube", youtubeConnect);
+// A `te_pat_` bearer is a personal API token, never a session: it goes to the
+// token mount before any other /api router sees it, so it can't reach the
+// share, coach or AI mounts below or anything requireSession guards.
+app.use("/api/*", async (c, next) => {
+  if (!isApiToken(bearerToken(c.req.header("Authorization")))) return next();
+  return tokenApi.fetch(c.req.raw, c.env, c.executionCtx);
+});
 // Registered before the authed /api router so GET /api/share/:slug stays public;
 // PUT/DELETE /api/share (no slug) fall through to the authed router below.
 app.route("/api/share", itemSharePublic);

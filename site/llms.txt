@@ -31,9 +31,10 @@ Key facts:
 - [VBO file lap times](https://docs.trackevolution.app/docs/vbo-file-lap-times.html): importing .vbo files from a Racelogic VBOX or exported from RaceChrono, TrackAddict or Harry's LapTimer
 - [Porsche Track Precision export](https://docs.trackevolution.app/docs/porsche-track-precision-export.html): importing a Track Precision CSV or VBO export, and how the two differ in where lap times come from
 - [Recording laps with your phone](https://docs.trackevolution.app/docs/lap-recording.html): the GPS lap recorder in the iPhone and Android apps and what accuracy to expect
-- [Data model and stats](https://docs.trackevolution.app/docs/data-model.html): tracks, events, sessions and laps, the best-time rule, consistency, costs, share-page privacy, and what a coach can see and comment on
+- [Data model and stats](https://docs.trackevolution.app/docs/data-model.html): tracks, events, sessions and laps, the best-time rule, consistency, costs, share-page privacy, what a coach can see and comment on
 - [Garage and setup notebook](https://docs.trackevolution.app/docs/garage.html): pad, tire and fluid wear tracking with projections, and per-day setup sheets
 - [AI assistants](https://docs.trackevolution.app/docs/ai.html): connecting Claude, ChatGPT or another assistant to a logbook, the AI Coach in the app, and what either can read
+- [API](https://docs.trackevolution.app/docs/api.html): adding events, sessions and lap times from your own scripts with a personal API token — every endpoint, field and error
 
 ## Guides
 

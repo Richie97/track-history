@@ -77,6 +77,7 @@ export type Env = {
   CLIP_PARTS?: RateLimit; // per user: PUT /api/clips/:id/parts/:n (NS-45)
   COACH_COMMENTS?: RateLimit; // per author: writing or editing a coach comment (NS-52)
   AI_COACH?: RateLimit; // per user: POST /api/ai/coach and its verify (#318)
+  API_TOKEN?: RateLimit; // per user: every request on a personal API token (0044)
 
   // --- Best-lap video clips (NS-45, routes/clips.ts) -------------------------
   // The R2 bucket the clips live in (r2_buckets in wrangler.jsonc). Optional so
@@ -105,7 +106,7 @@ export type Env = {
   YOUTUBE_QUEUE?: Queue<{ upload_id: number }>;
 };
 
-export type AuthTransport = "cookie" | "bearer";
+export type AuthTransport = "cookie" | "bearer" | "token";
 
 export type AppContext = {
   Bindings: Env;
@@ -115,7 +116,8 @@ export type AppContext = {
     // extra round trip). null is free.
     entitledUntil: number | null;
     // Which credential requireSession accepted: the web's `session` cookie or
-    // a native app's bearer token. GET /me masks a Stripe entitlement source
+    // a native app's bearer token — or, on the token mount, a personal API
+    // token (requireApiToken). GET /me masks a Stripe entitlement source
     // on anything but the cookie (lib/entitlement.ts maskEntitlementSource);
     // unset — the coach mount, the MCP tools' private copy — masks too.
     authTransport?: AuthTransport;

@@ -155,8 +155,19 @@ Documentation is hand-maintained in `README.md`, the docs site, `AGENTS.md` and 
      the mobile apps (flow, accuracy expectations, on-device data handling).
      Update when the recorder's behavior changes.
    - `site/docs/data-model.html` — hierarchy, best-time rule, consistency,
-     track-day costs and their roll-ups, share-page privacy. Update when the
-     data model or stats rules change.
+     track-day costs and their roll-ups, share-page privacy, and a short *Adding laps
+     from your own scripts* (`#api`) that points at `api.html`. Update when
+     the data model or stats rules change.
+   - `site/docs/api.html` — the API reference for personal API tokens
+     (between *AI assistants* and the prep checklist in the sidebar and the
+     pager): getting a token, the basics and the error statuses, a
+     three-request quick start in curl and Python, then every route a token
+     reaches (`TOKEN_ROUTERS` in `src/api.ts`) with its fields and answers,
+     and what a token can't reach. It documents the request fields drivers
+     use, not the session's telemetry blobs (`trace`, `channels`,
+     `trace_geo`). **Update it with any change to a field, a validation rule
+     or an answer on the events, sessions or tracks routers, or to what a
+     token reaches** — it is the contract scripts are written against.
    - `site/docs/garage.html` — the garage: consumable wear tracking (the
      hours rule — logged lap time with 3+ laps, else 1h15m per track day, measurements, projections), the vehicle
      form's catalog pick and measured steering ratio, and the per-day

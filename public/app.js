@@ -5155,6 +5155,9 @@ async function viewSettings(params = new URLSearchParams()) {
         exportOffline() ? `<div class="hint" style="margin:8px 0 0">${EXPORT_OFFLINE}</div>` : ""
       }</div>
     </div>
+    <h3 class="settings-sub">API tokens</h3>
+    <div class="hint" style="margin:0 0 4px">Let your own scripts add events, sessions and laps. A token reaches your tracks, events, sessions and laps, and nothing else. <a href="${DOCS_URL}/docs/api.html" target="_blank" rel="noopener">API docs ↗</a></div>
+    <div class="panel" id="token-panel"><div class="hint" style="margin:0">Loading…</div></div>
     <h2>New to track days?</h2>
     <div class="panel">
       <div class="hint" style="margin:0 0 10px">What to expect, what to bring and where to find an event.</div>
@@ -5339,6 +5342,86 @@ async function viewSettings(params = new URLSearchParams()) {
     });
   };
   drawConnections();
+
+  // --- personal API tokens (migration 0044) ---
+  // Like the connections above: its own request, drawn after the page, and
+  // every change a live write. A new token's secret is shown once, here, in
+  // the answer to the POST — the server keeps only its hash.
+  const tokenPanel = view.querySelector("#token-panel");
+  const drawTokens = async (created = null) => {
+    let rows;
+    try {
+      rows = await api("/me/tokens");
+    } catch (err) {
+      if (tokenPanel.isConnected) tokenPanel.innerHTML = `<div class="error-banner">${esc(err.message)}</div>`;
+      return;
+    }
+    if (!tokenPanel.isConnected) return;
+    const fresh = created
+      ? `<div class="hint" style="margin:0 0 8px">Copy <strong>${esc(created.name)}</strong> now. It won't be shown again.</div>
+         <div class="btn-row" style="margin:0 0 12px">
+           <input id="token-secret" readonly value="${esc(created.token)}" class="mono">
+           <button type="button" class="btn small" id="token-copy">Copy</button>
+         </div>`
+      : "";
+    const list = rows.length
+      ? rows
+          .map(
+            (r) => `<div class="check-item">
+              <span>${esc(r.name)} <span class="hint-inline">…${esc(r.hint)} · created ${dayOf(r.created_at)}${
+                r.last_used_at ? ` · last used ${dayOf(r.last_used_at)}` : " · never used"
+              }</span></span>
+              <button type="button" class="btn small" data-token-del="${r.id}">Revoke</button>
+            </div>`
+          )
+          .join("")
+      : emptyHtml({ body: "No API tokens.", compact: true });
+    tokenPanel.innerHTML = `${fresh}${list}
+      <div class="btn-row" style="margin-top:12px">
+        <input id="token-name" placeholder="Name, e.g. Lap timer script" maxlength="60">
+        <button type="button" class="btn small" id="token-add">Create token</button>
+      </div>
+      <div id="token-error"></div>`;
+    const showError = (err) => {
+      tokenPanel.querySelector("#token-error").innerHTML = `<div class="error-banner">${esc(err.message)}</div>`;
+    };
+    const copy = tokenPanel.querySelector("#token-copy");
+    if (copy)
+      copy.onclick = async () => {
+        await navigator.clipboard.writeText(created.token);
+        copy.textContent = "Copied";
+      };
+    const nameInput = tokenPanel.querySelector("#token-name");
+    const add = tokenPanel.querySelector("#token-add");
+    add.onclick = async () => {
+      const name = nameInput.value.trim();
+      if (!name) return nameInput.focus();
+      add.disabled = true;
+      try {
+        drawTokens(await api("/me/tokens", { method: "POST", body: { name } }));
+      } catch (err) {
+        add.disabled = false;
+        showError(err);
+      }
+    };
+    nameInput.onkeydown = (e) => {
+      if (e.key === "Enter") add.click();
+    };
+    tokenPanel.querySelectorAll("[data-token-del]").forEach((btn) => {
+      btn.onclick = async () => {
+        if (!confirm("Revoke this token? Anything using it will stop working.")) return;
+        btn.disabled = true;
+        try {
+          await api(`/me/tokens/${btn.dataset.tokenDel}`, { method: "DELETE" });
+          drawTokens();
+        } catch (err) {
+          btn.disabled = false;
+          showError(err);
+        }
+      };
+    });
+  };
+  drawTokens();
 
   // --- leaderboard opt-in, and the lap-sharing consent stacked on it (NS-35) ---
   const lbOpt = view.querySelector("#lb-opt");

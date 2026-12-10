@@ -118,7 +118,7 @@ export function entitlementResponse(
 // expiry and renewal intact — which both native summaries already say as
 // "Pro · renews <date>" with no Manage control, as for a legacy grant. An
 // unknown transport masks: the default is the safe answer.
-export function maskEntitlementSource(e: EntitlementResponse, transport: "cookie" | "bearer" | undefined): EntitlementResponse {
+export function maskEntitlementSource(e: EntitlementResponse, transport: "cookie" | "bearer" | "token" | undefined): EntitlementResponse {
   if (e.source !== "stripe" || transport === "cookie") return e;
   return { ...e, source: null };
 }
