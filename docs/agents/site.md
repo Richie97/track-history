@@ -164,8 +164,11 @@ Documentation is hand-maintained in `README.md`, the docs site, `AGENTS.md` and 
      flow's three steps, its poll errors), the basics and the error statuses, a
      three-request quick start in curl and Python, then every route a token
      reaches (`TOKEN_ROUTERS` in `src/api.ts`) with its fields and answers,
-     and what a token can't reach. It documents the request fields drivers
-     use, not the session's telemetry blobs (`trace`, `channels`,
+     and what a token can't reach, with *raw telemetry*
+     (`#sessions-telemetry`: the body, every sample column with its unit and
+     range from `CHANNEL_RANGES` / `SCALAR_RANGES`, the three ways laps are
+     timed, a Python example). It documents the request fields drivers use,
+     not the session's stored telemetry blobs (`trace`, `channels`,
      `trace_geo`). **Update it with any change to a field, a validation rule
      or an answer on the events, sessions or tracks routers, or to what a
      token reaches** — it is the contract scripts are written against.

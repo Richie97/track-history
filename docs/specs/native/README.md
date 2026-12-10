@@ -565,7 +565,10 @@ Features added after the rewrite shipped, and where they landed:
   write the logbook as themselves. No native client ships code for it.
   **Pairing a device** (RFC 8628) is the same split: the approval page is
   the Worker's own `/device`, which a phone opens in its browser from the
-  device's QR code; neither native app needs code for it.
+  device's QR code; neither native app needs code for it. **Raw telemetry**
+  (`POST /api/events/:id/sessions/telemetry`) is server-only: it is the
+  importer run on the server for a device that sends samples, and the apps
+  keep importing on the device.
 - **The AI Coach** (2026-11, epic
   [#314](https://github.com/Richie97/track-history/issues/314),
   [NS-58](NS-58-ai-coach.md)) — **all three clients** (server and web #318,

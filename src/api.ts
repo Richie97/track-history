@@ -21,6 +21,9 @@ import { apiTokens } from "./routes/apiTokens";
 import { requireApiToken } from "./middleware";
 import { bodyLimit } from "hono/body-limit";
 import { API_TOKEN_SCOPE, MAX_TOKEN_BODY_BYTES, MAX_TOKEN_LAPS } from "./lib/apiTokens";
+import { MAX_SAMPLES_BODY_BYTES } from "./lib/samples";
+
+const SAMPLES_PATH = /^\/api\/events\/[^/]+\/sessions\/telemetry$/;
 
 // The authed /api surface, built around whichever middleware says who the
 // caller is. index.ts mounts it behind requireSession; the MCP tools
@@ -49,12 +52,14 @@ export const TOKEN_ROUTERS = [tracks, events, sessions];
 export function tokenApiApp() {
   const api = new Hono<AppContext>().basePath("/api");
   api.use("*", requireApiToken);
-  api.use(
-    "*",
-    bodyLimit({
-      maxSize: MAX_TOKEN_BODY_BYTES,
-      onError: (c) => c.json({ error: `request body over ${MAX_TOKEN_BODY_BYTES / 1024 / 1024} MiB` }, 413),
-    })
+  // 1 MiB a request, except raw telemetry samples (lib/samples.ts), which are
+  // the one body that is big by nature.
+  const limit = (maxSize: number) =>
+    bodyLimit({ maxSize, onError: (c) => c.json({ error: `request body over ${maxSize / 1024 / 1024} MiB` }, 413) });
+  const bodyCap = limit(MAX_TOKEN_BODY_BYTES);
+  const samplesCap = limit(MAX_SAMPLES_BODY_BYTES);
+  api.use("*", (c, next) =>
+    (c.req.method === "POST" && SAMPLES_PATH.test(c.req.path) ? samplesCap : bodyCap)(c, next)
   );
   // At most MAX_TOKEN_LAPS laps a request, so one call can't add tens of
   // thousands of rows. Hono caches the parsed body, so the route reads it again
