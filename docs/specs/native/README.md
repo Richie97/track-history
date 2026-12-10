@@ -738,6 +738,7 @@ change* rule does not apply — see the spec for why.
 | NS-57 | [Import laps anywhere: the track and the event found from GPS](NS-57-auto-place-laps.md) — built on all three clients; the iOS app half is unverified until CI builds it, and the catalog's curated start/finish lines (half of #487) are not built | Shared (server, web, iOS, Android) | the importers and recorders, NS-53, NS-36 |
 | NS-58 | [The AI Coach: request, stream and errors](NS-58-ai-coach.md) — server (#318), web (#319), iOS and Android (#320) built; connected accounts (#503) are not | Server + all three clients | #315, NS-32 |
 | NS-59 | [Corner trends across events](NS-59-corner-trends.md) — specced, not built | Shared (server, web, iOS, Android) | #189, #165, NS-32, NS-34, #314 |
+| NS-60 | [Import sessions from a Garmin Catalyst](NS-60-garmin-catalyst-import.md) — specced, not built; waits on a real export | Web only (no server change, no port) | the web importer, NS-57, NS-32 |
 | — | iPhone Duo, epic #277 (the epic is the spec) | iOS | NS-34 |
 
 **iPhone Duo (epic #277).** No new layout rules: the Duo's poses fall into
