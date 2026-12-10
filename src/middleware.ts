@@ -3,6 +3,7 @@ import { createMiddleware } from "hono/factory";
 import type { AppContext } from "./types";
 import { SESSION_COOKIE, bearerToken, sessionUser } from "./lib/session";
 import { isEntitled } from "./lib/entitlement";
+import { TOKEN_TOUCH_MS, apiTokenUser } from "./lib/apiTokens";
 
 // Resolves the session to a userId or rejects with 401. The session token
 // arrives either as the same-origin cookie (web) or as an Authorization:
@@ -24,6 +25,32 @@ export const requireSession = createMiddleware<AppContext>(async (c, next) => {
     }
   }
   return c.json({ error: "unauthorized" }, 401);
+});
+
+// A personal API token (migration 0044), on the token mount only — index.ts
+// sends a `te_pat_` bearer here and never to requireSession, and requireSession
+// never reads api_tokens. Sets the same userId and entitlement, so a route
+// answers a script exactly as it answers the web.
+export const requireApiToken = createMiddleware<AppContext>(async (c, next) => {
+  const token = bearerToken(c.req.header("Authorization"));
+  const user = token ? await apiTokenUser(c.env.DB, token) : null;
+  if (!user) return c.json({ error: "unauthorized" }, 401);
+  c.set("userId", user.userId);
+  c.set("entitledUntil", user.entitledUntil);
+  c.set("authTransport", "token");
+  const now = Date.now();
+  if (user.lastUsedAt == null || user.lastUsedAt < now - TOKEN_TOUCH_MS) {
+    const touch = c.env.DB.prepare("UPDATE api_tokens SET last_used_at = ? WHERE id = ?")
+      .bind(now, user.tokenId)
+      .run()
+      .catch(() => {});
+    try {
+      c.executionCtx.waitUntil(touch);
+    } catch {
+      await touch;
+    }
+  }
+  return next();
 });
 
 // The Pro gate: a pure comparison against what requireSession already loaded,

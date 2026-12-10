@@ -2351,6 +2351,40 @@ it. The `EXPORT` rate-limit binding allows 5 exports a minute per user (the
 binding's longest window is a minute), answering 429 with `Retry-After: 60`;
 its `namespace_id` is account-scoped like the MCP ones.
 
+## API tokens (your own scripts)
+
+**Settings → Your data → API tokens** on the web mints a personal API token, so
+a driver's own scripts can write the logbook without a browser sign-in (user
+docs and the full endpoint reference: `site/docs/api.html`). Free on every plan; nothing to
+configure on deploy beyond applying migration `0044`.
+
+- **Managing tokens** (`src/routes/apiTokens.ts`, session only): `GET
+  /api/me/tokens` lists `{ id, name, hint, created_at, last_used_at }`;
+  `POST /api/me/tokens` with `{ name }` (1–60 characters) answers the same plus
+  `token` — the only time the secret exists outside the caller; `DELETE
+  /api/me/tokens/:id` revokes. At most 10 per account (`409` past that).
+- **Using one**: `Authorization: Bearer te_pat_<64 hex>` on the existing
+  logbook routes — `POST /api/events`, `POST /api/events/:id/sessions` (with
+  `laps`), `POST /api/sessions/:id/laps`, `PUT`/`DELETE` on events and sessions,
+  `DELETE /api/laps/:id`, and the `GET`s on tracks and events. Same handlers,
+  ownership scoping and Pro rules as the web; a malformed JSON body is a `400`.
+
+  ```sh
+  curl https://trackevolution.app/api/events \
+    -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+    -d '{"track_name": "Road Atlanta", "start_date": "2026-05-02", "car": "Miata"}'
+  ```
+- **What it can't reach**: a `te_pat_` bearer is routed in `src/index.ts` to
+  its own mount (`tokenApiApp` in `src/api.ts`) holding only `TOKEN_ROUTERS`
+  (tracks, events, sessions) behind `requireApiToken`. Every other `/api` path —
+  `/me`, the token routes themselves, billing, coaching, exports, the AI Coach —
+  answers `403`. Tokens live in `api_tokens`, not `auth_sessions`, stored
+  SHA-256-hashed, so `requireSession` never accepts one and a session is never a
+  token. `last_used_at` is refreshed at most hourly.
+
+Try it locally: create a token in Settings on `npm run dev`, then call
+`http://localhost:8787/api/...` with it.
+
 ## Best-lap video clips
 
 A Pro driver importing a video can save a clip of each session's best lap

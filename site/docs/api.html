@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>API: add events, sessions and laps from your scripts — Track Evolution docs</title>
+  <meta name="description" content="The Track Evolution API: make a personal API token, then add events, sessions and lap times to your track-day logbook from a script, with every field and error explained.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Track Evolution">
+  <meta property="og:title" content="API: add events, sessions and laps from your scripts — Track Evolution docs">
+  <meta property="og:description" content="The Track Evolution API: make a personal API token, then add events, sessions and lap times to your track-day logbook from a script, with every field and error explained.">
+  <meta property="og:url" content="https://docs.trackevolution.app/docs/api.html">
+  <meta property="og:image" content="https://docs.trackevolution.app/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Track Evolution — your track days, remembered lap by lap">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://docs.trackevolution.app/docs/api.html">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "TechArticle",
+        "@id": "https://docs.trackevolution.app/docs/api.html#page",
+        "url": "https://docs.trackevolution.app/docs/api.html",
+        "headline": "API",
+        "description": "The Track Evolution API: make a personal API token, then add events, sessions and lap times to your track-day logbook from a script, with every field and error explained.",
+        "inLanguage": "en",
+        "isPartOf": {
+          "@type": "WebSite",
+          "@id": "https://trackevolution.app/#website",
+          "name": "Track Evolution",
+          "url": "https://trackevolution.app/"
+        },
+        "about": {
+          "@type": "SoftwareApplication",
+          "@id": "https://trackevolution.app/#app",
+          "name": "Track Evolution",
+          "url": "https://trackevolution.app/"
+        },
+        "publisher": {
+          "@type": "Organization",
+          "@id": "https://trackevolution.app/#org",
+          "name": "Track Evolution",
+          "url": "https://trackevolution.app/"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Track Evolution",
+            "item": "https://trackevolution.app/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Docs",
+            "item": "https://docs.trackevolution.app/docs/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "API",
+            "item": "https://docs.trackevolution.app/docs/api.html"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../site.css">
+  <!-- Google Analytics, behind the UK/EU consent banner (analytics.js) -->
+  <script src="../analytics.js" defer></script>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../">
+      <img src="../favicon.svg" alt="" width="26" height="26">
+      Track Evolution
+    </a>
+    <nav class="site-nav">
+      <a href="../">Home</a>
+      <a href="./" class="active">Docs</a>
+      <a href="https://github.com/richie97/track-history">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap docs-layout">
+
+  <aside class="docs-sidebar">
+    <p class="group">Documentation</p>
+    <ul>
+      <li><a href="./">Getting started</a></li>
+      <li><a href="./track-days.html">Your first track day</a></li>
+      <li><a href="./telemetry-import.html">Telemetry import</a></li>
+      <li class="sub"><a href="./corvette-pdr-lap-times.html">Corvette PDR</a></li>
+      <li class="sub"><a href="./cadillac-blackwing-pdr-lap-times.html">Cadillac Blackwing PDR</a></li>
+      <li class="sub"><a href="./gopro-lap-times.html">GoPro</a></li>
+      <li class="sub"><a href="./aim-smartycam-lap-times.html">AiM SmartyCam</a></li>
+      <li class="sub"><a href="./vbo-file-lap-times.html">VBO files</a></li>
+      <li class="sub"><a href="./porsche-track-precision-export.html">Porsche Track Precision</a></li>
+      <li><a href="./lap-recording.html">Recording laps</a></li>
+      <li><a href="./data-model.html">Data model &amp; stats</a></li>
+      <li><a href="./garage.html">Garage &amp; setup notebook</a></li>
+      <li><a href="./ai.html">AI assistants</a></li>
+      <li><a href="./api.html" class="active">API</a></li>
+    </ul>
+    <p class="group">Guides</p>
+    <ul>
+      <li><a href="./prep-checklist.html">Track-day prep checklist</a></li>
+      <li><a href="./track-day-cost.html">What a track day costs</a></li>
+      <li><a href="./tire-pressures.html">Tire pressures</a></li>
+      <li><a href="./consumables.html">Brake pad &amp; tire wear</a></li>
+      <li><a href="./lap-consistency.html">Lap consistency</a></li>
+      <li><a href="./lap-delta.html">Finding time with a lap delta</a></li>
+      <li><a href="./brake-throttle-traces.html">Brake &amp; throttle traces</a></li>
+      <li><a href="./friction-circle.html">Reading a friction circle</a></li>
+      <li><a href="./understeer-oversteer.html">Understeer &amp; oversteer</a></li>
+      <li><a href="./shift-points.html">Shift points</a></li>
+      <li><a href="./setup-notebook.html">Keeping a setup notebook</a></li>
+      <li><a href="./temperatures.html">Temperatures on track</a></li>
+      <li><a href="./phone-gps-lap-timing.html">Phone GPS vs a lap timer</a></li>
+      <li><a href="./working-with-a-coach.html">Working with a coach</a></li>
+    </ul>
+    <p class="group">Legal</p>
+    <ul>
+      <li><a href="./privacy.html">Privacy policy</a></li>
+      <li><a href="./terms.html">Terms of use</a></li>
+      <li><a href="./account-deletion.html">Delete your account</a></li>
+    </ul>
+  </aside>
+
+  <article class="docs-content">
+    <h1>API</h1>
+    <p class="lede">
+      Add events, sessions and laps to your logbook from your own scripts: a lap
+      timer's export, a spreadsheet, a cron job. It's the same logbook the app
+      shows, written through the same rules, on every plan.
+    </p>
+
+    <h2 id="tokens">Get a token</h2>
+    <ol>
+      <li>Open <a href="https://trackevolution.app">Track Evolution</a> on the
+        web and go to <strong>Settings → Your data → API tokens</strong>.</li>
+      <li>Name the token after what will use it (for example
+        <em>Lap timer script</em>) and choose <strong>Create token</strong>.</li>
+      <li>Copy it. It's shown once; if you lose it, revoke it and make another.</li>
+    </ol>
+    <p>
+      A token starts with <code>te_pat_</code>. Treat it like a password: keep
+      it out of shared files and public code. An account can hold ten. Settings
+      shows when each was last used, and <strong>Revoke</strong> stops one at
+      once.
+    </p>
+
+    <h2 id="basics">The basics</h2>
+    <ul>
+      <li><strong>Address:</strong> every path below is under
+        <code>https://trackevolution.app</code>.</li>
+      <li><strong>Sign every request</strong> with the header
+        <code>Authorization: Bearer te_pat_…</code>.</li>
+      <li><strong>Send JSON</strong> with
+        <code>Content-Type: application/json</code>. Answers are JSON too.</li>
+      <li><strong>Lap times are whole milliseconds:</strong> 1:32.814 is
+        <code>92814</code>.</li>
+      <li><strong>Dates are</strong> <code>YYYY-MM-DD</code>.
+        Temperatures are °F, costs are whole cents, whatever units the app
+        shows you.</li>
+      <li><strong>Ids</strong> come back from each create, and from the reads.
+        Use them in the paths that follow.</li>
+    </ul>
+
+    <h3 id="errors">Errors</h3>
+    <p>A failed request answers a status and <code>{ "error": "…" }</code> saying why.</p>
+    <table>
+      <thead><tr><th>Status</th><th>Means</th></tr></thead>
+      <tbody>
+        <tr><td><code>400</code></td><td>Something in the body is missing or out of range, or the body isn't JSON.</td></tr>
+        <tr><td><code>401</code></td><td>No token, a mistyped one, or one that was revoked.</td></tr>
+        <tr><td><code>402</code></td><td>That read needs Pro (<code>{ "error": "pro required" }</code>). Adding and editing never does.</td></tr>
+        <tr><td><code>403</code></td><td>A token can't reach that path. See <a href="#scope">what a token reaches</a>.</td></tr>
+        <tr><td><code>404</code></td><td>No such event, session, lap or track in your logbook.</td></tr>
+        <tr><td><code>409</code></td><td>A conflict: a track name you already use, or a track that still has events.</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="quickstart">A track day in three requests</h2>
+    <p>Add the event, then a session with its laps, then any laps you find later:</p>
+    <pre><code>TOKEN=te_pat_…
+API=https://trackevolution.app/api
+
+curl $API/events -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"track_name": "Road Atlanta", "start_date": "2026-05-02", "car": "Miata"}'
+# {"id":41}
+
+curl $API/events/41/sessions -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"label": "Session 1", "laps": [95210, 93877, 93102]}'
+# {"id":187}
+
+curl $API/sessions/187/laps -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"laps": [92814]}'
+# {"ok":true}</code></pre>
+    <p>The same in Python:</p>
+    <pre><code>import requests
+
+API = "https://trackevolution.app/api"
+auth = {"Authorization": "Bearer te_pat_…"}
+
+event = requests.post(f"{API}/events", headers=auth, json={
+    "track_name": "Road Atlanta", "start_date": "2026-05-02", "car": "Miata",
+}).json()
+session = requests.post(f"{API}/events/{event['id']}/sessions", headers=auth, json={
+    "label": "Session 1", "laps": [95210, 93877, 93102],
+}).json()</code></pre>
+
+    <h2 id="events">Events</h2>
+
+    <h3 id="events-create"><code>POST /api/events</code></h3>
+    <p>Adds an event. Answers <code>201</code> with <code>{ "id": … }</code>.</p>
+    <table>
+      <thead><tr><th>Field</th><th>Type</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td><code>start_date</code></td><td>string</td><td>Required. <code>YYYY-MM-DD</code>, the first day.</td></tr>
+        <tr><td><code>track_name</code></td><td>string</td><td>Required unless you send <code>track_id</code>. Matched to one of your tracks by name, ignoring case, or added as a new one.</td></tr>
+        <tr><td><code>track_id</code></td><td>number</td><td>One of your tracks, instead of <code>track_name</code>.</td></tr>
+        <tr><td><code>days</code></td><td>number</td><td>How many days it ran. Defaults to 1.</td></tr>
+        <tr><td><code>car</code></td><td>string</td><td>Free text. When it names a car in your garage, the event is linked to it.</td></tr>
+        <tr><td><code>club</code></td><td>string</td><td>The organiser.</td></tr>
+        <tr><td><code>run_group</code></td><td>string</td><td>For example <em>Advanced</em>.</td></tr>
+        <tr><td><code>notes</code></td><td>string</td><td></td></tr>
+        <tr><td><code>conditions</code></td><td>string</td><td><code>dry</code>, <code>damp</code>, <code>wet</code> or <code>mixed</code>.</td></tr>
+        <tr><td><code>temp_f</code></td><td>integer</td><td>Ambient temperature in °F, −40 to 150.</td></tr>
+        <tr><td><code>track_hours</code></td><td>number</td><td>Time on track in hours, when you know it better than the laps do. Up to 200.</td></tr>
+        <tr><td><code>best_time_ms</code></td><td>number</td><td>A best lap you know without logging the laps. The event's best is the faster of this and its fastest lap.</td></tr>
+        <tr><td><code>cost_entry_cents</code>, <code>cost_fuel_cents</code>, <code>cost_travel_cents</code>, <code>cost_misc_cents</code></td><td>integer</td><td>What the day cost, in whole cents, each line on its own.</td></tr>
+        <tr><td><code>checklist</code></td><td>array</td><td>The prep list: up to 100 <code>{ "text": "…", "done": false }</code> items.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="events-list"><code>GET /api/events</code></h3>
+    <p>
+      Every event, newest first. Add <code>?track_id=…</code> for one track's.
+      Each carries the fields above plus <code>id</code>,
+      <code>track_name</code>, <code>session_count</code>,
+      <code>lap_count</code> and the computed figures: <code>best_ms</code>,
+      <code>consistency</code>, <code>hours</code> and <code>cost_cents</code>
+      (see <a href="./data-model.html">Data model &amp; stats</a> for how each is
+      worked out).
+    </p>
+
+    <h3 id="events-get"><code>GET /api/events/{id}</code></h3>
+    <p>
+      One event with its <code>sessions</code>, in order. Each session has its
+      <code>id</code>, <code>label</code>, <code>notes</code> and
+      <code>laps</code>, and each lap its <code>id</code>, <code>lap_num</code>
+      and <code>time_ms</code>. This is where lap ids come from.
+    </p>
+    <pre><code>{
+  "id": 41, "track_name": "Road Atlanta", "start_date": "2026-05-02",
+  "car": "Miata", "best_ms": 92814, "lap_count": 4,
+  "sessions": [
+    { "id": 187, "label": "Session 1", "notes": null,
+      "laps": [
+        { "id": 9001, "lap_num": 1, "time_ms": 95210 },
+        { "id": 9002, "lap_num": 2, "time_ms": 93877 }
+      ] }
+  ]
+}</code></pre>
+
+    <h3 id="events-update"><code>PUT /api/events/{id}</code></h3>
+    <p>
+      Changes the fields you send and leaves the rest alone. Send
+      <code>null</code> to clear an optional one; <code>start_date</code> and
+      the track can be changed but not cleared. Takes the same fields as the
+      create.
+      Answers <code>{ "ok": true }</code>.
+    </p>
+
+    <h3 id="events-delete"><code>DELETE /api/events/{id}</code></h3>
+    <p>Deletes the event with its sessions and laps. Answers <code>{ "ok": true }</code>.</p>
+
+    <h2 id="sessions">Sessions</h2>
+
+    <h3 id="sessions-create"><code>POST /api/events/{id}/sessions</code></h3>
+    <p>
+      Adds a session after the event's others. Answers <code>201</code> with
+      <code>{ "id": … }</code>.
+    </p>
+    <table>
+      <thead><tr><th>Field</th><th>Type</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td><code>label</code></td><td>string</td><td>For example <em>Session 3</em>.</td></tr>
+        <tr><td><code>notes</code></td><td>string</td><td></td></tr>
+        <tr><td><code>laps</code></td><td>array of numbers</td><td>Lap times in milliseconds, in the order you drove them; they're numbered 1, 2, 3… Anything that isn't a positive number is skipped, and fractions are rounded.</td></tr>
+      </tbody>
+    </table>
+    <p>
+      Telemetry and the racing line come from importing a file in the app; see
+      <a href="./telemetry-import.html">Telemetry import</a>.
+    </p>
+
+    <h3 id="sessions-update"><code>PUT /api/sessions/{id}</code></h3>
+    <p>
+      Changes <code>label</code> and <code>notes</code>, whichever you send;
+      <code>null</code> or an empty string clears. Answers
+      <code>{ "ok": true }</code>.
+    </p>
+
+    <h3 id="sessions-delete"><code>DELETE /api/sessions/{id}</code></h3>
+    <p>Deletes the session and its laps. Answers <code>{ "ok": true }</code>.</p>
+
+    <h2 id="laps">Laps</h2>
+
+    <h3 id="laps-create"><code>POST /api/sessions/{id}/laps</code></h3>
+    <p>
+      Adds <code>laps</code>, an array of times in milliseconds, after the
+      session's existing laps and numbered on from them. At least one is
+      required. Answers <code>201</code> with <code>{ "ok": true }</code>.
+    </p>
+
+    <h3 id="laps-delete"><code>DELETE /api/laps/{id}</code></h3>
+    <p>
+      Deletes one lap. Its id is in the event's
+      <a href="#events-get">detail</a>. Answers <code>{ "ok": true }</code>.
+    </p>
+
+    <h2 id="tracks">Tracks</h2>
+    <p>
+      An event adds its track for you, so you rarely need these.
+    </p>
+    <ul>
+      <li><code>GET /api/tracks</code>: your tracks, each with
+        <code>id</code>, <code>name</code>, <code>best_ms</code>,
+        <code>goal_ms</code>, <code>notes</code>, <code>event_count</code> and
+        <code>last_date</code>.</li>
+      <li><code>POST /api/tracks</code> with <code>name</code>: adds one.
+        <code>409</code> when you already have a track by that name.</li>
+      <li><code>PUT /api/tracks/{id}</code> with any of <code>name</code>,
+        <code>notes</code> and <code>goal_ms</code> (your target lap, in
+        milliseconds).</li>
+      <li><code>DELETE /api/tracks/{id}</code>: only a track with no events;
+        otherwise <code>409</code>.</li>
+    </ul>
+
+    <h2 id="scope">What a token reaches</h2>
+    <p>
+      Your tracks, events, sessions and laps, and nothing else. It can't read or
+      change your account, your subscription, your garage, your coaches, your
+      share links or your exports, and it can't make more tokens. Any other
+      path answers <code>403</code>. A token reads what your account can: a
+      Pro-only read answers <code>402</code> on a free account.
+    </p>
+    <p>
+      Writes from a token are written straight away and show up in the app on
+      its next refresh. To read your logbook with an AI assistant instead, see
+      <a href="./ai.html">AI assistants</a>; to download all of it, use
+      <strong>Settings → Your data</strong>.
+    </p>
+
+    <nav class="docs-pager">
+      <a href="./ai.html"><span class="label">Previous</span>← AI assistants</a>
+      <a href="./prep-checklist.html"><span class="label">Next</span>Track-day prep checklist →</a>
+    </nav>
+  </article>
+
+</div>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span class="footer-about">
+      <span>Track Evolution — a personal HPDE / track-day logbook.</span>
+      <span class="footer-vob"><svg class="footer-vob-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>Veteran-owned business · Speedshift LLC</span>
+    </span>
+    <span>
+      <a href="./">Docs</a> ·
+      <a href="./privacy.html">Privacy</a> ·
+      <a href="./terms.html">Terms</a> ·
+      <a href="https://github.com/richie97/track-history">GitHub</a> ·
+      <button type="button" class="footer-cookies" data-consent-open>Cookies</button>
+    </span>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -105,7 +105,7 @@ export type Env = {
   YOUTUBE_QUEUE?: Queue<{ upload_id: number }>;
 };
 
-export type AuthTransport = "cookie" | "bearer";
+export type AuthTransport = "cookie" | "bearer" | "token";
 
 export type AppContext = {
   Bindings: Env;
@@ -115,7 +115,8 @@ export type AppContext = {
     // extra round trip). null is free.
     entitledUntil: number | null;
     // Which credential requireSession accepted: the web's `session` cookie or
-    // a native app's bearer token. GET /me masks a Stripe entitlement source
+    // a native app's bearer token — or, on the token mount, a personal API
+    // token (requireApiToken). GET /me masks a Stripe entitlement source
     // on anything but the cookie (lib/entitlement.ts maskEntitlementSource);
     // unset — the coach mount, the MCP tools' private copy — masks too.
     authTransport?: AuthTransport;

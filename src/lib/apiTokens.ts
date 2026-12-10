@@ -1,0 +1,64 @@
+// Personal API tokens (migration 0044): what a driver's own scripts send as
+// `Authorization: Bearer te_pat_…` to add events, sessions and laps.
+//
+// The `te_pat_` prefix is how index.ts tells one from an app session (64 bare hex
+// characters) before any lookup, and sends it to the token mount instead of
+// requireSession — the two credentials never share a table or a middleware.
+
+import { randomToken, sha256Hex } from "./session";
+
+export const API_TOKEN_PREFIX = "te_pat_";
+// A driver has a handful of scripts, not a fleet; the cap keeps a leaked
+// session from minting an unbounded number of credentials.
+export const MAX_API_TOKENS = 10;
+export const MAX_TOKEN_NAME = 60;
+// last_used_at is a hint for "is this one still in use?", not an audit log:
+// refreshed at most this often, so a busy script isn't a write per request.
+export const TOKEN_TOUCH_MS = 60 * 60 * 1000;
+
+// What the token mount reaches. Everything else answers 403 to a token.
+export const API_TOKEN_SCOPE = "tracks, events, sessions and laps";
+
+export function isApiToken(token: string | null | undefined): token is string {
+  return typeof token === "string" && token.startsWith(API_TOKEN_PREFIX);
+}
+
+export function newApiToken(): string {
+  return API_TOKEN_PREFIX + randomToken();
+}
+
+// The label a driver gives a token: trimmed, 1–60 characters. undefined means
+// invalid.
+export function sanitizeTokenName(v: unknown): string | undefined {
+  if (typeof v !== "string") return undefined;
+  const name = v.trim();
+  if (!name || name.length > MAX_TOKEN_NAME) return undefined;
+  return name;
+}
+
+export type ApiTokenRow = { id: number; name: string; hint: string; created_at: number; last_used_at: number | null };
+
+// The listing shape: never the secret, which exists only in the POST answer.
+export const apiTokenView = (r: ApiTokenRow) => ({
+  id: r.id,
+  name: r.name,
+  hint: r.hint,
+  created_at: r.created_at,
+  last_used_at: r.last_used_at,
+});
+
+export type ApiTokenUser = { tokenId: number; userId: number; entitledUntil: number | null; lastUsedAt: number | null };
+
+// Resolves a token to its owner and the owner's entitlement in one statement,
+// the way sessionUser does for an app session.
+export async function apiTokenUser(db: D1Database, token: string): Promise<ApiTokenUser | null> {
+  const row = await db
+    .prepare(
+      "SELECT t.id, t.user_id, t.last_used_at, u.entitled_until FROM api_tokens t JOIN users u ON u.id = t.user_id WHERE t.token = ?"
+    )
+    .bind(await sha256Hex(token))
+    .first<{ id: number; user_id: number; last_used_at: number | null; entitled_until: number | null }>();
+  return row
+    ? { tokenId: row.id, userId: row.user_id, entitledUntil: row.entitled_until ?? null, lastUsedAt: row.last_used_at }
+    : null;
+}

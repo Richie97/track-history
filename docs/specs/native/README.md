@@ -557,6 +557,12 @@ Features added after the rewrite shipped, and where they landed:
   disconnects in the assistant itself or on the web; the native Settings rows
   are a follow-up, not a gap in the feature. The in-app AI Coach (below) is
   the part that needs native work.
+- **Personal API tokens** (2026-12) — **server plus web only**: a driver
+  mints a `te_pat_` token in the web's Settings and their own scripts add
+  events, sessions and laps through the existing logbook routes. Managing
+  tokens (`GET` / `POST` / `DELETE /api/me/tokens`) is **web-only**, on
+  purpose: a token is for a script on a computer, and the phones already
+  write the logbook as themselves. No native client ships code for it.
 - **The AI Coach** (2026-11, epic
   [#314](https://github.com/Richie97/track-history/issues/314),
   [NS-58](NS-58-ai-coach.md)) — **all three clients** (server and web #318,

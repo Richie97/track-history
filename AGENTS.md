@@ -155,8 +155,11 @@ with no session cookie and the app shell otherwise.
   `/api/students/:studentId`) are registered before `/api`, which sits behind
   `requireSession`. `api.ts` builds the `/api` router from a list; a new router
   is added there and to `API_ROUTERS` in `test/api/entitlement-gates.test.ts`.
-  `routes/` has one router per resource, `db.ts` the data-access helpers (all
-  take `(db, userId, …)` so ownership is visible at the call site), and `lib/`
+  A personal API token (`te_pat_…` bearer) never reaches that router:
+  `index.ts` sends it to a separate mount holding only `TOKEN_ROUTERS`
+  (tracks, events, sessions). `routes/` has one router per resource, `db.ts`
+  the data-access helpers (all take `(db, userId, …)` so ownership is visible
+  at the call site), and `lib/`
   the pure, unit-tested logic. D1 costs a round trip per statement, so a route
   batches its statements and folds ownership checks into the write.
 - **Web app** (`public/`). Dependency-free vanilla JS as native ES modules, no
