@@ -35,6 +35,9 @@ import {
 } from "../lib/oauth";
 import { appleConfig } from "./auth";
 import { RATE_LIMIT_RETRY_AFTER_S, withinLimit } from "../lib/ratelimit";
+import { esc, page } from "../lib/oauthPage";
+import { DEVICE_GRANT_TYPE } from "../lib/device";
+import { deviceTokenGrant, startDeviceAuthorization } from "./device";
 
 export const oauth = new Hono<AppContext>();
 export const oauthWellKnown = new Hono<AppContext>();
@@ -208,43 +211,6 @@ function pick(source: Record<string, unknown>): Record<string, string | undefine
 }
 
 // ---------- the consent page ---------------------------------------------------
-
-const esc = (s: string) =>
-  s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
-
-const CSP = [
-  "default-src 'none'",
-  "style-src 'self' https://fonts.googleapis.com",
-  "font-src https://fonts.gstatic.com",
-  "img-src 'self'",
-  "base-uri 'none'",
-  "frame-ancestors 'none'",
-].join("; ");
-
-function page(c: Ctx, title: string, body: string, status: 200 | 400 = 200) {
-  const html = `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="robots" content="noindex" />
-<title>${esc(title)} · Track Evolution</title>
-<link rel="stylesheet" href="/style.css" />
-<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-</head>
-<body>
-<div class="login-wrap"><div class="login-card consent-card">
-<div class="flag"><img src="/favicon.svg" alt="" width="56" height="56" /></div>
-${body}
-</div></div>
-</body>
-</html>`;
-  c.header("Content-Security-Policy", CSP);
-  c.header("X-Frame-Options", "DENY");
-  c.header("Cache-Control", "no-store");
-  c.header("Referrer-Policy", "no-referrer");
-  return c.html(html, status);
-}
 
 const errorPage = (c: Ctx, message: string) =>
   page(c, "Can't connect", `<h1>Can't connect</h1><p>${esc(message)}</p>`, 400);
@@ -435,10 +401,20 @@ async function tokenParams(req: Request): Promise<Record<string, string>> {
   return out;
 }
 
+// Pairing a device (RFC 8628, routes/device.ts): step 1, the device asks for
+// its codes. Public clients with no registration; the endpoint has its own
+// per-IP limit.
+oauth.use("/device_authorization", bearerCors);
+oauth.post("/device_authorization", async (c) => startDeviceAuthorization(c, await tokenParams(c.req.raw)));
+
 oauth.use("/token", bearerCors);
 oauth.post("/token", async (c) => {
   const p = await tokenParams(c.req.raw);
   const db = c.env.DB;
+  // A pairing device's polls: ahead of the per-client limit below, because a
+  // device's client_id is shared by every unit of it and each polls every five
+  // seconds. Its pace is enforced per code instead (slow_down).
+  if (p.grant_type === DEVICE_GRANT_TYPE) return deviceTokenGrant(c, p);
   // Per client: the id a public client sends is all it has to be told apart by.
   if (!(await withinLimit(c.env.OAUTH_TOKEN, p.client_id ? `client:${p.client_id}` : null))) {
     return new Response(
@@ -487,7 +463,7 @@ oauth.post("/token", async (c) => {
     return issueTokens(db, row.grant_id);
   }
 
-  return tokenError("unsupported_grant_type", "use authorization_code or refresh_token");
+  return tokenError("unsupported_grant_type", `use authorization_code, refresh_token or ${DEVICE_GRANT_TYPE}`);
 });
 
 // RFC 7009. Always 200, whether or not the token existed. Revoking a refresh
@@ -519,7 +495,7 @@ oauth.post("/revoke", async (c) => {
 export const UNUSED_CLIENT_TTL_MS = 24 * 60 * 60 * 1000;
 
 export async function sweepOAuth(db: D1Database, nowMs: number) {
-  const [codes, tokens, clients] = await db.batch([
+  const [codes, tokens, clients, deviceCodes] = await db.batch([
     db.prepare("DELETE FROM oauth_codes WHERE expires_at <= ?").bind(nowMs),
     db.prepare("DELETE FROM oauth_tokens WHERE expires_at <= ?").bind(nowMs),
     db
@@ -527,8 +503,15 @@ export async function sweepOAuth(db: D1Database, nowMs: number) {
         "DELETE FROM oauth_clients WHERE created_at < ? AND NOT EXISTS (SELECT 1 FROM oauth_grants g WHERE g.client_id = oauth_clients.id)"
       )
       .bind(nowMs - UNUSED_CLIENT_TTL_MS),
+    // Pairing attempts nobody finished (routes/device.ts).
+    db.prepare("DELETE FROM device_codes WHERE expires_at <= ?").bind(nowMs),
   ]);
-  return { codes: codes.meta.changes, tokens: tokens.meta.changes, clients: clients.meta.changes };
+  return {
+    codes: codes.meta.changes,
+    tokens: tokens.meta.changes,
+    clients: clients.meta.changes,
+    deviceCodes: deviceCodes.meta.changes,
+  };
 }
 
 // ---------- the resource side ------------------------------------------------------

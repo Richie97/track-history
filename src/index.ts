@@ -11,6 +11,7 @@ import { trackPages } from "./routes/trackPages";
 import { billingWebhooks } from "./routes/billingWebhooks";
 import { oauth, oauthWellKnown, sweepOAuth } from "./routes/oauth";
 import { mcp } from "./routes/mcp";
+import { device } from "./routes/device";
 import { requireCoachGrant, sweepCoachInvites } from "./routes/coaching";
 import { reverifyExpiring } from "./cron";
 import { clipFiles, sweepClips } from "./routes/clips";
@@ -54,6 +55,9 @@ app.route("/tracks", trackPages);
 app.route("/.well-known", oauthWellKnown);
 app.route("/oauth", oauth);
 app.route("/mcp", mcp);
+// Pairing a device (RFC 8628): the page a driver approves a device's code on.
+// Its device-side endpoints are under /oauth (routes/oauth.ts → device.ts).
+app.route("/device", device);
 // The share *page* (HTML with per-slug OG meta for link scrapers) — /share/*
 // is in run_worker_first (wrangler.jsonc) so these requests reach the Worker.
 // One shared event or session (NS-48), /share/e|s/<token>: ahead of the

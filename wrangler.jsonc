@@ -39,6 +39,7 @@
       "/mcp",
       "/mcp/*",
       "/oauth/*",
+      "/device",
       "/.well-known/oauth-protected-resource",
       "/.well-known/oauth-protected-resource/*",
       "/.well-known/oauth-authorization-server",
@@ -89,6 +90,12 @@
     // backfilling a season makes a few hundred, so 120 a minute paces it in a
     // few minutes and stops a leaked token flooding the logbook.
     { "name": "API_TOKEN", "namespace_id": "3149", "simple": { "limit": 120, "period": 60 } },
+    // Pairing a device (RFC 8628), per IP: starting a pairing and polling for
+    // it. A device polls every 5 s, so 60 a minute is a garage of them.
+    { "name": "DEVICE_FLOW", "namespace_id": "3150", "simple": { "limit": 60, "period": 60 } },
+    // Pairing codes looked up per account at /device: the codes are short, so
+    // this is what makes guessing one hopeless.
+    { "name": "DEVICE_VERIFY", "namespace_id": "3151", "simple": { "limit": 10, "period": 60 } },
   ],
   // Best-lap video clips (NS-45, src/routes/clips.ts). No public access and no
   // custom domain: every byte goes through /clips/* and its signed URLs.

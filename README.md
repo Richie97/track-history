@@ -2387,8 +2387,26 @@ configure on deploy beyond applying migration `0044`.
   binding runs unlimited), bodies up to 1 MiB (`413`), and at most 1,000 laps
   in one `POST` (`400`).
 
+- **Pairing a device** (RFC 8628, the OAuth device authorization grant;
+  `src/routes/device.ts`, `src/lib/device.ts`, migration `0045`): for a lap
+  timer or in-car screen that can't take a pasted token. The device posts
+  `client_id` (its own name, 1–60 plain characters, no registration) to
+  `POST /oauth/device_authorization` and gets a `device_code`, an
+  eight-consonant `user_code` (`BCDF-GHJK`), `/device` and a QR-able
+  `/device?code=…`. The driver approves on the Worker-rendered `/device` page
+  (sign-in via `next`, CSRF double-submit, no Pro gate); the device polls
+  `POST /oauth/token` with the device-code grant (`authorization_pending`,
+  `slow_down`, `access_denied`, `expired_token`) and is answered a personal
+  API token named after it, `api_tokens.client_id` set, so Settings shows it as
+  *paired*. Both codes are stored hashed and live ten minutes; the daily sweep
+  clears leftovers. Limits: `DEVICE_FLOW` (60 a minute per IP, starting and
+  polling) and `DEVICE_VERIFY` (10 code lookups a minute per account), both in
+  `wrangler.jsonc`. Discovery advertises `device_authorization_endpoint`.
+
 Try it locally: create a token in Settings on `npm run dev`, then call
-`http://localhost:8787/api/...` with it.
+`http://localhost:8787/api/...` with it. To pair, `curl -d client_id=Test
+http://localhost:8787/oauth/device_authorization`, open the
+`verification_uri_complete` it answers, allow, then poll `/oauth/token`.
 
 ## Best-lap video clips
 

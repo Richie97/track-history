@@ -48,6 +48,8 @@ Catalog rows are matched **by name** in every later migration (`0026`, `0040`, `
 
 `0044_api_tokens.sql` adds `api_tokens` — personal API tokens for a driver's own scripts: `token` is the secret's SHA-256 (`UNIQUE`), `name`, `hint` (the secret's last four characters, for Settings), `created_at` and `last_used_at` in ms, cascading from `users`. Deliberately not `auth_sessions`, for 0028's reason: a token opens only the token mount's logbook routers, so `requireSession` must never be able to read one.
 
+`0045_device_pairing.sql` (RFC 8628 device pairing) adds `device_codes` — `device_code` (SHA-256, primary key), `user_code` (SHA-256 of the normalized eight letters, `UNIQUE`), `client_id` (the device's own name), `status` `pending` / `approved` / `denied`, `user_id` set on approval (cascading from `users`), `interval_s` (raised by `slow_down`), `expires_at`, `last_polled_at`, `created_at` — swept by `sweepOAuth` once expired, and adds nullable `api_tokens.client_id`, set on a token a pairing minted.
+
 `0034_stripe.sql` (NS-49)
 
 **rebuilds `subscriptions`** to widen its `provider` CHECK to `stripe` — SQLite cannot alter a constraint — by copy, drop and rename, and so **re-creates both indexes and all three `subscriptions_entitled_*` triggers verbatim**, since triggers die with their table and a table without them still accepts every write while `users.entitled_until` silently stops following; `test/api/billing-stripe.test.ts` asserts they exist and recompute and `test/unit/migration-stripe.test.js` runs the migration over Apple, Google and legacy rows on Node's SQLite. A future change to those triggers owes the same rebuild-or-replace care. It also adds `users.stripe_customer_id` (unique, nullable), never exported (`FORBIDDEN_EXPORT_KEYS`).

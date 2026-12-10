@@ -128,4 +128,10 @@ describe("isSafeNext", () => {
     for (const n of ["/youtube/callback", "/youtube/connectx", "/youtube/connect/../../evil", "/youtube/connect?\\evil"])
       expect(isSafeNext(n)).toBe(false);
   });
+
+  it("also allows a way back into pairing a device (RFC 8628), and nothing beside it", () => {
+    expect(isSafeNext("/device")).toBe(true);
+    expect(isSafeNext("/device?code=BCDF-GHJK")).toBe(true);
+    for (const n of ["/devices", "/device/../../evil", "/device?\\evil", "/devicex?code=1"]) expect(isSafeNext(n)).toBe(false);
+  });
 });

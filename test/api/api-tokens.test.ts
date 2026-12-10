@@ -31,7 +31,7 @@ describe("POST /api/me/tokens", () => {
     const list = await api("GET", "/me/tokens");
     expect(list.status).toBe(200);
     expect(list.body).toEqual([
-      { id: created.id, name: "Lap timer", hint: created.hint, created_at: created.created_at, last_used_at: null },
+      { id: created.id, name: "Lap timer", hint: created.hint, created_at: created.created_at, last_used_at: null, client_id: null },
     ]);
   });
 
