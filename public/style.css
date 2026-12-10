@@ -1253,6 +1253,19 @@ button.ch-chip.on { background: var(--surface-raised); }
 .consent-list li { margin: 4px 0; }
 .consent-form .login-buttons { margin-top: 18px; }
 .consent-card .consent-fine { font-size: var(--fs-sm); color: var(--text-faint); margin: 18px 0 0; }
+/* …and the device pairing page (src/routes/device.ts): the code the driver
+   checks against the device's screen, and the box they type it into. */
+.consent-card .device-code {
+  font-family: var(--font-mono); font-size: 28px; letter-spacing: 0.12em;
+  text-align: center; color: var(--text-strong); margin: 4px 0 18px;
+}
+.device-code-input {
+  display: block; width: 100%; box-sizing: border-box; padding: 12px 14px;
+  border: 1px solid var(--border-hairline); border-radius: var(--radius-sm);
+  background: var(--surface-input); color: var(--text-strong);
+  font-family: var(--font-mono); font-size: 22px; letter-spacing: 0.12em;
+  text-align: center; text-transform: uppercase;
+}
 
 /* The empty state (#342, `emptyHtml` in js/empty.js): an optional title, the
    sentence, and an optional next step. Compact is the same thing inside a

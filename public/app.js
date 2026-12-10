@@ -5368,7 +5368,7 @@ async function viewSettings(params = new URLSearchParams()) {
       ? rows
           .map(
             (r) => `<div class="check-item">
-              <span>${esc(r.name)} <span class="hint-inline">…${esc(r.hint)} · created ${dayOf(r.created_at)}${
+              <span>${esc(r.name)} <span class="hint-inline">…${esc(r.hint)} · ${r.client_id ? "paired" : "created"} ${dayOf(r.created_at)}${
                 r.last_used_at ? ` · last used ${dayOf(r.last_used_at)}` : " · never used"
               }</span></span>
               <button type="button" class="btn small" data-token-del="${r.id}">Revoke</button>

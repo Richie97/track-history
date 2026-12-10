@@ -160,7 +160,8 @@ Documentation is hand-maintained in `README.md`, the docs site, `AGENTS.md` and 
      the data model or stats rules change.
    - `site/docs/api.html` — the API reference for personal API tokens
      (between *AI assistants* and the prep checklist in the sidebar and the
-     pager): getting a token, the basics and the error statuses, a
+     pager): getting a token, *Pair a device instead* (`#pairing`: the device
+     flow's three steps, its poll errors), the basics and the error statuses, a
      three-request quick start in curl and Python, then every route a token
      reaches (`TOKEN_ROUTERS` in `src/api.ts`) with its fields and answers,
      and what a token can't reach. It documents the request fields drivers

@@ -78,6 +78,8 @@ export type Env = {
   COACH_COMMENTS?: RateLimit; // per author: writing or editing a coach comment (NS-52)
   AI_COACH?: RateLimit; // per user: POST /api/ai/coach and its verify (#318)
   API_TOKEN?: RateLimit; // per user: every request on a personal API token (0044)
+  DEVICE_FLOW?: RateLimit; // per IP: starting and polling a device pairing (0045)
+  DEVICE_VERIFY?: RateLimit; // per user: pairing codes looked up at /device (0045)
 
   // --- Best-lap video clips (NS-45, routes/clips.ts) -------------------------
   // The R2 bucket the clips live in (r2_buckets in wrangler.jsonc). Optional so

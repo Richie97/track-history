@@ -148,7 +148,10 @@ export function authorizationServerMetadata(origin: string) {
     registration_endpoint: `${origin}/oauth/register`,
     revocation_endpoint: `${origin}/oauth/revoke`,
     response_types_supported: ["code"],
-    grant_types_supported: ["authorization_code", "refresh_token"],
+    // The device grant (RFC 8628) pairs a lap timer with the logbook API, not
+    // with /mcp: its token is a personal API token (routes/device.ts).
+    device_authorization_endpoint: `${origin}/oauth/device_authorization`,
+    grant_types_supported: ["authorization_code", "refresh_token", "urn:ietf:params:oauth:grant-type:device_code"],
     code_challenge_methods_supported: ["S256"],
     token_endpoint_auth_methods_supported: ["none"],
     revocation_endpoint_auth_methods_supported: ["none"],
@@ -166,7 +169,11 @@ export function authorizationServerMetadata(origin: string) {
 export function isSafeNext(next: unknown): next is string {
   return (
     typeof next === "string" &&
-    (next.startsWith("/oauth/authorize?") || next === "/youtube/connect" || next.startsWith("/youtube/connect?")) &&
+    (next.startsWith("/oauth/authorize?") ||
+      next === "/youtube/connect" ||
+      next.startsWith("/youtube/connect?") ||
+      next === "/device" ||
+      next.startsWith("/device?")) &&
     !next.includes("\\") &&
     next.length < 4000
   );

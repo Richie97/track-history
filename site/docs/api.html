@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>API: add events, sessions and laps from your scripts — Track Evolution docs</title>
-  <meta name="description" content="The Track Evolution API: make a personal API token, then add events, sessions and lap times to your track-day logbook from a script, with every field and error explained.">
+  <meta name="description" content="The Track Evolution API: make a personal API token or pair a device, then add events, sessions and lap times to your track-day logbook, with every field and error explained.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Track Evolution">
   <meta property="og:title" content="API: add events, sessions and laps from your scripts — Track Evolution docs">
-  <meta property="og:description" content="The Track Evolution API: make a personal API token, then add events, sessions and lap times to your track-day logbook from a script, with every field and error explained.">
+  <meta property="og:description" content="The Track Evolution API: make a personal API token or pair a device, then add events, sessions and lap times to your track-day logbook, with every field and error explained.">
   <meta property="og:url" content="https://docs.trackevolution.app/docs/api.html">
   <meta property="og:image" content="https://docs.trackevolution.app/og-image.png">
   <meta property="og:image:width" content="1200">
@@ -25,7 +25,7 @@
         "@id": "https://docs.trackevolution.app/docs/api.html#page",
         "url": "https://docs.trackevolution.app/docs/api.html",
         "headline": "API",
-        "description": "The Track Evolution API: make a personal API token, then add events, sessions and lap times to your track-day logbook from a script, with every field and error explained.",
+        "description": "The Track Evolution API: make a personal API token or pair a device, then add events, sessions and lap times to your track-day logbook, with every field and error explained.",
         "inLanguage": "en",
         "isPartOf": {
           "@type": "WebSite",
@@ -155,10 +155,69 @@
       <li>Copy it. It's shown once; if you lose it, revoke it and make another.</li>
     </ol>
     <p>
+      Building a device rather than a script? <a href="#pairing">Pair it</a>
+      instead, and nobody has to copy a token by hand.
+    </p>
+    <p>
       A token starts with <code>te_pat_</code>. Treat it like a password: keep
       it out of shared files and public code. An account can hold ten. Settings
       shows when each was last used, and <strong>Revoke</strong> stops one at
       once.
+    </p>
+
+    <h2 id="pairing">Pair a device instead</h2>
+    <p>
+      A lap timer or in-car screen can't easily take a pasted token. It can
+      pair instead: it shows a short code and a QR code, you approve it on your
+      phone, and it gets a token of its own. Pairing uses the standard OAuth
+      device flow, so an OAuth library that supports the device grant does it
+      for you.
+    </p>
+    <ol>
+      <li>The device asks for a code:
+        <pre><code>curl https://trackevolution.app/oauth/device_authorization \
+  -d client_id="Catalyst Lap Sync"</code></pre>
+        <pre><code>{
+  "device_code": "te_dc_…",
+  "user_code": "BCDF-GHJK",
+  "verification_uri": "https://trackevolution.app/device",
+  "verification_uri_complete": "https://trackevolution.app/device?code=BCDF-GHJK",
+  "expires_in": 600,
+  "interval": 5
+}</code></pre>
+        <code>client_id</code> is the device's name, as you'll see it when
+        approving and in Settings: up to 60 letters, digits, spaces, dots,
+        dashes or underscores. No registration needed.</li>
+      <li>The device shows <code>user_code</code> and
+        <code>verification_uri</code>, and a QR code of
+        <code>verification_uri_complete</code>. You scan it (or open
+        <code>trackevolution.app/device</code> and type the code), sign in,
+        check the code matches and the name is right, and choose
+        <strong>Allow</strong>.</li>
+      <li>Meanwhile the device polls every <code>interval</code> seconds:
+        <pre><code>curl https://trackevolution.app/oauth/token \
+  -d grant_type=urn:ietf:params:oauth:grant-type:device_code \
+  -d device_code=te_dc_… -d client_id="Catalyst Lap Sync"</code></pre>
+        Until you approve, it answers <code>400</code> with
+        <code>{ "error": "authorization_pending" }</code>. Then it answers
+        <code>{ "access_token": "te_pat_…", "token_type": "Bearer" }</code>,
+        once.</li>
+    </ol>
+    <table>
+      <thead><tr><th>Poll error</th><th>Means</th></tr></thead>
+      <tbody>
+        <tr><td><code>authorization_pending</code></td><td>Not approved yet. Keep polling.</td></tr>
+        <tr><td><code>slow_down</code></td><td>Polled too soon. Add 5 seconds to the interval and keep polling.</td></tr>
+        <tr><td><code>access_denied</code></td><td>The driver chose Cancel, or the account already has ten tokens. Stop.</td></tr>
+        <tr><td><code>expired_token</code></td><td>Ten minutes passed. Start again with a new code.</td></tr>
+        <tr><td><code>invalid_grant</code></td><td>An unknown or already-used <code>device_code</code>. Start again.</td></tr>
+      </tbody>
+    </table>
+    <p>
+      The token is like one made in Settings: it reaches the same routes, under
+      the same limits, and appears in Settings marked <em>paired</em>, where
+      you can revoke it. Only approve a code that's on a screen in front of
+      you; if someone sends you a code or a pairing link, cancel it.
     </p>
 
     <h2 id="basics">The basics</h2>
