@@ -2385,7 +2385,23 @@ configure on deploy beyond applying migration `0044`.
   requests a minute per account across its tokens (the `API_TOKEN` rate-limit
   binding in `wrangler.jsonc`, `429` with `Retry-After: 60`; a fork without the
   binding runs unlimited), bodies up to 1 MiB (`413`), and at most 1,000 laps
-  in one `POST` (`400`).
+  in one `POST` (`400`). The one exception is raw telemetry, below: 16 MiB.
+
+- **Raw telemetry** (`POST /api/events/:id/sessions/telemetry`,
+  `src/lib/samples.ts`): a session from what a logger recorded — columns of
+  `t` (seconds), `lat`, `lon` and any of the channel and per-lap scalar names
+  `sessions.channels` stores (`speed` km/h, `rpm`, `throttle`, `oilC`, …), plus
+  optional `meta`. Laps come from the request's `laps` windows
+  (`{ start, end, time_ms? }`), else a `start_finish` point or line, else the
+  track's known line from the driver's latest anchored session there (NS-57's
+  `trackPlace(…).sf`); none → `422`. It then runs the web importer's own pure
+  modules (`geo.js` `deriveLaps` / `lapTrace` / `traceOrigin`, `channels.js`
+  `attachLapChannels`, `locate.js` `gateFromSf`), so a session sent this way is
+  stored exactly as an imported file's would be: lap times, the best lap's
+  `trace` and `trace_geo`, the per-lap `channels` grid — and its laps are
+  device-timed. Answers `{ id, laps, timing, channels, trace }`. Validation
+  names the column and index at fault (`400`). At most 100,000 samples; the
+  samples are not stored. About 0.1 s of CPU at the cap.
 
 - **Pairing a device** (RFC 8628, the OAuth device authorization grant;
   `src/routes/device.ts`, `src/lib/device.ts`, migration `0045`): for a lap
@@ -2407,6 +2423,8 @@ Try it locally: create a token in Settings on `npm run dev`, then call
 `http://localhost:8787/api/...` with it. To pair, `curl -d client_id=Test
 http://localhost:8787/oauth/device_authorization`, open the
 `verification_uri_complete` it answers, allow, then poll `/oauth/token`.
+`test/samples-fixture.ts` builds raw samples of a car lapping a circle, which is
+the quickest way to try the telemetry route by hand.
 
 ## Best-lap video clips
 

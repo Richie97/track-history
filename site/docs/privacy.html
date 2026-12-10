@@ -219,7 +219,11 @@
         in a scrambled (hashed) form, with the name you give it, when you made
         it and when it was last used. Revoking it deletes it. If you pair a device
         instead, its pairing code is kept, scrambled, for at most ten minutes,
-        with the name the device gave itself, which its token then carries.</li>
+        with the name the device gave itself, which its token then carries.
+        Telemetry a script or device sends this way is turned into a session
+        as it arrives, and only that session is kept: lap times, the best
+        lap's line and the per-lap graphs, as for an imported file. The raw
+        samples are not stored.</li>
       <li><strong>Subscription state.</strong> If you subscribe to Track
         Evolution Pro, the App Store or Google Play tells us that a purchase
         was made and we store the store's own transaction identifier for it,

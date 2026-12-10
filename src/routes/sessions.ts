@@ -1,10 +1,37 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import type { AppContext } from "../types";
 import { insertLaps, ownedSession } from "../db";
 import { sanitizeChannels, sanitizeLaps, sanitizeTrace } from "../lib/validate";
-import { sanitizeTraceGeo } from "../lib/geo";
+import { sanitizeTraceGeo, trackPlace, type TraceGeo } from "../lib/geo";
+import { buildSamplesSession, channelNames, parseSamplesRequest } from "../lib/samples";
 
 export const sessions = new Hono<AppContext>();
+
+// Ownership check, next sort value, and insert in one statement: the SELECT
+// yields no row for an event that isn't this user's, so nothing is inserted
+// and RETURNING comes back empty.
+function insertSession(
+  c: Context<AppContext>,
+  eventId: string,
+  s: { label: string | null; notes: string | null; trace: unknown; channels: unknown; traceGeo: TraceGeo | null }
+) {
+  return c.env.DB.prepare(
+    `INSERT INTO sessions (event_id, label, notes, sort, trace, channels, trace_geo)
+     SELECT e.id, ?2, ?3, (SELECT COALESCE(MAX(sort), 0) + 1 FROM sessions WHERE event_id = e.id), ?4, ?5, ?7
+     FROM events e WHERE e.id = ?1 AND e.user_id = ?6
+     RETURNING id`
+  )
+    .bind(
+      eventId,
+      s.label,
+      s.notes,
+      s.trace ? JSON.stringify(s.trace) : null,
+      s.channels ? JSON.stringify(s.channels) : null,
+      c.get("userId"),
+      s.traceGeo ? JSON.stringify(s.traceGeo) : null
+    )
+    .first<{ id: number }>();
+}
 
 sessions.post("/events/:id/sessions", async (c) => {
   const eventId = c.req.param("id");
@@ -16,28 +43,56 @@ sessions.post("/events/:id/sessions", async (c) => {
   // Where the trace lies (NS-53). Anything implausible is stored as null
   // rather than refused: a map backdrop is not worth a session.
   const traceGeo = sanitizeTraceGeo(body.trace_geo, trace);
-  // Ownership check, next sort value, and insert in one statement: the SELECT
-  // yields no row for an event that isn't this user's, so nothing is inserted
-  // and RETURNING comes back empty.
-  const session = await c.env.DB.prepare(
-    `INSERT INTO sessions (event_id, label, notes, sort, trace, channels, trace_geo)
-     SELECT e.id, ?2, ?3, (SELECT COALESCE(MAX(sort), 0) + 1 FROM sessions WHERE event_id = e.id), ?4, ?5, ?7
-     FROM events e WHERE e.id = ?1 AND e.user_id = ?6
-     RETURNING id`
-  )
-    .bind(
-      eventId,
-      body.label ?? null,
-      body.notes ?? null,
-      trace ? JSON.stringify(trace) : null,
-      channels ? JSON.stringify(channels) : null,
-      c.get("userId"),
-      traceGeo ? JSON.stringify(traceGeo) : null
-    )
-    .first<{ id: number }>();
+  const session = await insertSession(c, eventId, {
+    label: body.label ?? null,
+    notes: body.notes ?? null,
+    trace,
+    channels,
+    traceGeo,
+  });
   if (!session) return c.json({ error: "not found" }, 404);
   await insertLaps(c.env.DB, session.id, sanitizeLaps(body.laps));
   return c.json({ id: session.id }, 201);
+});
+
+// A session from raw telemetry samples (lib/samples.ts): the device sends
+// what it logged and the server does what the web importer does with a file.
+// The samples are not stored, only the session derived from them. The track's
+// known start/finish line is read only when the request brings no timing.
+sessions.post("/events/:id/sessions/telemetry", async (c) => {
+  const eventId = c.req.param("id");
+  const userId = c.get("userId");
+  const parsed = parseSamplesRequest(await c.req.json());
+  if (!parsed.ok) return c.json({ error: parsed.error }, 400);
+  const req = parsed.value;
+  const event = await c.env.DB.prepare("SELECT track_id FROM events WHERE id = ? AND user_id = ?")
+    .bind(eventId, userId)
+    .first<{ track_id: number }>();
+  if (!event) return c.json({ error: "not found" }, 404);
+  let trackSf = null;
+  if (!req.laps && !req.startFinish) {
+    const place = await c.env.DB.prepare(
+      `SELECT s.trace, s.trace_geo FROM sessions s JOIN events e ON e.id = s.event_id
+       WHERE e.user_id = ? AND e.track_id = ? AND s.trace IS NOT NULL AND s.trace_geo IS NOT NULL
+       ORDER BY e.start_date DESC, s.id DESC LIMIT 1`
+    )
+      .bind(userId, event.track_id)
+      .first<{ trace: string; trace_geo: string }>();
+    trackSf = place ? (trackPlace(place.trace, place.trace_geo)?.sf ?? null) : null;
+  }
+  const built = buildSamplesSession(req, trackSf);
+  if (!built.ok) return c.json({ error: built.error }, 422);
+  const s = built.value;
+  const session = await insertSession(c, eventId, {
+    label: req.label,
+    notes: req.notes,
+    trace: s.trace,
+    channels: s.channels,
+    traceGeo: s.traceGeo,
+  });
+  if (!session) return c.json({ error: "not found" }, 404);
+  await insertLaps(c.env.DB, session.id, s.laps);
+  return c.json({ id: session.id, laps: s.laps, timing: s.timing, channels: channelNames(s.channels), trace: !!s.trace }, 201);
 });
 
 // Writes only the keys present (NS-40), the PUT /events/:id rule: a body

@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>API: add events, sessions and laps from your scripts — Track Evolution docs</title>
-  <meta name="description" content="The Track Evolution API: make a personal API token or pair a device, then add events, sessions and lap times to your track-day logbook, with every field and error explained.">
+  <meta name="description" content="The Track Evolution API: make a personal API token or pair a device, then add events, sessions, lap times and raw telemetry to your track-day logbook, with every field and error explained.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Track Evolution">
   <meta property="og:title" content="API: add events, sessions and laps from your scripts — Track Evolution docs">
-  <meta property="og:description" content="The Track Evolution API: make a personal API token or pair a device, then add events, sessions and lap times to your track-day logbook, with every field and error explained.">
+  <meta property="og:description" content="The Track Evolution API: make a personal API token or pair a device, then add events, sessions, lap times and raw telemetry to your track-day logbook, with every field and error explained.">
   <meta property="og:url" content="https://docs.trackevolution.app/docs/api.html">
   <meta property="og:image" content="https://docs.trackevolution.app/og-image.png">
   <meta property="og:image:width" content="1200">
@@ -25,7 +25,7 @@
         "@id": "https://docs.trackevolution.app/docs/api.html#page",
         "url": "https://docs.trackevolution.app/docs/api.html",
         "headline": "API",
-        "description": "The Track Evolution API: make a personal API token or pair a device, then add events, sessions and lap times to your track-day logbook, with every field and error explained.",
+        "description": "The Track Evolution API: make a personal API token or pair a device, then add events, sessions, lap times and raw telemetry to your track-day logbook, with every field and error explained.",
         "inLanguage": "en",
         "isPartOf": {
           "@type": "WebSite",
@@ -248,7 +248,8 @@
         <tr><td><code>403</code></td><td>A token can't reach that path. See <a href="#scope">what a token reaches</a>.</td></tr>
         <tr><td><code>404</code></td><td>No such event, session, lap or track in your logbook.</td></tr>
         <tr><td><code>409</code></td><td>A conflict: a track name you already use, or a track that still has events.</td></tr>
-        <tr><td><code>413</code></td><td>The request body is over 1 MiB.</td></tr>
+        <tr><td><code>413</code></td><td>The request body is over 1 MiB (16 MiB for <a href="#sessions-telemetry">telemetry</a>).</td></tr>
+        <tr><td><code>422</code></td><td>Telemetry whose laps couldn't be timed. The message says why.</td></tr>
         <tr><td><code>429</code></td><td>Too many requests. Wait for the <code>Retry-After</code> header's seconds (60), then carry on.</td></tr>
       </tbody>
     </table>
@@ -260,7 +261,8 @@
         <code>429</code>, wait a minute and retry.</li>
       <li>At most 1,000 laps in one request. Split a longer list across
         <a href="#laps-create">more requests</a>.</li>
-      <li>Request bodies up to 1 MiB.</li>
+      <li>Request bodies up to 1 MiB, or 16 MiB and 100,000 samples when
+        <a href="#sessions-telemetry">sending telemetry</a>.</li>
     </ul>
 
     <h2 id="quickstart">A track day in three requests</h2>
@@ -374,9 +376,98 @@ session = requests.post(f"{API}/events/{event['id']}/sessions", headers=auth, js
       </tbody>
     </table>
     <p>
-      Telemetry and the racing line come from importing a file in the app; see
-      <a href="./telemetry-import.html">Telemetry import</a>.
+      For the racing line and the per-lap graphs too, send the samples your
+      logger recorded <a href="#sessions-telemetry">to the telemetry
+      endpoint</a> instead.
     </p>
+
+    <h3 id="sessions-telemetry"><code>POST /api/events/{id}/sessions/telemetry</code></h3>
+    <p>
+      Adds a session from raw telemetry: the times and GPS positions your
+      logger recorded, plus any car channels it has. It's turned into a
+      session the way an <a href="./telemetry-import.html">imported file</a>
+      is, with lap times, the best lap's racing line, and each lap's speed,
+      rpm, pedal and G graphs. The laps, the racing line and the speed,
+      throttle and brake graphs show on every plan, and the rest of the graphs
+      with Pro. The samples themselves aren't
+      kept, only the session made from them.
+    </p>
+    <table>
+      <thead><tr><th>Field</th><th>Type</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td><code>samples</code></td><td>object</td><td>Required. Columns of equal length, one value per sample: see the table below.</td></tr>
+        <tr><td><code>laps</code></td><td>array</td><td>Your logger's own laps, each <code>{ "start", "end" }</code> in <code>samples.t</code> seconds, with an optional <code>time_ms</code> for its own, more exact, lap time.</td></tr>
+        <tr><td><code>start_finish</code></td><td>object</td><td>Instead of <code>laps</code>: the start/finish line as <code>{ "lat", "lon" }</code>, within 50 m of where you drove. Add <code>heading</code>, degrees clockwise from north, to count crossings in that direction only.</td></tr>
+        <tr><td><code>label</code>, <code>notes</code></td><td>string</td><td>As for <a href="#sessions-create">a session</a>.</td></tr>
+        <tr><td><code>meta</code></td><td>object</td><td>Numbers for the whole session: <code>ambientC</code>, <code>intakeC</code>, <code>elevationM</code>, <code>odometerKm</code>.</td></tr>
+      </tbody>
+    </table>
+    <p>The columns of <code>samples</code>. Only the first three are required; send <code>null</code> where a sample has no reading.</p>
+    <table>
+      <thead><tr><th>Column</th><th>Unit</th><th>Range</th></tr></thead>
+      <tbody>
+        <tr><td><code>t</code></td><td>seconds, on any clock</td><td>Each later than the last.</td></tr>
+        <tr><td><code>lat</code>, <code>lon</code></td><td>degrees</td><td>A sample missing either has no position.</td></tr>
+        <tr><td><code>speed</code></td><td>km/h</td><td>0–500. Worked out from the positions if you leave it out.</td></tr>
+        <tr><td><code>rpm</code></td><td>rpm</td><td>0–25,000</td></tr>
+        <tr><td><code>throttle</code>, <code>brake</code></td><td>% of travel or pressure</td><td>0–100</td></tr>
+        <tr><td><code>steering</code></td><td>steering-wheel degrees</td><td>−2,048 to 2,048</td></tr>
+        <tr><td><code>latG</code></td><td>G, its size either way</td><td>0–10</td></tr>
+        <tr><td><code>longG</code></td><td>G, negative under braking</td><td>−10 to 10</td></tr>
+        <tr><td><code>yaw</code></td><td>degrees a second</td><td>−360 to 360</td></tr>
+        <tr><td><code>gear</code></td><td>0 for neutral, then 1–8</td><td>0–8</td></tr>
+        <tr><td><code>wheelSlip</code></td><td>%: positive for wheelspin, negative for lockup</td><td>−100 to 100</td></tr>
+        <tr><td><code>boost</code></td><td>kPa above atmosphere</td><td>−110 to 400</td></tr>
+        <tr><td><code>flags</code></td><td>1 for ABS, 2 for traction control, 4 for stability control, added together</td><td>0–7</td></tr>
+        <tr><td><code>oilC</code>, <code>coolantC</code>, <code>transC</code></td><td>°C; each lap keeps its highest</td><td>−60 to 250</td></tr>
+        <tr><td><code>oilKpa</code></td><td>kPa; each lap keeps its lowest</td><td>0–1,500</td></tr>
+        <tr><td><code>fuelPct</code></td><td>%, as each lap ended</td><td>0–100</td></tr>
+        <tr><td><code>battV</code></td><td>volts; each lap keeps its lowest</td><td>0–40</td></tr>
+        <tr><td><code>tyreKpaLF</code>, <code>tyreKpaRF</code>, <code>tyreKpaLR</code>, <code>tyreKpaRR</code></td><td>tire pressures in kPa, as each lap ended</td><td>0–700</td></tr>
+        <tr><td><code>tyreCLF</code>, <code>tyreCRF</code>, <code>tyreCLR</code>, <code>tyreCRR</code></td><td>tire temperatures in °C; each lap keeps its highest</td><td>−60 to 250</td></tr>
+      </tbody>
+    </table>
+    <p>The laps are timed from the first of these the request has:</p>
+    <ol>
+      <li><code>laps</code>: your logger's own laps, used as they are.</li>
+      <li><code>start_finish</code>: a lap is the time between two crossings,
+        30 seconds to an hour apart.</li>
+      <li>The track's own line, from your latest session at the same track
+        that has a racing line. So after your first session at a track, you
+        can send just the samples.</li>
+    </ol>
+    <p>
+      If none of them gives a lap, the answer is <code>422</code> and nothing
+      is saved. Otherwise it's <code>201</code> with the session's id, its lap
+      times, how they were timed (<code>laps</code>,
+      <code>start_finish</code> or <code>track</code>), the graphs it got, and
+      whether it got a racing line:
+    </p>
+    <pre><code>{ "id": 188, "laps": [93102, 92814, 93377], "timing": "start_finish",
+  "channels": ["speed", "rpm", "throttle", "brake"], "trace": true }</code></pre>
+    <p>
+      Up to 100,000 samples and 16 MiB a request. Ten samples a second is
+      plenty: the graphs keep one point every 20 metres. These laps count as
+      timed by a device, like an imported file's, so if you've joined the
+      <a href="./data-model.html#leaderboards">leaderboards</a> your best one
+      can be ranked.
+    </p>
+    <pre><code>import csv, requests
+
+API = "https://trackevolution.app/api"
+auth = {"Authorization": "Bearer te_pat_…"}
+
+cols = {"t": [], "lat": [], "lon": [], "speed": [], "rpm": []}
+with open("session3.csv") as f:
+    for row in csv.DictReader(f):
+        for k in cols:
+            cols[k].append(float(row[k]) if row[k] else None)
+
+session = requests.post(f"{API}/events/41/sessions/telemetry", headers=auth, json={
+    "label": "Session 3",
+    "samples": cols,
+    "start_finish": {"lat": 34.14725, "lon": -83.81587},
+}).json()</code></pre>
 
     <h3 id="sessions-update"><code>PUT /api/sessions/{id}</code></h3>
     <p>

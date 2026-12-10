@@ -143,6 +143,15 @@ const META_SPECS: [MetaName, number, number, number][] = [
   ["odometerKm", 3000000, 1, 0],
 ];
 
+// The same plausibility ranges as [min, max] by name, for checking raw
+// telemetry samples (lib/samples.ts) before they are gridded, so a script is
+// told which column is out of range rather than that the blob is.
+const rangesOf = <N extends string>(specs: [N, number, number, number][]) =>
+  Object.fromEntries(specs.map(([name, max, , min]) => [name, [min, max]])) as Record<N, [number, number]>;
+export const CHANNEL_RANGES = rangesOf(CHANNEL_SPECS);
+export const SCALAR_RANGES = rangesOf(SCALAR_SPECS);
+export const META_RANGES = rangesOf(META_SPECS);
+
 export function sanitizeChannels(v: unknown): LapChannels | null | undefined {
   if (v == null) return null;
   if (typeof v !== "object" || Array.isArray(v)) return undefined;
