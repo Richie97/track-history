@@ -73,7 +73,7 @@ public data class Event(
     override val days: Double,
     val club: String? = null,
     @SerialName("run_group") val runGroup: String? = null,
-    val car: String? = null,
+    override val car: String? = null,
     @SerialName("vehicle_id") override val vehicleId: Int? = null,
     val notes: String? = null,
     val conditions: Conditions? = null,
@@ -128,7 +128,8 @@ public data class Event(
      * entered (`eventCostCents` in `src/lib/costs.ts`).
      */
     @SerialName("cost_cents") val costCents: Int? = null,
-) : RemoteRecording.EventCandidate, SessionConditions.AmbientEvent, Garage.LogbookEvent, Garage.SwapEvent, TrackLocate.EventRow
+) : RemoteRecording.EventCandidate, SessionConditions.AmbientEvent, Garage.LogbookEvent, Garage.SwapEvent, TrackLocate.EventRow,
+    Garage.UnmatchedCarEvent
 
 /**
  * `GET /api/events/:id` — an event plus its sessions and per-day setup sheets.

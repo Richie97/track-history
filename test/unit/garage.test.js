@@ -29,6 +29,7 @@ import {
   setupUnit,
   swapSessionChoices,
   swapSessionEvent,
+  unmatchedCars,
   vehicleLogbook,
   vehicleOdometerLine,
   vehicleTileLine,
@@ -302,6 +303,35 @@ describe("catalogPrefill", () => {
   });
   it("has nothing to do when the numbers already match", () => {
     expect(plan(C7, { wheelbase_mm: 2710, steering_ratio: 16.25 }, null)).toEqual(["keep", "keep"]);
+  });
+});
+
+describe("unmatchedCars", () => {
+  const ev = (id, car, over) => ({ id, car, vehicle_id: null, start_date: `2026-06-${String(id).padStart(2, "0")}`, ...over });
+
+  it("groups unlinked events by trimmed, case-insensitive car, spelled as the latest event spells it", () => {
+    const rows = unmatchedCars([ev(1, "miata"), ev(3, " Miata "), ev(2, "MIATA"), ev(4, "Civic")], []);
+    expect(rows).toEqual([
+      { name: "Miata", events: 3 },
+      { name: "Civic", events: 1 },
+    ]);
+  });
+
+  it("skips linked events, blank cars and names the garage already has", () => {
+    const rows = unmatchedCars(
+      [ev(1, "Z06", { vehicle_id: 7 }), ev(2, null), ev(3, "  "), ev(4, "gt3"), ev(5, "Civic")],
+      [{ id: 9, name: "GT3 " }]
+    );
+    expect(rows).toEqual([{ name: "Civic", events: 1 }]);
+  });
+
+  it("orders most events first, then by name", () => {
+    const rows = unmatchedCars([ev(1, "b"), ev(2, "a"), ev(3, "c"), ev(4, "c")], []);
+    expect(rows.map((r) => r.name)).toEqual(["c", "a", "b"]);
+  });
+
+  it("is empty with no events", () => {
+    expect(unmatchedCars(undefined, undefined)).toEqual([]);
   });
 });
 

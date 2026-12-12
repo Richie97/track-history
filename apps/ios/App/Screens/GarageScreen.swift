@@ -83,6 +83,7 @@ struct GarageScreen: View {
                 carTile(model, vehicle)
             }
             addTile(model)
+            unmatchedCars(model)
 
             if model.pro == false {
                 TESectionHeader("Maintenance and costs")
@@ -173,6 +174,59 @@ struct GarageScreen: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Add car")
         .accessibilityIdentifier("addCar")
+    }
+}
+
+extension GarageScreen {
+    /// Cars the logbook names that the garage doesn't have yet — usually events
+    /// logged before the car was added (`unmatchedCars` in the Kit; the web's
+    /// panel of the same name). Adding one by its name is a plain create, which
+    /// the server answers by linking every one of those events, so the tile that
+    /// comes back already carries their track days. Staying on the garage lets
+    /// the driver add the next.
+    @ViewBuilder
+    func unmatchedCars(_ model: GarageModel) -> some View {
+        let cars = model.unmatchedCars
+        if !cars.isEmpty {
+            TESectionHeader("Cars in your events")
+            TECard {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("\(cars.count == 1 ? "This car is" : "These cars are") on your events but not in your garage. Add one and its events join its page.")
+                        .teStyle(.xs)
+                        .foregroundStyle(Color(.textMuted))
+                    ForEach(cars) { car in
+                        Divider()
+                        HStack(alignment: .firstTextBaseline) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(car.name)
+                                    .teStyle(.sm)
+                                    .foregroundStyle(Color(.textStrong))
+                                Text("\(car.events) event\(car.events == 1 ? "" : "s")")
+                                    .teStyle(.xs)
+                                    .foregroundStyle(Color(.textMuted))
+                            }
+                            Spacer()
+                            // A plain text button, not `TEButtonStyle`, whose
+                            // full-width frame can't sit in an HStack.
+                            Button(model.addingUnmatched == car.id ? "Adding…" : "Add to garage") {
+                                Task {
+                                    await model.addUnmatched(car)
+                                    router.garageAlertCount = model.alertCount
+                                }
+                            }
+                            .teStyle(.sm)
+                            .foregroundStyle(Color(.accentInk))
+                            .disabled(model.addingUnmatched != nil)
+                            .accessibilityLabel("Add \(car.name) to garage")
+                            .accessibilityIdentifier("addUnmatchedCar")
+                        }
+                    }
+                    if let error = model.unmatchedError {
+                        TEErrorBanner(message: error)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -386,6 +440,33 @@ final class GarageModel {
     }
 
     var alertCount: Int { Garage.garageAlerts(garage).count }
+
+    /// The cars the events name that the garage lacks. Empty until the lists
+    /// have loaded, so a failed read never offers a car that is already there.
+    var unmatchedCars: [Garage.UnmatchedCar] {
+        state == .ready ? Garage.unmatchedCars(events, vehicles) : []
+    }
+
+    /// The offered car being added (its `id`), so its button reads "Adding…"
+    /// and the others wait.
+    private(set) var addingUnmatched: String?
+    private(set) var unmatchedError: String?
+
+    /// Add an offered car by its name. A live write, like the add sheet's —
+    /// vehicles are off the offline queue — so a failure says why in place.
+    func addUnmatched(_ car: Garage.UnmatchedCar) async {
+        addingUnmatched = car.id
+        unmatchedError = nil
+        defer { addingUnmatched = nil }
+        do {
+            _ = try await api.createVehicle(VehicleDraft(name: car.name))
+            await load()
+        } catch let error as APIError {
+            unmatchedError = error.message
+        } catch {
+            unmatchedError = error.localizedDescription
+        }
+    }
 
     func tileLine(for vehicle: Vehicle) -> String {
         Garage.vehicleTileLine(Garage.vehicleLogbook(vehicle.id, events, today: EventDates.todayISO()))

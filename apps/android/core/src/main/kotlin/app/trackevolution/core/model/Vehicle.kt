@@ -1,5 +1,6 @@
 package app.trackevolution.core.model
 
+import app.trackevolution.core.Garage
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -32,7 +33,7 @@ public object IntAsBooleanSerializer : KSerializer<Boolean> {
 @Serializable
 public data class Vehicle(
     val id: Int,
-    val name: String,
+    override val name: String,
     val notes: String? = null,
     @SerialName("is_default")
     @Serializable(with = IntAsBooleanSerializer::class)
@@ -56,7 +57,7 @@ public data class Vehicle(
      */
     @SerialName("wheelbase_mm") val wheelbaseMm: Int? = null,
     @SerialName("steering_ratio") val steeringRatio: Double? = null,
-)
+) : Garage.NamedCar
 
 /**
  * A vehicle in the garage logbook (`GET /api/garage`): accrued hours plus its

@@ -415,6 +415,31 @@ export function vehicleLogbook(vehicleId, events, today) {
   };
 }
 
+// The cars named on events that aren't in the garage: every event the server
+// left unlinked (`vehicle_id` null) whose free-text car doesn't name a garage
+// car, grouped by the server's matching rule — trimmed, case-insensitive — so
+// adding one by its name links each of them (POST /vehicles claims unlinked
+// events retroactively). Each group is spelled as its latest event spells it.
+// Most events first, then by name, so the car driven most leads the offer.
+// Ported as `unmatchedCars` to `Garage` in the Kit and :core, pinned by
+// contracts/logic/garage-unmatched.json.
+export function unmatchedCars(events, vehicles) {
+  const known = new Set((vehicles ?? []).map((v) => v.name.trim().toLowerCase()));
+  const groups = new Map();
+  for (const e of [...(events ?? [])].sort(eventOrder)) {
+    if (e.vehicle_id != null) continue;
+    const name = typeof e.car === "string" ? e.car.trim() : "";
+    const key = name.toLowerCase();
+    if (!name || known.has(key)) continue;
+    const g = groups.get(key) ?? { name, events: 0 };
+    g.name = name; // ascending, so the last spelling seen is the latest event's
+    g.events += 1;
+    groups.set(key, g);
+  }
+  // A code-unit compare, not localeCompare: the ports must sort identically.
+  return [...groups.values()].sort((a, b) => b.events - a.events || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
 // The one line a car's tile carries. No date in it: a date is locale work, and
 // three clients writing the same words is the point of pinning it.
 export function vehicleTileLine(logbook) {

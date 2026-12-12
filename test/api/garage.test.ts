@@ -43,6 +43,79 @@ describe("event ↔ vehicle link", () => {
   });
 });
 
+describe("adding a car links the events logged before it", () => {
+  it("claims every unlinked event whose car text names it, trimmed and case-insensitive", async () => {
+    const { api } = await signedInProUser();
+    const a = await createEvent(api, { car: "NA Miata" });
+    const b = await createEvent(api, { car: "  na miata " });
+    const other = await createEvent(api, { car: "Rental Civic" });
+    const none = await createEvent(api);
+    const veh = await api("POST", "/vehicles", { name: "NA Miata" });
+    expect(veh.status).toBe(201);
+    expect(veh.body.name).toBe("NA Miata");
+    for (const id of [a, b]) expect((await api("GET", `/events/${id}`)).body.vehicle_id).toBe(veh.body.id);
+    for (const id of [other, none]) expect((await api("GET", `/events/${id}`)).body.vehicle_id).toBeNull();
+    // The car text itself is left as each event spelled it.
+    expect((await api("GET", `/events/${b}`)).body.car).toBe("  na miata ");
+  });
+
+  it("leaves an event already linked to another car alone", async () => {
+    const { api } = await signedInProUser();
+    const first = await api("POST", "/vehicles", { name: "Miata" });
+    const id = await createEvent(api, { car: "Miata" });
+    // A second car can't share the name, so a collision changes nothing.
+    expect((await api("POST", "/vehicles", { name: "Miata" })).status).toBe(409);
+    expect((await api("GET", `/events/${id}`)).body.vehicle_id).toBe(first.body.id);
+  });
+
+  it("never claims another user's events", async () => {
+    const a = await signedInProUser();
+    const b = await signedInProUser();
+    const id = await createEvent(b.api, { car: "Corvette Z06" });
+    await a.api("POST", "/vehicles", { name: "Corvette Z06" });
+    expect((await b.api("GET", `/events/${id}`)).body.vehicle_id).toBeNull();
+  });
+});
+
+describe("renaming a car", () => {
+  it("carries its events' car text with it, so a later event edit keeps the link", async () => {
+    const { api, vehicleId } = await garageUser();
+    const id = await createEvent(api, { car: "corvette z06" });
+    expect((await api("PUT", `/vehicles/${vehicleId}`, { name: "Z06" })).status).toBe(200);
+    const e = (await api("GET", `/events/${id}`)).body;
+    expect(e.car).toBe("Z06");
+    expect(e.vehicle_id).toBe(vehicleId);
+    // The event form sends the car back on every save, which re-matches.
+    await api("PUT", `/events/${id}`, { car: e.car, notes: "dry" });
+    expect((await api("GET", `/events/${id}`)).body.vehicle_id).toBe(vehicleId);
+  });
+
+  it("claims unlinked events that already use the new name", async () => {
+    const { api, vehicleId } = await garageUser();
+    const id = await createEvent(api, { car: "Z06" });
+    expect((await api("GET", `/events/${id}`)).body.vehicle_id).toBeNull();
+    await api("PUT", `/vehicles/${vehicleId}`, { name: "Z06" });
+    expect((await api("GET", `/events/${id}`)).body.vehicle_id).toBe(vehicleId);
+  });
+
+  it("changes nothing when the new name collides with another car", async () => {
+    const { api, vehicleId } = await garageUser();
+    await api("POST", "/vehicles", { name: "Miata" });
+    const id = await createEvent(api, { car: "Corvette Z06" });
+    expect((await api("PUT", `/vehicles/${vehicleId}`, { name: "Miata" })).status).toBe(409);
+    const e = (await api("GET", `/events/${id}`)).body;
+    expect(e.car).toBe("Corvette Z06");
+    expect(e.vehicle_id).toBe(vehicleId);
+  });
+
+  it("leaves events alone on an edit that isn't a rename", async () => {
+    const { api, vehicleId } = await garageUser();
+    const id = await createEvent(api, { car: "corvette z06" });
+    await api("PUT", `/vehicles/${vehicleId}`, { notes: "new pads" });
+    expect((await api("GET", `/events/${id}`)).body.car).toBe("corvette z06");
+  });
+});
+
 describe("event track_hours and computed hours", () => {
   it("defaults hours to 1h15m per day and accepts an override", async () => {
     const { api } = await signedInProUser();

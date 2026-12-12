@@ -557,6 +557,17 @@ Features added after the rewrite shipped, and where they landed:
   disconnects in the assistant itself or on the web; the native Settings rows
   are a follow-up, not a gap in the feature. The in-app AI Coach (below) is
   the part that needs native work.
+- **Events find their car after the fact** (2026-12) — **server plus all
+  three clients.** A car added to the garage, or renamed, claims every
+  unlinked event whose car text already names it (trimmed,
+  case-insensitive — the server's existing match), so no client needs code
+  for that half. The other half is an offer on each Garage tab: **Cars in
+  your events** lists the car names on unlinked events that the garage
+  lacks, each with *Add to garage*. It is the same screen on every client
+  for the reason NS-37 gives the garage — the cars are the other half of
+  the app — so `unmatchedCars` in `public/js/garage.js` is ported to
+  `Garage` in the Kit and `:core` and pinned by
+  `contracts/logic/garage-unmatched.json`.
 - **Personal API tokens** (2026-12) — **server plus web only**: a driver
   mints a `te_pat_` token in the web's Settings and their own scripts add
   events, sessions and laps through the existing logbook routes. Managing

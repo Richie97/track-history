@@ -607,6 +607,15 @@ form.panel, .panel {
 }
 .card.add-card:disabled { cursor: not-allowed; opacity: 0.6; }
 .car-card .name { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+/* Cars named on events but missing from the garage, each one tap from added. */
+.unmatched-cars { margin-top: 16px; }
+.unmatched-cars p.meta { margin: 4px 0 10px; }
+.unmatched-cars ul { list-style: none; margin: 0; padding: 0; }
+.unmatched-cars li {
+  display: flex; gap: 10px; align-items: center; padding: 8px 0;
+  border-top: 1px solid var(--border-hairline);
+}
+.unmatched-cars li .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .hero-garage {
   display: block; margin-top: 10px; padding: 10px var(--card-pad);
   border: 1px solid var(--border-hairline); border-radius: var(--radius-lg);

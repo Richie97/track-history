@@ -515,6 +515,54 @@ public object Garage {
         return "No track days yet"
     }
 
+    // ---- cars the events name that the garage lacks ----------------------------
+
+    /**
+     * The fields [unmatchedCars] reads off an event row.
+     * [app.trackevolution.core.model.Event] implements it.
+     */
+    public interface UnmatchedCarEvent : RemoteRecording.EventCandidate {
+        public val id: Int
+        public val vehicleId: Int?
+        public val car: String?
+    }
+
+    /** A garage car's name — all [unmatchedCars] needs to know of the garage. */
+    public interface NamedCar {
+        public val name: String
+    }
+
+    /** One offered car: spelled as its latest event spells it, and how many unlinked events name it. */
+    public data class UnmatchedCar(val name: String, val events: Int) {
+        /** The matching key — trimmed already, so lower-cased is enough. */
+        val key: String get() = name.lowercase()
+    }
+
+    /**
+     * `unmatchedCars(events, vehicles)` in `public/js/garage.js`, pinned by
+     * `contracts/logic/garage-unmatched.json`: the cars the logbook names that
+     * the garage doesn't have, behind the Garage tab's "Cars in your events".
+     * Unlinked events (`vehicleId` null — the server's name match found no car)
+     * grouped by trimmed, lower-cased car text, less the names the garage has;
+     * most events first, then a UTF-16 code-unit name compare, as JavaScript's.
+     * Adding one by its name is a plain create, which the server answers by
+     * linking every one of those events.
+     */
+    public fun unmatchedCars(events: List<UnmatchedCarEvent>?, vehicles: List<NamedCar>?): List<UnmatchedCar> {
+        val known = vehicles.orEmpty().map { it.name.trim().lowercase() }.toSet()
+        val ascending = events.orEmpty().sortedWith(compareBy<UnmatchedCarEvent>({ it.startDate }, { it.id }))
+        val groups = LinkedHashMap<String, UnmatchedCar>()
+        for (e in ascending) {
+            if (e.vehicleId != null) continue
+            val name = e.car?.trim().orEmpty()
+            val key = name.lowercase()
+            if (name.isEmpty() || key in known) continue
+            // Ascending, so the last spelling seen is the latest event's.
+            groups[key] = UnmatchedCar(name, (groups[key]?.events ?: 0) + 1)
+        }
+        return groups.values.sortedWith(compareByDescending<UnmatchedCar> { it.events }.thenBy { it.name })
+    }
+
     // ---- swaps between sessions (migration 0030) ------------------------------
     //
     // A swap on one of a car's track days sits at a point in that event — after

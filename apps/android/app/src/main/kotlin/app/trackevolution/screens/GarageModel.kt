@@ -170,4 +170,42 @@ class GarageModel(
     fun dismissAddError() {
         addError = null
     }
+
+    /**
+     * The cars the events name that the garage lacks — usually events logged
+     * before the car was added (`Garage.unmatchedCars`, the web's "Cars in your
+     * events"). Empty until the lists have loaded, so a failed read never offers
+     * a car that is already there.
+     */
+    val unmatchedCars: List<Garage.UnmatchedCar>
+        get() = if (state == LoadState.Ready) Garage.unmatchedCars(events, vehicles) else emptyList()
+
+    /** The offered car being added (its key), so its button reads "Adding…" and the others wait. */
+    var addingUnmatched by mutableStateOf<String?>(null)
+        private set
+
+    var unmatchedError by mutableStateOf<String?>(null)
+        private set
+
+    /**
+     * Add an offered car by its name. A plain create, which the server answers
+     * by linking every unlinked event that names it, so the reload brings the
+     * new tile with their track days. Stays on the garage so the driver can add
+     * the next.
+     */
+    fun addUnmatched(car: Garage.UnmatchedCar) {
+        if (addingUnmatched != null) return
+        scope.launch {
+            addingUnmatched = car.key
+            unmatchedError = null
+            try {
+                api.createVehicle(VehicleDraft(name = car.name))
+                load()
+            } catch (e: ApiException) {
+                unmatchedError = e.message ?: "Couldn't add that car."
+            } finally {
+                addingUnmatched = null
+            }
+        }
+    }
 }

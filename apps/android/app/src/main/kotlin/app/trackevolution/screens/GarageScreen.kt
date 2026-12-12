@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -164,6 +165,12 @@ fun GarageScreen(
                             },
                         )
                     }
+                }
+
+                val unmatched = if (sync.offline) emptyList() else model.unmatchedCars
+                if (unmatched.isNotEmpty()) {
+                    item("unmatched-header") { TESectionHeader("Cars in your events") }
+                    item("unmatched") { UnmatchedCars(unmatched, model) }
                 }
 
                 if (model.proLocked) {
@@ -379,6 +386,51 @@ private fun AddCarForm(
                     }
                 }
             }
+    }
+}
+
+/**
+ * Cars the logbook names that the garage doesn't have yet, each one tap from
+ * added — the web's "Cars in your events" panel, wording included. Hidden
+ * offline, since adding a car needs a connection.
+ */
+@Composable
+private fun UnmatchedCars(cars: List<Garage.UnmatchedCar>, model: GarageModel) {
+    val colors = TrackTheme.colors
+    TrackCard(Modifier.fillMaxWidth().testTag("unmatchedCars")) {
+        Text(
+            "${if (cars.size == 1) "This car is" else "These cars are"} on your events but not in your garage. " +
+                "Add one and its events join its page.",
+            style = TrackTheme.typography.xs,
+            color = colors.textMuted,
+        )
+        for (car in cars) {
+            HorizontalDivider(color = colors.borderHairline, modifier = Modifier.padding(vertical = 6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(car.name, style = TrackTheme.typography.sm, color = colors.textStrong)
+                    Text(
+                        "${car.events} event${if (car.events == 1) "" else "s"}",
+                        style = TrackTheme.typography.xs,
+                        color = colors.textMuted,
+                    )
+                }
+                TextButton(
+                    onClick = { model.addUnmatched(car) },
+                    enabled = model.addingUnmatched == null,
+                    modifier = Modifier
+                        .testTag("addUnmatchedCar")
+                        .semantics { contentDescription = "Add ${car.name} to garage" },
+                ) {
+                    Text(
+                        if (model.addingUnmatched == car.key) "Adding…" else "Add to garage",
+                        style = TrackTheme.typography.sm,
+                        color = colors.accentInk,
+                    )
+                }
+            }
+        }
+        TEErrorBanner(model.unmatchedError)
     }
 }
 
