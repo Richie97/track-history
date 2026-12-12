@@ -253,6 +253,7 @@ import {
   equipSwapKinds,
   equipSwapsOff,
   isTireKind,
+  unmatchedCars,
   vehicleLogbook,
   vehicleOdometerLine,
   vehicleTileLine,
@@ -3529,6 +3530,53 @@ const logbookFixture = {
 };
 writeFileSync(path.join(OUT_DIR, "garage-logbook.json"), JSON.stringify(logbookFixture, null, 2) + "\n");
 
+// ---- cars the events name that the garage lacks ------------------------------
+//
+// unmatchedCars over one event list and garage. The rows are chosen for the ways
+// a port goes wrong: the same car spelled three ways (case and padding — the
+// latest spelling wins, and two of them share a date listed out of id order,
+// so a port that keeps input order instead of date-then-id spells it wrong),
+// a name that contains another ("NA Miata" is its own car), an event linked to a car (never offered, whatever it says), a
+// blank and a missing car, a name the garage has with different case and a
+// trailing space, a count tie broken by a code-unit compare (so "BMW" sorts
+// before "bmw 2002" and before "alfa"), and an empty list.
+const unmatchedEvents = [
+  { id: 1, vehicle_id: null, car: "miata", start_date: "2026-03-01" },
+  { id: 4, vehicle_id: null, car: " NA Miata", start_date: "2026-04-02" },
+  { id: 3, vehicle_id: null, car: "Miata ", start_date: "2026-04-02" },
+  { id: 2, vehicle_id: null, car: "MIATA", start_date: "2026-04-02" },
+  { id: 5, vehicle_id: 10, car: "Civic Type R", start_date: "2026-05-01" },
+  { id: 6, vehicle_id: null, car: "", start_date: "2026-05-02" },
+  { id: 7, vehicle_id: null, car: null, start_date: "2026-05-03" },
+  { id: 8, vehicle_id: null, car: "c8 corvette", start_date: "2026-05-04" },
+  { id: 9, vehicle_id: null, car: "alfa", start_date: "2026-05-05" },
+  { id: 10, vehicle_id: null, car: "BMW", start_date: "2026-05-06" },
+  { id: 11, vehicle_id: null, car: "bmw 2002", start_date: "2026-05-07" },
+];
+const unmatchedVehicles = [{ id: 10, name: "C8 Corvette " }, { id: 11, name: "Civic Type R" }];
+const unmatchedCases = [
+  { name: "the mixed logbook", events: unmatchedEvents, vehicles: unmatchedVehicles },
+  { name: "an empty garage", events: unmatchedEvents, vehicles: [] },
+  { name: "no events", events: [], vehicles: unmatchedVehicles },
+].map((c) => ({ ...c, expected: unmatchedCars(c.events, c.vehicles) }));
+writeFileSync(
+  path.join(OUT_DIR, "garage-unmatched.json"),
+  JSON.stringify(
+    {
+      description:
+        "Cars the logbook names that the garage lacks, captured from public/js/garage.js: unmatchedCars " +
+        "groups unlinked events by trimmed, lower-cased car text (the server's matching rule), drops names " +
+        "the garage has, spells each group as its latest event does, and orders most events first, then " +
+        "by a code-unit name compare. Ports must match every row in order. Regenerate with " +
+        "`npm run contracts:logic`; never hand-edit.",
+      source: "public/js/garage.js",
+      cases: unmatchedCases,
+    },
+    null,
+    2
+  ) + "\n"
+);
+
 // ---- share with a coach (NS-38): the profile and the grant's wording ----------
 //
 // The form's field spec (so a port renders the same labels, kinds and caps),
@@ -3805,6 +3853,7 @@ console.log(
 );
 console.log(`wrote contracts/logic/garage-status.json (${garageFixture.cases.length} wear cases)`);
 console.log(`wrote contracts/logic/garage-logbook.json (${logbookCases.length} cars)`);
+console.log(`wrote contracts/logic/garage-unmatched.json (${unmatchedCases.length} cases)`);
 console.log(`wrote contracts/logic/coaching.json (${coachingFixture.sections.length} profiles)`);
 console.log(`wrote contracts/logic/garage-swap.json (${swapEventCases.length} dates)`);
 console.log(`wrote contracts/logic/car-catalog-match.json (${catalogQueries.length} queries, ${prefillCases.length} pre-fill cases)`);

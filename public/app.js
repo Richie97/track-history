@@ -53,7 +53,7 @@ import {
   isTireKind, partTitle, previousSheet,
   matchCatalogCars, partOdometerLine, vehicleOdometerLine,
   partKindLabel, partStatus, setupFieldFor, setupStep, setupToDisplay, setupToStored, setupUnit,
-  defaultSwapChoice, swapSessionChoices, swapSessionEvent, vehicleLogbook, vehicleTileLine, wearLimitHint,
+  defaultSwapChoice, swapSessionChoices, swapSessionEvent, unmatchedCars, vehicleLogbook, vehicleTileLine, wearLimitHint,
 } from "./js/garage.js";
 import { UNIT_SYSTEMS, cacheUnits, clearUnitsCache, currentUnits, fmtDist, fmtSpeedKph, speedUnit, tempInputSpec, tempToDisplay, tempToStored, tempUnit, usUnits } from "./js/units.js";
 import { initPullRefresh } from "./js/pull-refresh.js";
@@ -5511,10 +5511,33 @@ async function viewGarage() {
       }</span>
     </button>`;
 
+  // Cars the logbook names that the garage doesn't have yet — usually events
+  // logged before the car was added. Adding one by its name links them all.
+  const unmatched = offline ? [] : unmatchedCars(events, vehicles);
+  const unmatchedHtml = unmatched.length
+    ? `<div class="panel unmatched-cars">
+        <strong>Cars in your events</strong>
+        <p class="meta">${
+          unmatched.length === 1 ? "This car is" : "These cars are"
+        } on your events but not in your garage. Add one and its events join its page.</p>
+        <ul>${unmatched
+          .map(
+            (u, i) => `<li>
+              <span class="name">${esc(u.name)}</span>
+              <span class="meta">${u.events} event${u.events === 1 ? "" : "s"}</span>
+              <button type="button" class="btn small" data-unmatched="${i}">Add to garage</button>
+            </li>`
+          )
+          .join("")}</ul>
+        <div id="unmatched-error"></div>
+      </div>`
+    : "";
+
   const view = shell(`
     <h1>Garage</h1>
     ${garage ? alertStripHtml(garage) : ""}
     <div class="cards">${vehicles.map(tile).join("")}${addTile}</div>
+    ${unmatchedHtml}
     <form class="panel" id="veh-add" hidden>
       <div class="field"><label>Car</label><input name="name" required placeholder="2023 Corvette Z06"></div>
       ${catalogFieldHtml("veh-add-catalog-list", null)}
@@ -5556,6 +5579,21 @@ async function viewGarage() {
     onClear: () => {
       addPick = null;
     },
+  });
+  // The server claims the matching events on create, so the tile that comes
+  // back already carries their track days. Staying on the garage lets the
+  // driver add the next one.
+  view.querySelectorAll("[data-unmatched]").forEach((btn) => {
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        await api("/vehicles", { method: "POST", body: { name: unmatched[Number(btn.dataset.unmatched)].name } });
+        route();
+      } catch (err) {
+        btn.disabled = false;
+        view.querySelector("#unmatched-error").innerHTML = `<div class="error-banner">${esc(err.message)}</div>`;
+      }
+    };
   });
   vehAdd.onsubmit = async (evt) => {
     evt.preventDefault();

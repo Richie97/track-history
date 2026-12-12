@@ -1,0 +1,222 @@
+{
+  "description": "Cars the logbook names that the garage lacks, captured from public/js/garage.js: unmatchedCars groups unlinked events by trimmed, lower-cased car text (the server's matching rule), drops names the garage has, spells each group as its latest event does, and orders most events first, then by a code-unit name compare. Ports must match every row in order. Regenerate with `npm run contracts:logic`; never hand-edit.",
+  "source": "public/js/garage.js",
+  "cases": [
+    {
+      "name": "the mixed logbook",
+      "events": [
+        {
+          "id": 1,
+          "vehicle_id": null,
+          "car": "miata",
+          "start_date": "2026-03-01"
+        },
+        {
+          "id": 4,
+          "vehicle_id": null,
+          "car": " NA Miata",
+          "start_date": "2026-04-02"
+        },
+        {
+          "id": 3,
+          "vehicle_id": null,
+          "car": "Miata ",
+          "start_date": "2026-04-02"
+        },
+        {
+          "id": 2,
+          "vehicle_id": null,
+          "car": "MIATA",
+          "start_date": "2026-04-02"
+        },
+        {
+          "id": 5,
+          "vehicle_id": 10,
+          "car": "Civic Type R",
+          "start_date": "2026-05-01"
+        },
+        {
+          "id": 6,
+          "vehicle_id": null,
+          "car": "",
+          "start_date": "2026-05-02"
+        },
+        {
+          "id": 7,
+          "vehicle_id": null,
+          "car": null,
+          "start_date": "2026-05-03"
+        },
+        {
+          "id": 8,
+          "vehicle_id": null,
+          "car": "c8 corvette",
+          "start_date": "2026-05-04"
+        },
+        {
+          "id": 9,
+          "vehicle_id": null,
+          "car": "alfa",
+          "start_date": "2026-05-05"
+        },
+        {
+          "id": 10,
+          "vehicle_id": null,
+          "car": "BMW",
+          "start_date": "2026-05-06"
+        },
+        {
+          "id": 11,
+          "vehicle_id": null,
+          "car": "bmw 2002",
+          "start_date": "2026-05-07"
+        }
+      ],
+      "vehicles": [
+        {
+          "id": 10,
+          "name": "C8 Corvette "
+        },
+        {
+          "id": 11,
+          "name": "Civic Type R"
+        }
+      ],
+      "expected": [
+        {
+          "name": "Miata",
+          "events": 3
+        },
+        {
+          "name": "BMW",
+          "events": 1
+        },
+        {
+          "name": "NA Miata",
+          "events": 1
+        },
+        {
+          "name": "alfa",
+          "events": 1
+        },
+        {
+          "name": "bmw 2002",
+          "events": 1
+        }
+      ]
+    },
+    {
+      "name": "an empty garage",
+      "events": [
+        {
+          "id": 1,
+          "vehicle_id": null,
+          "car": "miata",
+          "start_date": "2026-03-01"
+        },
+        {
+          "id": 4,
+          "vehicle_id": null,
+          "car": " NA Miata",
+          "start_date": "2026-04-02"
+        },
+        {
+          "id": 3,
+          "vehicle_id": null,
+          "car": "Miata ",
+          "start_date": "2026-04-02"
+        },
+        {
+          "id": 2,
+          "vehicle_id": null,
+          "car": "MIATA",
+          "start_date": "2026-04-02"
+        },
+        {
+          "id": 5,
+          "vehicle_id": 10,
+          "car": "Civic Type R",
+          "start_date": "2026-05-01"
+        },
+        {
+          "id": 6,
+          "vehicle_id": null,
+          "car": "",
+          "start_date": "2026-05-02"
+        },
+        {
+          "id": 7,
+          "vehicle_id": null,
+          "car": null,
+          "start_date": "2026-05-03"
+        },
+        {
+          "id": 8,
+          "vehicle_id": null,
+          "car": "c8 corvette",
+          "start_date": "2026-05-04"
+        },
+        {
+          "id": 9,
+          "vehicle_id": null,
+          "car": "alfa",
+          "start_date": "2026-05-05"
+        },
+        {
+          "id": 10,
+          "vehicle_id": null,
+          "car": "BMW",
+          "start_date": "2026-05-06"
+        },
+        {
+          "id": 11,
+          "vehicle_id": null,
+          "car": "bmw 2002",
+          "start_date": "2026-05-07"
+        }
+      ],
+      "vehicles": [],
+      "expected": [
+        {
+          "name": "Miata",
+          "events": 3
+        },
+        {
+          "name": "BMW",
+          "events": 1
+        },
+        {
+          "name": "NA Miata",
+          "events": 1
+        },
+        {
+          "name": "alfa",
+          "events": 1
+        },
+        {
+          "name": "bmw 2002",
+          "events": 1
+        },
+        {
+          "name": "c8 corvette",
+          "events": 1
+        }
+      ]
+    },
+    {
+      "name": "no events",
+      "events": [],
+      "vehicles": [
+        {
+          "id": 10,
+          "name": "C8 Corvette "
+        },
+        {
+          "id": 11,
+          "name": "Civic Type R"
+        }
+      ],
+      "expected": []
+    }
+  ]
+}

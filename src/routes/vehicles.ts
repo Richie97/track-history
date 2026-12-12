@@ -40,6 +40,22 @@ const clearDefault = (db: D1Database, userId: number) =>
 
 const normNotes = (v: unknown) => (typeof v === "string" && v.trim() ? v : null);
 
+// Retroactive matching. An event's garage link is set from its free-text car
+// when the event is saved (vehicleIdForCar in db.ts), so a car added to the
+// garage *after* the events it drove would otherwise sit with an empty
+// logbook until each one was re-saved. Adding or renaming a car therefore
+// claims every unlinked event whose car text names it, by the same rule —
+// trimmed, case-insensitive. An event already linked to another car is left
+// alone. The car is found by its (just written) name so the statement can
+// ride in the same batch as the insert, before its id is known.
+const linkUnmatchedEventsStmt = (db: D1Database, userId: number, name: string) =>
+  db
+    .prepare(
+      `UPDATE events SET vehicle_id = (SELECT id FROM vehicles WHERE user_id = ?1 AND name = ?2)
+       WHERE user_id = ?1 AND vehicle_id IS NULL AND TRIM(car) = ?2 COLLATE NOCASE`
+    )
+    .bind(userId, name);
+
 // The target hot tire pressure (psi, all four corners) the session health
 // strip's pressure loop aims the next cold pressures at (#190). null clears
 // it; a value outside what a road or race tire ever runs is rejected.
@@ -139,11 +155,13 @@ vehicles.post("/vehicles", async (c) => {
   const makeDefault = body.is_default === true || count!.n === 0;
   if (makeDefault) await clearDefault(c.env.DB, userId);
   try {
-    const row = await c.env.DB.prepare(
-      `INSERT INTO vehicles (user_id, name, notes, is_default, target_hot_psi, catalog_id, wheelbase_mm, steering_ratio)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING ${VEHICLE_COLUMNS}`
-    )
-      .bind(
+    // The insert and the retroactive link are one batch: a name collision
+    // rolls both back.
+    const [inserted] = await c.env.DB.batch([
+      c.env.DB.prepare(
+        `INSERT INTO vehicles (user_id, name, notes, is_default, target_hot_psi, catalog_id, wheelbase_mm, steering_ratio)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING ${VEHICLE_COLUMNS}`
+      ).bind(
         userId,
         name,
         normNotes(body.notes),
@@ -152,9 +170,10 @@ vehicles.post("/vehicles", async (c) => {
         picked.catalog?.id ?? null,
         geometry.values.wheelbase_mm ?? null,
         geometry.values.steering_ratio ?? null
-      )
-      .first();
-    return c.json(row, 201);
+      ),
+      linkUnmatchedEventsStmt(c.env.DB, userId, name),
+    ]);
+    return c.json(inserted.results[0], 201);
   } catch {
     return c.json({ error: "a vehicle with that name already exists" }, 409);
   }
@@ -173,11 +192,13 @@ vehicles.put("/vehicles/:id", async (c) => {
   const body = await c.req.json<VehicleBody>();
   const sets: string[] = [];
   const binds: unknown[] = [];
+  let rename: string | undefined;
   if (body.name !== undefined) {
     const name = body.name.trim();
     if (!name) return c.json({ error: "name required" }, 400);
     sets.push("name = ?");
     binds.push(name);
+    rename = name;
   }
   if ("notes" in body) {
     sets.push("notes = ?");
@@ -212,10 +233,22 @@ vehicles.put("/vehicles/:id", async (c) => {
   }
   if (!sets.length) return c.json({ error: "nothing to update" }, 400);
   binds.push(id, userId);
+  const db = c.env.DB;
+  const stmts = [db.prepare(`UPDATE vehicles SET ${sets.join(", ")} WHERE id = ? AND user_id = ?`).bind(...binds)];
+  if (rename !== undefined) {
+    stmts.push(
+      // A rename carries the car's events with it: their free text follows the
+      // new name, so editing one of them later (the form sends `car`, which
+      // re-matches) keeps the link rather than dropping it on the old name.
+      db
+        .prepare("UPDATE events SET car = ?1 WHERE user_id = ?2 AND vehicle_id = ?3 AND car IS NOT ?1")
+        .bind(rename, userId, id),
+      // …and, like an add, claims the unlinked events that already say it.
+      linkUnmatchedEventsStmt(db, userId, rename)
+    );
+  }
   try {
-    await c.env.DB.prepare(`UPDATE vehicles SET ${sets.join(", ")} WHERE id = ? AND user_id = ?`)
-      .bind(...binds)
-      .run();
+    await db.batch(stmts);
   } catch {
     // UNIQUE(user_id, name) — the new name collides with another vehicle.
     return c.json({ error: "a vehicle with that name already exists" }, 409);
