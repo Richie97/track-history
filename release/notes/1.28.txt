@@ -1,0 +1,4 @@
+- Add a car to your garage after logging events with it and those events now join its page on their own.
+- The garage lists cars named on your events that aren't in it yet, each one tap from added.
+- Renaming a car renames it on its events too, so they stay linked.
+- Bug fixes and polish.
