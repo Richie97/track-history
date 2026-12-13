@@ -12,8 +12,8 @@ import kotlinx.serialization.Serializable
  * convert at render. Pro: a free account gets a 402, and
  * [Entitlement.canViewCornerTrends] decides whether to call at all.
  *
- * Decoded against the `track-corners` golden. Nothing draws it yet — the
- * Corners card is NS-59's Android ticket.
+ * Decoded against the `track-corners` golden; read by `ApiClient.cornerTrends`
+ * and drawn by the track page's Corners card.
  */
 @Serializable
 public data class CornerTrends(
@@ -37,6 +37,14 @@ public data class CornerTrends(
      */
     val line: Line? = null,
 ) {
+    public companion object {
+        /** `?vehicle_id=none`: the events with no car linked. */
+        public const val NO_CAR: String = "none"
+
+        /** Null and "dry" are dry: the only visits the server's figures count. */
+        public fun isDry(conditions: String?): Boolean = conditions == null || conditions == "dry"
+    }
+
     @Serializable
     public data class TrendVehicle(
         @SerialName("vehicle_id") val vehicleId: Int? = null,

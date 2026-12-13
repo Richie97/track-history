@@ -29,6 +29,13 @@ class CompareLapsModel(
     private val scope: CoroutineScope,
     private val api: ApiClient,
     val trackId: Int,
+    /**
+     * Two laps to open on, by lap id — a Corners row's *Compare these laps*
+     * (NS-59). Used once, when the rows first load, and only when both are
+     * laps with channel data here; otherwise the default picks stand.
+     */
+    private val presetLapA: Int? = null,
+    private val presetLapB: Int? = null,
 ) {
     var state by mutableStateOf<LoadState>(LoadState.Loading)
         private set
@@ -80,7 +87,7 @@ class CompareLapsModel(
                 traceBySession = details.flatMap { it.sessions }
                     .mapNotNull { s -> s.trace?.let { s.id to it } }
                     .toMap()
-                CompareLaps.defaultComparePicks(rows)?.let {
+                (presetPicks(rows, lapsBySession, presetLapA, presetLapB) ?: CompareLaps.defaultComparePicks(rows))?.let {
                     selA = it.a
                     selB = it.b
                 }
@@ -88,6 +95,28 @@ class CompareLapsModel(
             } catch (e: ApiException) {
                 state = LoadState.Failed(e.message ?: "Couldn't load laps to compare.")
             }
+        }
+    }
+
+    internal companion object {
+        /**
+         * The rows two lap ids name, or null unless both are pickable and
+         * different. A row is a channel entry, known by session and lap number,
+         * so the id goes through the session's real lap rows.
+         */
+        fun presetPicks(
+            rows: List<CompareLaps.Row>,
+            lapsBySession: Map<Int, List<Lap>>,
+            lapA: Int?,
+            lapB: Int?,
+        ): CompareLaps.Picks? {
+            if (lapA == null || lapB == null) return null
+            fun rowOf(lapId: Int): Int = rows.indexOfFirst { row ->
+                lapsBySession[row.sessionId].orEmpty().any { it.id == lapId && it.lapNum == row.lapNum }
+            }
+            val a = rowOf(lapA)
+            val b = rowOf(lapB)
+            return if (a < 0 || b < 0 || a == b) null else CompareLaps.Picks(a, b)
         }
     }
 
