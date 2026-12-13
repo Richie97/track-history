@@ -1787,8 +1787,8 @@ on the top bar's *Garage* link and the dashboard's next-event hero:
   with no steering direction among laps that have one, and one that will not
   line up are listed in `excluded` rather than drawn. Wet, damp and mixed
   events stay in the rows and out of the bests and the headline. The server
-  half and the `get_corner_trends` tool are built; the panel on the track
-  page (web, iOS, Android) is not yet.
+  half, the `get_corner_trends` tool and the iOS card on the track page are
+  built; the web and Android panels are not yet.
 - **Spend** — the vehicle page's *Spent* tile is the car's parts (every
   part ever fitted, retired ones included) plus what its past track days cost
   (the events' cost line items, #147), both summed server-side on

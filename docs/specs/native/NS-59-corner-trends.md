@@ -317,6 +317,37 @@ screen changed. Where it differs from the text above as first written:
 - **`get_corner_trends` leaves `line` out** (`get_racing_line` has it) and
   labels corners `T1…`; `vehicle_id: 0` asks for the "no car linked" group.
 
+## As built — ticket 3
+
+The iOS card ([#518](https://github.com/Richie97/track-history/issues/518)).
+Built before the web panel, so these are the choices the other two clients
+should match rather than ones copied from the web:
+
+- **A row is two lines, not five columns.** The label, the trend line and
+  *best* or the gap on the first; first → latest minimum speed and time under
+  it. The same numbers as the mock above, laid out for a phone.
+- **A row's figures are its dry visits.** First → latest, the trend line and
+  the compare are read from the visits `gained_ms` and `left_ms` are computed
+  over, so a row never disagrees with its own gap. A wet event appears in the
+  opened row, marked, and nowhere else.
+- **Which two laps the compare opens.** The latest dry visit's lap as lap A
+  against the best visit's as lap B. When the latest visit *is* the best, B is
+  the first visit's lap: the pair the gain is measured between. No compare
+  with fewer than two dry visits.
+- **The map is inside the opened row**, under the visits, so opening a row
+  never moves it under the finger. It draws the reference line plain with the
+  corner's `start_m`–`end_m` marked; the ends are interpolated, since `line`
+  is much coarser than the corner grid.
+- **Corner times read in seconds** (`6.21 s`), gaps signed (`+0.31 s`).
+- **Left-out reasons, in words:** `length` "different lap length",
+  `alignment` "couldn't be lined up with the others", `no_direction` "no
+  steering or yaw data", `no_data` "no speed or lateral G data", anything else
+  "couldn't be used".
+- **The empty state keeps the car picker**, since another car may have a
+  trend, and says when exactly one event is usable.
+- **A free account never calls the route**; a 402 from a stale tier draws the
+  same offer.
+
 ## Acceptance criteria
 
 - [ ] A track with three telemetry events in one car shows one corner list and a figure per corner per event, the same on all three clients.

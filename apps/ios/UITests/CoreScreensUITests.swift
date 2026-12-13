@@ -226,9 +226,39 @@ final class CoreScreensUITests: XCTestCase {
             "the goal control should be on the page"
         )
         XCTAssertTrue(app.buttons["trackEventCard"].firstMatch.exists, "with the event history under it")
+        // Corner trends are Pro (NS-59): a free account gets the offer in the
+        // card's place — never an error, and never the sync banner.
+        XCTAssertTrue(
+            app.staticTexts["Corner trends"].waitForExistence(timeout: 10),
+            "a free account sees the corner trends offer on the track page"
+        )
+        XCTAssertFalse(app.descendants(matching: .any)["cornersCard"].exists)
         attach(app, named: "track")
         // Deferred with the rest of the garage feature.
         XCTAssertFalse(app.staticTexts["Setup vs. lap times"].exists)
+    }
+
+    /// The Corners card (NS-59) for a Pro account: the trend when the dev
+    /// logbook has two telemetry events at this track in one car, and the
+    /// sentence saying what is missing when it has not — either way the card,
+    /// not the offer and not an error.
+    func testTrackPageCarriesTheCornersCardForPro() throws {
+        let app = try launchSignedIn(tier: .pro)
+
+        let card = app.buttons["trackCard"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        card.tap()
+        XCTAssertTrue(app.staticTexts["Personal best"].waitForExistence(timeout: 15))
+
+        let trend = app.descendants(matching: .any)["cornersCard"].firstMatch
+        let empty = app.descendants(matching: .any)["cornersEmpty"].firstMatch
+        let deadline = Date().addingTimeInterval(15)
+        while !trend.exists, !empty.exists, Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        XCTAssertTrue(trend.exists || empty.exists, "a Pro account gets the Corners card, with a trend or its empty state")
+        XCTAssertFalse(app.staticTexts["Corner trends"].exists, "and never the Pro offer")
+        attach(app, named: "track-corners")
     }
 
     // MARK: - Settings

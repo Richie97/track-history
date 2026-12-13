@@ -281,6 +281,18 @@ public actor APIClient {
         try await get("/tracks/\(id)/leaderboard", as: TrackLeaderboard.self)
     }
 
+    /// Corner trends across events (NS-59): one lap per telemetry event here for
+    /// one car, cut into one corner list. Pro — a free account gets a 402, so
+    /// ask `Entitlement.canViewCornerTrends` first and draw the offer instead.
+    /// A plain cached read: each car's answer is its own cache entry, and the
+    /// card reads offline from whichever were fetched.
+    public func cornerTrends(
+        trackId: Int, vehicleId: CornerTrends.VehicleChoice = .latest
+    ) async throws -> CornerTrends {
+        let query = vehicleId.queryValue.map { [URLQueryItem(name: "vehicle_id", value: $0)] }
+        return try await get("/tracks/\(trackId)/corners", query: query, as: CornerTrends.self)
+    }
+
     /// Season Wrapped (NS-36): one calendar year's numbers, computed by the
     /// server. A year with no past events is a 404 (`APIError` with status 404),
     /// which the story shows as "No track days in <year> — yet" rather than as

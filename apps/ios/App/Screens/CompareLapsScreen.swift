@@ -13,6 +13,10 @@ struct CompareLapsScreen: View {
     let trackId: Int
     /// The track's name, for "Add an event" here when it has nothing to compare.
     var trackName: String?
+    /// The two laps to open on instead of the default picks — a Corners row's
+    /// *Compare these laps* (NS-59). Laps the picker does not hold leave the
+    /// defaults standing.
+    var preselect: CornerTrendCard.ComparePick?
     /// Leaves for another screen — the container closes itself first, since this
     /// is a sheet or a column. nil hides the empty state's action.
     var onNavigate: ((Route) -> Void)?
@@ -58,7 +62,7 @@ struct CompareLapsScreen: View {
         .task {
             if model == nil {
                 let api = auth.api.scoped(to: owner)
-                let model = CompareLapsModel(api: api, trackId: trackId)
+                let model = CompareLapsModel(api: api, trackId: trackId, preselect: preselect)
                 self.model = model
                 stage = LapStageModel(mode: syncMode.mode, store: syncMode) { clip in
                     try await api.clipURL(id: clip.id).url
@@ -350,9 +354,13 @@ final class CompareLapsModel {
     var selA = 0
     var selB = 0
 
-    init(api: APIClient, trackId: Int) {
+    /// Lap ids to seed the picks with, when both are in the picker (NS-59).
+    private let preselect: CornerTrendCard.ComparePick?
+
+    init(api: APIClient, trackId: Int, preselect: CornerTrendCard.ComparePick? = nil) {
         self.api = api
         self.trackId = trackId
+        self.preselect = preselect
     }
 
     func load() async {
@@ -376,6 +384,15 @@ final class CompareLapsModel {
             if let picks = CompareLaps.defaultComparePicks(rows) {
                 selA = picks.a
                 selB = picks.b
+            }
+            // Asked for by lap id: A the latest visit's lap, B the one it is
+            // measured against.
+            if let preselect,
+               let a = rows.firstIndex(where: { lapId($0) == preselect.a }),
+               let b = rows.firstIndex(where: { lapId($0) == preselect.b }),
+               a != b {
+                selA = a
+                selB = b
             }
             state = .ready
         } catch let error as APIError {
