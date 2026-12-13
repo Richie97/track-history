@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -486,7 +487,7 @@ fun AppNavHost(
             pageComposable<Route.Track> { entry ->
                 val route = entry.toRoute<Route.Track>()
                 LogbookOwnerScope(api, route.student, openStudentHome, onStudentGone) { owner, api ->
-                val model = rememberScreenModel { scope, _ -> TrackModel(scope, api, route.id) }
+                val model = rememberScreenModel { scope, saved -> TrackModel(scope, api, route.id, saved) }
                 // At expanded width the two-lap compare opens **beside** the page
                 // rather than as its own destination (NS-34 ticket 3). Same
                 // `CompareLapsScreen`, same `Route.CompareLaps` — which a deep link
@@ -508,13 +509,34 @@ fun AppNavHost(
                 val compareWidth = LocalLayoutMetrics.current.sideColumnWidth(0.46f, 380.dp, 620.dp)
                 val sideBySide = compareWidth != null
                 var comparing by rememberSaveable { mutableStateOf(false) }
+                // The two laps a Corners row asked for (NS-59), as lap ids; -1
+                // is the ordinary door, which opens on the default picks.
+                var compareLapA by rememberSaveable { mutableStateOf(-1) }
+                var compareLapB by rememberSaveable { mutableStateOf(-1) }
                 val page = @Composable {
                     TrackScreen(
                         model = model,
                         onOpenEvent = { nav.navigate(Route.Event(it, student = route.student)) },
                         onAddEvent = { name -> nav.navigate(Route.EventForm(presetTrack = name)) },
                         onCompareLaps = {
+                            compareLapA = -1
+                            compareLapB = -1
                             if (sideBySide) comparing = true else nav.navigate(Route.CompareLaps(route.id, route.student))
+                        },
+                        // Corner trends (NS-59): the owner's own tier, and never
+                        // for a coach. *Compare these laps* takes the door above
+                        // — beside the page when it has the room, a destination
+                        // when it has not — with the row's two laps picked.
+                        canViewCornerTrends = !owner.readOnly && Entitlement.canViewCornerTrends(entitlement),
+                        onSubscribe = onRequirePro,
+                        onCompareCornerLaps = { lapA, lapB ->
+                            if (sideBySide) {
+                                compareLapA = lapA
+                                compareLapB = lapB
+                                comparing = true
+                            } else {
+                                nav.navigate(Route.CompareLaps(route.id, route.student, lapA = lapA, lapB = lapB))
+                            }
                         },
                         // A destination rather than a column, at every width: other
                         // drivers' laps are a place you go and come back from, not a
@@ -533,11 +555,24 @@ fun AppNavHost(
                         PaneWidth(Modifier.weight(1f)) { page() }
                         VerticalDivider()
                         PaneWidth(Modifier.width(compareWidth)) {
-                            val compare = rememberScreenModel(key = "compare-${route.id}") { scope, _ ->
-                                CompareLapsModel(scope, api, route.id)
+                            // Keyed by the pair, so a second row's laps get a
+                            // model of their own rather than the first row's picks.
+                            val presetA = compareLapA.takeIf { it >= 0 }
+                            val presetB = compareLapB.takeIf { it >= 0 }
+                            val compare = rememberScreenModel(
+                                key = if (presetA != null && presetB != null) {
+                                    "compare-${route.id}-$presetA-$presetB"
+                                } else {
+                                    "compare-${route.id}"
+                                },
+                            ) { scope, _ ->
+                                CompareLapsModel(scope, api, route.id, presetA, presetB)
                             }
                             // A destination has a back gesture and a column has
                             // nothing, so the column needs a way out of its own.
+                            // `key`: the screen loads its model once per
+                            // composition, and another row's pair is another model.
+                            key(compare) {
                             CompareLapsScreen(
                                 model = compare,
                                 videoApi = api,
@@ -555,6 +590,7 @@ fun AppNavHost(
                                     }
                                 },
                             )
+                            }
                         }
                     }
                 } else {
@@ -566,7 +602,9 @@ fun AppNavHost(
             pageComposable<Route.CompareLaps> { entry ->
                 val route = entry.toRoute<Route.CompareLaps>()
                 LogbookOwnerScope(api, route.student, openStudentHome, onStudentGone) { owner, api ->
-                    val model = rememberScreenModel { scope, _ -> CompareLapsModel(scope, api, route.trackId) }
+                    val model = rememberScreenModel { scope, _ ->
+                        CompareLapsModel(scope, api, route.trackId, route.lapA, route.lapB)
+                    }
                     CompareLapsScreen(
                         model = model,
                         onNavigate = if (owner.readOnly) null else { { next: Route -> nav.navigate(next) } },

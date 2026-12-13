@@ -11,6 +11,7 @@ import app.trackevolution.core.model.CatalogTrack
 import app.trackevolution.core.model.CoachInvite
 import app.trackevolution.core.model.Coaching
 import app.trackevolution.core.model.CommentFeed
+import app.trackevolution.core.model.CornerTrends
 import app.trackevolution.core.model.CommentSaved
 import app.trackevolution.core.model.CommentsSeen
 import app.trackevolution.core.model.EventComments
@@ -983,6 +984,28 @@ public class ApiClient private constructor(
      */
     public suspend fun trackLeaderboard(id: Int): TrackLeaderboard =
         get("/tracks/$id/leaderboard", TrackLeaderboard.serializer())
+
+    /**
+     * Corner trends across events (NS-59): each corner's minimum speed and time
+     * on every visit to this track in one car, computed by the server on read.
+     * [vehicle] is the car's id as text, [CornerTrends.NO_CAR] for the events
+     * with no car linked, or null for the server's default — the car of the
+     * most recent usable event. Pro: a free account gets
+     * [ApiException.PaymentRequired], and `Entitlement.canViewCornerTrends`
+     * says not to ask at all.
+     *
+     * A plain cached read, keyed per car like the web's (`?vehicle_id=`), so a
+     * trend looked at once reads in the paddock. Never shared with a coach: the
+     * route is not on the coach mount, so a student's client refuses unsent.
+     */
+    public suspend fun cornerTrends(trackId: Int, vehicle: String? = null): CornerTrends {
+        ownOnly()
+        return get(
+            "/tracks/$trackId/corners",
+            CornerTrends.serializer(),
+            query = vehicle?.let { listOf("vehicle_id" to it) } ?: emptyList(),
+        )
+    }
 
     /**
      * Season Wrapped (NS-36): one calendar year's numbers, computed by the

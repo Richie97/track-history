@@ -3,6 +3,7 @@ package app.trackevolution.screens
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
 import app.trackevolution.core.EventDates
 import app.trackevolution.core.LapTime
 import app.trackevolution.core.SessionConditions
@@ -10,11 +11,13 @@ import app.trackevolution.core.Units
 import app.trackevolution.core.api.ApiClient
 import app.trackevolution.core.api.ApiException
 import app.trackevolution.core.model.Conditions
+import app.trackevolution.core.model.CornerTrends
 import app.trackevolution.core.model.UnitSystem
 import app.trackevolution.core.model.Event
 import app.trackevolution.core.model.Patch
 import app.trackevolution.core.model.Track
 import app.trackevolution.core.model.TrackPatch
+import app.trackevolution.navigation.SavedState
 import app.trackevolution.ui.LoadState
 import app.trackevolution.ui.charts.ProgressPoint
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +40,8 @@ class TrackModel(
     private val scope: CoroutineScope,
     private val api: ApiClient,
     val trackId: Int,
+    /** Keeps the Corners card's car and open row across process death (NS-59). */
+    saved: SavedStateHandle? = null,
 ) {
     var state by mutableStateOf<LoadState>(LoadState.Loading)
         private set
@@ -134,6 +139,86 @@ class TrackModel(
             if (api.owner.readOnly) return@launch
             shareSlug = runCatching { api.me() }.getOrNull()?.user?.shareSlug
         }
+    }
+
+    // ---- Corner trends (NS-59) ---------------------------------------------
+    //
+    // A read of its own beside the page's load, so a trend that fails or is
+    // refused costs the card and never the page. The server does the analysis;
+    // this holds the answer, which car it is for and which row is open.
+
+    /** The trend for [cornerCar], or null before the first answer. */
+    var cornerTrends by mutableStateOf<CornerTrends?>(null)
+        private set
+
+    var cornersLoading by mutableStateOf(false)
+        private set
+
+    /** The server answered 402: the card is the offer, whatever the client believed. */
+    var cornersLocked by mutableStateOf(false)
+        private set
+
+    var cornersError by mutableStateOf<String?>(null)
+        private set
+
+    /**
+     * The car asked for, as the route spells it: an id, [CornerTrends.NO_CAR],
+     * or null for the server's default (the most recent usable event's car).
+     */
+    var cornerCar: String? by SavedState<String?>(saved, "cornerCar", null)
+        private set
+
+    /** The corner whose visits are showing, by its number; null when none is. */
+    var openCorner: Int? by SavedState<Int?>(saved, "openCorner", null)
+        private set
+
+    /** Only the newest request may answer: a car picked twice quickly must not flicker back. */
+    private var cornersRequest = 0
+
+    /**
+     * Fetches the trend. Never for a coach — corner trends are not shared, and
+     * the route is not on the coach mount. The caller asks only when
+     * `Entitlement.canViewCornerTrends` says the account may.
+     */
+    fun loadCorners() {
+        if (api.owner.readOnly) return
+        val request = ++cornersRequest
+        cornersLoading = true
+        cornersError = null
+        scope.launch {
+            try {
+                val loaded = api.cornerTrends(trackId, cornerCar)
+                if (request != cornersRequest) return@launch
+                cornerTrends = loaded
+                cornersLocked = false
+                if (loaded.corners.none { it.n == openCorner }) openCorner = null
+            } catch (e: ApiException) {
+                if (request != cornersRequest) return@launch
+                if (e.isPaymentRequired) {
+                    // A 402 is an offer, not an error.
+                    cornersLocked = true
+                    cornerTrends = null
+                } else {
+                    cornersError = e.message ?: "Couldn't load corner trends."
+                }
+            }
+            if (request == cornersRequest) cornersLoading = false
+        }
+    }
+
+    fun pickCornerCar(vehicle: CornerTrends.TrendVehicle) {
+        val wanted = vehicle.vehicleId?.toString() ?: CornerTrends.NO_CAR
+        // Already the car on show — which the default may be, unasked for.
+        val shown = cornerTrends
+        if (cornersError == null && !cornersLoading && shown != null && shown.vehicleId == vehicle.vehicleId) return
+        cornerCar = wanted
+        openCorner = null
+        loadCorners()
+    }
+
+    /** Opens a row's visits, or closes the one already open. */
+    fun toggleCorner(n: Int) {
+        openCorner = if (openCorner == n) null else n
     }
 
     /** Newest first, as the server returns them. */

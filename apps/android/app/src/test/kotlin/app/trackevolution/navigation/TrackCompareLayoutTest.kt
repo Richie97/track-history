@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -14,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.rememberNavController
 import app.trackevolution.auth.ChecklistTemplateStore
 import app.trackevolution.auth.UnitsStore
+import app.trackevolution.core.model.Entitlement
 import app.trackevolution.core.model.UnitSystem
 import app.trackevolution.core.api.ApiClient
 import app.trackevolution.recording.RecorderState
@@ -102,6 +105,48 @@ class TrackCompareLayoutTest {
         )
     }
 
+    /**
+     * *Compare these laps* on a Corners row (NS-59) takes the same door as the
+     * page's own button, so the same rule holds: beside a page with the room…
+     */
+    @Test
+    @Config(qualifiers = "w1400dp-h1000dp")
+    fun `a corner row's compare opens beside a wide page`() {
+        showTrack(paneWidth = null, pro = true)
+        compareFromCornerRow()
+
+        assertTrue(
+            "the track page should still be showing beside the compare column",
+            compose.onAllNodesWithText(PAGE_MARKER).fetchSemanticsNodes().isNotEmpty(),
+        )
+    }
+
+    /** …and a destination from a pane without it. */
+    @Test
+    @Config(qualifiers = "w1000dp-h1300dp")
+    fun `a corner row's compare is a destination from a narrow pane`() {
+        showTrack(paneWidth = 627.dp, pro = true)
+        compareFromCornerRow()
+
+        assertTrue(
+            "the compare should have replaced the page, not split it",
+            compose.onAllNodesWithText(PAGE_MARKER).fetchSemanticsNodes().isEmpty(),
+        )
+    }
+
+    private fun cornerActions() = compose.onAllNodesWithTag("cornersCard").fetchSemanticsNodes()
+        .firstOrNull()?.config?.getOrElse(SemanticsActions.CustomActions) { emptyList() }.orEmpty()
+
+    private fun compareFromCornerRow() {
+        compose.waitUntil(10_000) { cornerActions().any { it.label == "Show T1 by event" } }
+        val show = cornerActions().first { it.label == "Show T1 by event" }
+        compose.runOnIdle { show.action() }
+        compose.waitUntil(10_000) { cornerActions().any { it.label.startsWith("Compare these laps") } }
+        val compare = cornerActions().first { it.label.startsWith("Compare these laps") }
+        compose.runOnIdle { compare.action() }
+        compose.waitForIdle()
+    }
+
     private fun tapCompare() {
         compose.waitUntil(10_000) {
             compose.onAllNodesWithText("Compare laps").fetchSemanticsNodes().isNotEmpty()
@@ -114,10 +159,11 @@ class TrackCompareLayoutTest {
      * The graph, opened on the track page — and optionally inside a pane of a
      * fixed width, which is what the two-pane shell hands the detail.
      */
-    private fun showTrack(paneWidth: Dp?) {
+    private fun showTrack(paneWidth: Dp?, pro: Boolean = false) {
         val engine = MockEngine { request ->
             val path = request.url.encodedPath
             val body = when {
+                path.endsWith("/corners") -> cornersJson
                 path.endsWith("/tracks") -> tracksJson
                 path.endsWith("/events") -> eventsJson
                 path.endsWith("/garage") -> "[]"
@@ -148,6 +194,7 @@ class TrackCompareLayoutTest {
                             onStartRecording = {},
                             onStopRecording = {},
                             onSignOut = {},
+                            entitlement = if (pro) Entitlement(tier = Entitlement.Tier.PRO) else null,
                         )
                     }
                     if (paneWidth == null) {
@@ -204,6 +251,11 @@ class TrackCompareLayoutTest {
         private val event = goldenBody("events-list.json")
             .map { it.jsonObject }
             .first { it["track_name"].toString().trim('"') == TRACK }
+
+        /** The corner trends capture (NS-59): two corners over three events. */
+        val cornersJson: String =
+            Json.parseToJsonElement(File(repoRoot, "contracts/golden/track-corners.json").readText())
+                .jsonObject["body"]!!.toString()
 
         const val TRACK = "Virginia International Raceway (Full)"
         val tracksJson: String = "[$track]"
