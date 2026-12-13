@@ -53,9 +53,18 @@ public sealed interface Route {
     @Serializable
     public data class Track(val id: Int, val student: Int? = null) : Route
 
-    /** Compare any two laps with telemetry at one track (#165). */
+    /**
+     * Compare any two laps with telemetry at one track (#165). [lapA] and
+     * [lapB] are lap ids to open on — a Corners row's two laps (NS-59) — and
+     * absent for the ordinary door, which opens on the default picks.
+     */
     @Serializable
-    public data class CompareLaps(val trackId: Int, val student: Int? = null) : Route
+    public data class CompareLaps(
+        val trackId: Int,
+        val student: Int? = null,
+        val lapA: Int? = null,
+        val lapB: Int? = null,
+    ) : Route
 
     /**
      * A track's leaderboard, behind the track page's button. Keyed by the

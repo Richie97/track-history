@@ -104,6 +104,18 @@ fun TrackMap(
      * session's — draws none.
      */
     onExpand: (() -> Unit)? = null,
+    /**
+     * A stretch of the line to mark, as indices into [trace] — the corner a
+     * Corners row is open on (NS-59). Drawn in the accent over the line and
+     * under every dot and mark. Null draws nothing.
+     */
+    span: IntRange? = null,
+    /**
+     * False for a line that carries no speed (the corner trends' reference
+     * line, which is geometry only): the tarmac is drawn and the speed ramp is
+     * not, rather than one flat colour that would read as a speed.
+     */
+    ramp: Boolean = true,
 ) {
     // Matching `renderTrackMap`'s bail: fewer than ten points is a GPS glitch,
     // not a lap, and drawing it would claim more than we know.
@@ -114,6 +126,7 @@ fun TrackMap(
     val density = LocalDensity.current
     val tarmacWidth = with(density) { 9.dp.toPx() }
     val rampWidth = with(density) { 3.5.dp.toPx() }
+    val spanWidth = with(density) { 5.dp.toPx() }
     val tickWidth = with(density) { 2.dp.toPx() }
     val tickLength = with(density) { 7.dp.toPx() }
     val markerRadius = with(density) { 6.dp.toPx() }
@@ -209,7 +222,7 @@ fun TrackMap(
             // with per-segment strokes because a browser canvas batches them.
             val (slowest, fastest) = speeds ?: (0.0 to 0.0)
             val bands = Array(RAMP_BUCKETS) { Path() }
-            for (i in 1 until view.size) {
+            for (i in (if (ramp) 1 else view.size) until view.size) {
                 // The segment's colour averages its two ends, as the web does —
                 // colouring by one end makes the ramp lag half a segment behind
                 // the car through a corner.
@@ -230,6 +243,26 @@ fun TrackMap(
                     color = lerp(colors.mapSlow, colors.mapFast, bucket / (RAMP_BUCKETS - 1f)),
                     style = Stroke(width = rampWidth, cap = StrokeCap.Round),
                 )
+            }
+
+            // The marked stretch (NS-59): one accent stroke over the line, in a
+            // card-coloured casing so it reads on either end of the ramp.
+            if (span != null && !span.isEmpty()) {
+                val from = span.first.coerceIn(0, view.size - 1)
+                val to = span.last.coerceIn(from, view.size - 1)
+                val stretch = Path()
+                for (i in from..to) {
+                    val p = view[i]
+                    if (i == from) stretch.moveTo(p.x.toFloat(), p.y.toFloat()) else stretch.lineTo(p.x.toFloat(), p.y.toFloat())
+                }
+                if (to > from) {
+                    val join = androidx.compose.ui.graphics.StrokeJoin.Round
+                    drawPath(stretch, color = colors.surfaceCard, style = Stroke(width = tarmacWidth, cap = StrokeCap.Round, join = join))
+                    drawPath(stretch, color = colors.accent, style = Stroke(width = spanWidth, cap = StrokeCap.Round, join = join))
+                } else {
+                    val p = view[from]
+                    drawCircle(colors.accent, radius = spanWidth, center = Offset(p.x.toFloat(), p.y.toFloat()))
+                }
             }
 
             // Then the limit marks on top (#188). Two kinds often fire in one

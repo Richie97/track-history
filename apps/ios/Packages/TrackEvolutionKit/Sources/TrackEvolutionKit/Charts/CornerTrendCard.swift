@@ -67,7 +67,7 @@ public enum CornerTrendCard {
         public var n: Int
         /// "T5".
         public var label: String
-        /// "68 → 74 mph", one figure with a single dry visit, "—" with none.
+        /// "68 → 74 mph", one figure with a single visit, "—" with none.
         public var speed: String
         /// "6.21 → 5.98 s", likewise.
         public var time: String
@@ -76,7 +76,7 @@ public enum CornerTrendCard {
         public var verdict: String
         /// The latest dry visit is the best one.
         public var isBest: Bool
-        /// The dry visits' times, oldest first: the row's trend line.
+        /// The times behind the pair, oldest first: the row's trend line.
         public var trend: [Int]
 
         public var id: Int { n }
@@ -84,7 +84,10 @@ public enum CornerTrendCard {
 
     public static func rows(_ trends: CornerTrends, _ units: UnitSystem) -> [Row] {
         trends.corners.map { corner in
-            let visits = dryVisits(corner, trends).compactMap { corner.visits[$0] }
+            // The dry visits; every visit when none was dry, as the web's
+            // `seen = dry.length ? dry : all` — such a corner has no verdict.
+            let dry = dryVisits(corner, trends).compactMap { corner.visits[$0] }
+            let visits = dry.isEmpty ? corner.visits.compactMap(\.self) : dry
             let speeds = visits.map { Units.toFixed(Units.convSpeedKph($0.minSpeedKph, units), 0) }
             let times = visits.map { fmtSeconds($0.timeMs) }
             let best = corner.leftMs.map { $0 <= 0 } ?? false

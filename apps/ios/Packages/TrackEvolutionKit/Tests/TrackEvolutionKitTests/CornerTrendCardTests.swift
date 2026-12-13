@@ -100,6 +100,18 @@ struct CornerTrendCardTests {
         #expect(CornerTrendCard.comparePick(trends.corners[0], trends) == nil)
     }
 
+    @Test func aCornerWithNoDryVisitFallsBackToEveryVisitAndHasNoVerdict() throws {
+        var trends = try golden
+        for i in trends.events.indices { trends.events[i].conditions = "wet" }
+        trends.corners[0].leftMs = nil
+        trends.corners[0].gainedMs = nil
+        let row = try #require(CornerTrendCard.rows(trends, .imperial).first)
+        #expect(row.time == "13.82 → 12.86 s")
+        #expect(row.trend == [13817, 15692, 12863])
+        #expect(row.verdict == "—")
+        #expect(CornerTrendCard.comparePick(trends.corners[0], trends) == nil)
+    }
+
     @Test func theFooterCountsTheEventsAndSaysWhyOneWasLeftOut() throws {
         var trends = try golden
         #expect(CornerTrendCard.footer(trends) == "3 events · 1 left out (lap length didn't match)")

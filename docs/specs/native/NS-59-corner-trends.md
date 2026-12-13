@@ -360,8 +360,6 @@ empty state. Where it differs:
   it. The same numbers, laid out for a phone.
 - **The map is inside the opened row**, under the visits, so opening a row
   never moves it under the finger.
-- **A corner with no dry visit shows dashes**, where the web falls back to
-  every visit. Its visits are still in the opened row.
 - **The headline dates by month** (`since Feb 2026`), and gaps carry a space
   before the unit (`+0.31 s`).
 - **Corner times are always seconds**; there is no minute-or-more case.
@@ -369,6 +367,37 @@ empty state. Where it differs:
   trend.
 - **A free account never calls the route**; a 402 from a stale tier draws the
   same offer. A failed read shows its message and *Try again* in the card.
+
+## As built — ticket 4 (Android)
+
+The Corners card on the Android track page
+([#519](https://github.com/Richie97/track-history/issues/519)). Decisions the
+text above left open, made to match the iOS card:
+
+- **A row's two figures are dry visits.** The first and latest *dry* visit,
+  and the trend line over the dry visits, since `gained_ms`, `left_ms` and
+  `best_time_ms` are dry-only; a corner with no dry visit falls back to every
+  visit. The opened row lists every visit, wet ones marked, and says when a
+  lap does not cover the corner. A footnote says wet events are out of the
+  figures.
+- **Which two laps the compare opens.** The best visit's lap against the
+  latest; when the latest is the best, the first visit against it. Fewer than
+  two dry visits offer no compare, as on the web.
+- **The compare takes lap ids.** `Route.CompareLaps` gained optional `lapA` /
+  `lapB`; `CompareLapsModel` applies them once, on first load, and keeps the
+  default picks when either is not a lap with channel data.
+- **The car choice is the route's own spelling** (an id, `none`, or absent for
+  the default) in the `SavedStateHandle`, beside the open row's number.
+- **The map is `TrackMap` without the speed ramp.** `line` carries no speed,
+  so the reference line is drawn as tarmac and the open corner as an accent
+  stretch over it.
+- **Time format.** Corner times are seconds to the hundredth (`13.82 s`), gaps
+  signed (`+0.04 s`, `−0.95 s`); speeds are whole numbers in the account's
+  units.
+- **The offer is unconditional for a free owner** — it is drawn whether or not
+  the track has telemetry, since the client does not call the route to find
+  out.
+- Compiled and tested in CI only; not run on a device.
 
 ## Acceptance criteria
 

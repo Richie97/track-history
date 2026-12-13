@@ -50,7 +50,8 @@ import app.trackevolution.ui.theme.TrackTheme
  * See [TrackModel] for what is deliberately not here — the setup-vs-lap-times
  * table and the two-event lap overlay are web-only, so there is no dead link to
  * either. The leaderboard is not a section of this page any more either — it is
- * [LeaderboardScreen], behind a button, for the reason stated there.
+ * [LeaderboardScreen], behind a button, for the reason stated there. The
+ * Corners card (NS-59) is [CornersCard].
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -75,6 +76,15 @@ fun TrackScreen(
      * so Pro (`Entitlement.canViewSpend`); each event's own total stays free.
      */
     canViewSpend: Boolean = false,
+    /**
+     * Corner trends (NS-59) — Pro (`Entitlement.canViewCornerTrends`). False
+     * draws the offer in the card's place and asks the server nothing. Never
+     * drawn at all under [readOnly]: corner trends are not shared with a coach.
+     */
+    canViewCornerTrends: Boolean = false,
+    onSubscribe: () -> Unit = {},
+    /** *Compare these laps* on a Corners row: the two-lap compare, on these two lap ids. */
+    onCompareCornerLaps: (lapA: Int, lapB: Int) -> Unit = { _, _ -> },
 ) {
     val colors = TrackTheme.colors
     val listState = rememberLazyListState()
@@ -130,6 +140,19 @@ fun TrackScreen(
             // says when the chart starts, and carries the dry-only switch that
             // may be the reason it is empty.
             item("chart") { ChartCard(model, goalMs = track.goalMs) }
+
+            // Under the best-lap chart, where the web's panel is: the chart
+            // says the lap fell, this says in which corners.
+            if (!readOnly) {
+                item("corners") {
+                    CornersCard(
+                        model = model,
+                        canView = canViewCornerTrends,
+                        onSubscribe = onSubscribe,
+                        onCompare = onCompareCornerLaps,
+                    )
+                }
+            }
 
             if (!readOnly) {
                 item("goal") { GoalCard(model, hasGoal = track.goalMs != null) }
