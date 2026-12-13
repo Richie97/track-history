@@ -1,0 +1,3 @@
+- Corner trends: each track page now follows every corner across your events there, with minimum speed and time through it, so you can see where the lap time came from.
+- A second set of wheels goes in the garage as its own part, swapping with the first and keeping its own track hours.
+- Bug fixes and polish.
