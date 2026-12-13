@@ -155,7 +155,10 @@ Documentation is hand-maintained in `README.md`, the docs site, `AGENTS.md` and 
      the mobile apps (flow, accuracy expectations, on-device data handling).
      Update when the recorder's behavior changes.
    - `site/docs/data-model.html` — hierarchy, best-time rule, consistency,
-     track-day costs and their roll-ups, share-page privacy, and a short *Adding laps
+     track-day costs and their roll-ups, corner trends (`#corner-trends`, NS-59: what
+     minimum speed and corner time mean, the dry-only rule and that the numbers are
+     the app's own; the landing page's Pro list, `index.html`'s Pro list and
+     `llms.txt` name the feature too), share-page privacy, and a short *Adding laps
      from your own scripts* (`#api`) that points at `api.html`. Update when
      the data model or stats rules change.
    - `site/docs/api.html` — the API reference for personal API tokens

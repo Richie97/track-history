@@ -538,6 +538,53 @@ tr.you-row td { background: var(--accent-tint); }
 .goal-control .goal-status.met { color: var(--positive); }
 .goal-control .goal-status.unmet { color: var(--danger-ink); }
 .goal-control .goal-msg { font-size: var(--fs-xs); color: var(--danger-ink); }
+
+/* Corner trends on the track page (NS-59, js/corner-trends-view.js): a row per
+   corner — an exclusive <details> group — beside the reference lap's line,
+   which marks the open row's corner. */
+.corner-trends .ct-car select { font: inherit; font-size: var(--fs-sm); padding: 2px 6px; }
+.corner-trends .ct-headline { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 4px 0 14px; font-size: var(--fs-sm); }
+.corner-trends .ct-head .k { color: var(--text-muted); }
+.corner-trends .ct-head strong { color: var(--text-strong); margin: 0 4px; }
+.corner-trends .ct-head .v { font-variant-numeric: tabular-nums; }
+.corner-trends .ct-gained .v { color: var(--positive); }
+.corner-trends .ct-body.has-map { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 280px); gap: 20px; align-items: start; }
+.corner-trends .ct-cols,
+.corner-trends .ct-row summary {
+  display: grid; grid-template-columns: 3em minmax(0, 1.2fr) minmax(0, 1.3fr) 72px minmax(4.5em, auto);
+  gap: 12px; align-items: center;
+}
+.corner-trends .ct-cols { font-size: var(--fs-xs); color: var(--text-faint); padding: 0 8px 4px; }
+.corner-trends .ct-cols span:last-child, .corner-trends .ct-status { text-align: right; }
+.corner-trends .ct-row { border-top: 1px solid var(--border-hairline); }
+.corner-trends .ct-row summary {
+  cursor: pointer; list-style: none; padding: 9px 8px;
+  font-size: var(--fs-sm); font-variant-numeric: tabular-nums;
+}
+.corner-trends .ct-row summary::-webkit-details-marker { display: none; }
+.corner-trends .ct-row summary:hover, .corner-trends .ct-row[open] summary { background: var(--surface-input); }
+.corner-trends .ct-n { font-weight: var(--weight-semibold); color: var(--text-strong); }
+.corner-trends .ct-status { color: var(--text-muted); }
+.corner-trends .ct-status.is-best, .corner-trends .ct-best { color: var(--positive); }
+.corner-trends .ct-best { font-size: var(--fs-xs); }
+.corner-trends .ct-visits { padding: 4px 8px 14px; }
+.corner-trends .ct-visits td.num, .corner-trends .ct-visits td.date { white-space: nowrap; }
+.corner-trends .ct-visits .btn-row { margin-top: 10px; }
+.corner-trends tr.ct-wet td { color: var(--text-muted); }
+.corner-trends .ct-map { display: block; width: 100%; height: auto; position: sticky; top: 12px; }
+.corner-trends .ct-map-line { stroke: var(--map-tarmac); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
+.corner-trends .ct-map-corner { stroke: var(--chart-line); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
+.corner-trends .ct-map-sf { fill: var(--text-muted); }
+.corner-trends .ct-foot { margin: 12px 0 0; }
+@media (max-width: 720px) {
+  .corner-trends .ct-body.has-map { grid-template-columns: minmax(0, 1fr); }
+  .corner-trends .ct-map { position: static; max-width: 280px; margin: 0 auto; order: -1; }
+  .corner-trends .ct-cols { display: none; }
+  .corner-trends .ct-row summary { grid-template-columns: 2.6em minmax(0, 1fr) auto; row-gap: 2px; }
+  .corner-trends .ct-row summary .ct-time { grid-column: 2; grid-row: 2; color: var(--text-muted); }
+  .corner-trends .ct-row summary .ct-spark { display: none; }
+  .corner-trends .ct-row summary .ct-status { grid-column: 3; grid-row: 1 / span 2; }
+}
 .tooltip {
   position: fixed; z-index: 10; pointer-events: none;
   background: var(--surface-raised); border: 1px solid var(--border-hairline);

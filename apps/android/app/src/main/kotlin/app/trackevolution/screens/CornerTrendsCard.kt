@@ -188,13 +188,15 @@ internal object CornerTrendsText {
     /**
      * The two laps *Compare these laps* opens: the corner's best visit against
      * the latest. When the latest *is* the best, the first visit against it —
-     * the pair that shows where the time was found. Null with one visit.
+     * the pair that shows where the time was found. Null with fewer than two
+     * dry visits.
      */
     fun comparePair(
         trends: CornerTrends,
         corner: CornerTrends.Corner,
     ): Pair<CornerTrends.TrendEvent, CornerTrends.TrendEvent>? {
-        val indexes = trendIndexes(trends, corner)
+        // Dry visits only, as on the web: with fewer than two there is no compare.
+        val indexes = trendIndexes(trends, corner).filter { CornerTrends.isDry(trends.events[it].conditions) }
         if (indexes.size < 2) return null
         val latest = indexes.last()
         val best = indexes.firstOrNull { corner.visits[it]?.timeMs == corner.bestTimeMs }

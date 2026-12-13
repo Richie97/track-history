@@ -317,6 +317,35 @@ screen changed. Where it differs from the text above as first written:
 - **`get_corner_trends` leaves `line` out** (`get_racing_line` has it) and
   labels corners `T1…`; `vehicle_id: 0` asks for the "no car linked" group.
 
+## As built — ticket 2
+
+The web's Corners panel ([#517](https://github.com/Richie97/track-history/issues/517)):
+`public/js/corner-trends-view.js`, drawn by `viewTrack`. Where it differs from
+*3. Web* above, or decides something that section left open — the two native
+cards follow the first two:
+
+- **A row's figures are dry visits only.** First → latest minimum speed and
+  time, and the trend line, read the dry visits — the pair `gained_ms` and
+  `left_ms` are computed over — so a wet latest event never shows as a
+  regression in the row. Wet visits are in the opened row, dimmed. A corner
+  with no dry visit at all falls back to every visit and shows no status.
+- **Compare these laps is the latest dry lap against the best — or against
+  the first dry visit when the latest is the best**, so an improving corner
+  still has a compare. The hint beside the button says which. Absent with
+  fewer than two dry visits.
+- **The compare link names laps by id** (`a=lap:<id>&b=lap:<id>`), which the
+  response carries; `viewLapCompare` accepts that beside its own
+  `session:lapNum` keys.
+- **Corner times are seconds to two decimals** (`6.21 s`, this file's own
+  figure), not `fmtMs`'s `0:06.21`; a minute or more keeps `fmtMs`.
+- **Rows are an exclusive `<details>` group**, not a route: opening one does
+  not re-render the page. The car does ride the hash (`car=<id | none>`).
+- **The track page had no map**, so the panel draws the response's `line`
+  itself as an SVG outline with the open row's corner marked. No `line`, no
+  map.
+- **A failed read leaves the panel out** (offline with nothing cached), as
+  the setup history beside it does.
+
 ## As built — ticket 4 (Android)
 
 The Corners card on the Android track page
@@ -330,8 +359,8 @@ text above left open, made to match the iOS card:
   lap does not cover the corner. A footnote says wet events are out of the
   figures.
 - **Which two laps the compare opens.** The best visit's lap against the
-  latest; when the latest is the best, the first visit against it. One visit
-  offers no compare.
+  latest; when the latest is the best, the first visit against it. Fewer than
+  two dry visits offer no compare, as on the web.
 - **The compare takes lap ids.** `Route.CompareLaps` gained optional `lapA` /
   `lapB`; `CompareLapsModel` applies them once, on first load, and keeps the
   default picks when either is not a lap with channel data.
