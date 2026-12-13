@@ -45,6 +45,22 @@ struct OfflineRoutingTests {
         #expect(try await store.syncStatus().offline)
     }
 
+    /// Corner trends (NS-59) are a plain cached read, one entry per car asked for.
+    @Test func cornerTrendsAreServedFromTheCacheWhenOffline() async throws {
+        let store = try OfflineStore()
+        let online = client(offline: store) { _ in (200, try Goldens.body("track-corners")) }
+        let fetched = try await online.cornerTrends(trackId: 1)
+        _ = try await online.cornerTrends(trackId: 1, vehicleId: .vehicle(1))
+        #expect(try await store.cachedKeys().sorted() == ["/tracks/1/corners", "/tracks/1/corners?vehicle_id=1"])
+
+        let offline = client(offline: store) { _ in throw Offline() }
+        #expect(try await offline.cornerTrends(trackId: 1) == fetched)
+        // A car never asked for has no copy to fall back on.
+        await #expect(throws: APIError.transport(APIError.OFFLINE_UNCACHED)) {
+            _ = try await offline.cornerTrends(trackId: 1, vehicleId: .unlinked)
+        }
+    }
+
     @Test func aServerErrorDoesNotFallBackToTheCache() async throws {
         // The distinction that matters: the server answering 404 is not the network
         // being gone, and serving a stale cache would hide a real answer.

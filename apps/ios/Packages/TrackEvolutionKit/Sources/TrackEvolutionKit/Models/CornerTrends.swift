@@ -8,8 +8,8 @@ import Foundation
 /// milliseconds); convert at render. Pro: a free account gets a 402, and
 /// `Entitlement.canViewCornerTrends` decides whether to call at all.
 ///
-/// Decoded against the `track-corners` golden. Nothing draws it yet — the
-/// Corners card is NS-59's iOS ticket.
+/// Decoded against the `track-corners` golden. The track page's Corners card
+/// draws it, through `CornerTrendCard`.
 public struct CornerTrends: Codable, Hashable, Sendable {
     public var trackId: Int
     /// The car this trend is for; nil is the "no car linked" group.
@@ -132,6 +132,29 @@ public struct CornerTrends: Codable, Hashable, Sendable {
         public enum CodingKeys: String, CodingKey {
             case minSpeedKph = "min_speed_kph"
             case timeMs = "time_ms"
+        }
+    }
+
+    /// Which car's trend to ask for: `?vehicle_id=` on the route.
+    public enum VehicleChoice: Hashable, Sendable {
+        /// The server's default: the car of the most recent usable event.
+        case latest
+        /// The "no car linked" group.
+        case unlinked
+        case vehicle(Int)
+
+        /// The query's value; nil sends no `vehicle_id` at all.
+        public var queryValue: String? {
+            switch self {
+            case .latest: nil
+            case .unlinked: "none"
+            case .vehicle(let id): String(id)
+            }
+        }
+
+        /// The choice that asks for a group the response listed.
+        public init(_ vehicle: TrendVehicle) {
+            self = vehicle.vehicleId.map(VehicleChoice.vehicle) ?? .unlinked
         }
     }
 

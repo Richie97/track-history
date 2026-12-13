@@ -7,7 +7,9 @@ import TrackEvolutionKit
 /// `viewTrack` in `public/app.js` is the reference. The **setup-vs-lap-times table
 /// is deferred** with the rest of the garage feature and is absent rather than
 /// stubbed; so is the two-event lap overlay (`viewCompare`). The two-lap telemetry
-/// compare (`viewLapCompare`, #165) *is* here, as a sheet. The leaderboard is
+/// compare (`viewLapCompare`, #165) *is* here, as a sheet, and so is the
+/// **Corners** card (NS-59) under the chart, whose rows open that same compare
+/// on their own two laps. The leaderboard is
 /// **not** a section of this page any more — it is `LeaderboardScreen`, behind a
 /// button, for the reason stated there.
 struct TrackScreen: View {
@@ -23,6 +25,9 @@ struct TrackScreen: View {
 
     @State private var model: TrackModel?
     @State private var showingCompareLaps = false
+    /// The two laps the compare opens on when a Corners row asked for it
+    /// (NS-59); nil is the compare's own default picks.
+    @State private var comparePick: CornerTrendCard.ComparePick?
 
     /// How wide the compare column gets, or nil for the sheet.
     ///
@@ -94,7 +99,12 @@ struct TrackScreen: View {
         // The screen already titles itself, so the column adds only the way out
         // — overlaid rather than stacked above, which would push its heading down
         // and put two headings in a row.
-        CompareLapsScreen(trackId: trackId, trackName: model?.track?.name, onNavigate: leaveCompare)
+        CompareLapsScreen(
+            trackId: trackId, trackName: model?.track?.name, preselect: comparePick, onNavigate: leaveCompare
+        )
+            // A second row's compare while the column is open is a new pair,
+            // and the screen seeds its picks once.
+            .id(comparePick)
             .overlay(alignment: .topTrailing) {
                 Button {
                     showingCompareLaps = false
@@ -150,6 +160,12 @@ struct TrackScreen: View {
             }
 
             chartCard(model, track)
+            // Where the lap time came from, corner by corner (NS-59) — in the
+            // web panel's place, under the chart. The owner's alone: corner
+            // trends join no share and no coach view.
+            if !owner.isReadOnly {
+                cornersCard(model)
+            }
             if !owner.isReadOnly {
                 goalCard(model, track)
             }
@@ -157,7 +173,10 @@ struct TrackScreen: View {
             // Web parity: offered whenever any event here has laps — the screen
             // explains itself when none of them stored telemetry channels.
             if model.hasComparableLaps {
-                Button("Compare two laps") { showingCompareLaps = true }
+                Button("Compare two laps") {
+                    comparePick = nil
+                    showingCompareLaps = true
+                }
                     .buttonStyle(TEButtonStyle(kind: .quiet))
                     .accessibilityHint("Pick two laps with telemetry and see where the time is gained or lost")
             }
@@ -225,7 +244,12 @@ struct TrackScreen: View {
                 }
             }
         }
-        .refreshable { await model.load() }
+        .refreshable {
+            await model.load()
+            if !owner.isReadOnly {
+                await model.loadCorners(entitled: Entitlement.canViewCornerTrends(auth.entitlement))
+            }
+        }
         // The screen's one modal presentation — a second `.sheet` on this view
         // would be the SwiftUI hazard that takes the app down with a watchdog
         // "lost connection" rather than a stack trace. The leaderboard lap used
@@ -236,7 +260,9 @@ struct TrackScreen: View {
         // it has always been: there is nowhere to put one, and a half-width lap
         // comparison is a worse comparison rather than a smaller one.
         .sheet(isPresented: compareSheet) {
-            CompareLapsScreen(trackId: trackId, trackName: track.name, onNavigate: leaveCompare)
+            CompareLapsScreen(
+                trackId: trackId, trackName: track.name, preselect: comparePick, onNavigate: leaveCompare
+            )
         }
         .toolbar {
             if !owner.isReadOnly, let url = model.shareURL(serverURL: auth.server.url) {
@@ -284,6 +310,62 @@ struct TrackScreen: View {
             }
 
         }
+    }
+
+    // MARK: - Corners (NS-59)
+
+    /// The Corners card, or what stands in its place: the Pro offer for a free
+    /// account (which never calls the route) and for a 402, a spinner while the
+    /// first answer is on its way, the message and *Try again* when it failed.
+    private func cornersCard(_ model: TrackModel) -> some View {
+        let entitled = Entitlement.canViewCornerTrends(auth.entitlement)
+        return Group {
+            if !entitled || model.corners == .locked {
+                // A 402 is an offer, not an error — and never the sync banner.
+                ProUpsellCard(
+                    title: "Corner trends",
+                    blurb: "Minimum speed and time through every corner, across all your events here — see where the lap time came from, and which corner still has some left."
+                )
+            } else {
+                switch model.corners {
+                case .ready(let trends):
+                    CornersCard(
+                        trends: trends,
+                        units: auth.units,
+                        selected: model.selectedCorner,
+                        onSelect: { model.selectedCorner = model.selectedCorner == $0 ? nil : $0 },
+                        onPickCar: { choice in Task { await model.pickCornersCar(choice) } },
+                        onCompare: { pick in
+                            comparePick = pick
+                            showingCompareLaps = true
+                        }
+                    )
+                case .failed(let message):
+                    TECard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Corners")
+                                .teStyle(.h3)
+                                .foregroundStyle(Color(.textStrong))
+                            TEErrorBanner(message: message)
+                            TERetryButton { await model.loadCorners(entitled: entitled) }
+                        }
+                    }
+                case .loading, .locked:
+                    TECard {
+                        HStack {
+                            Text("Corners")
+                                .teStyle(.h3)
+                                .foregroundStyle(Color(.textStrong))
+                            Spacer()
+                            ProgressView()
+                        }
+                    }
+                }
+            }
+        }
+        // Keyed on the tier, so buying Pro from the offer above loads the card
+        // it was standing in for.
+        .task(id: entitled) { await model.loadCorners(entitled: entitled) }
     }
 
     // MARK: - Chart
@@ -364,6 +446,259 @@ struct TrackScreen: View {
     }
 }
 
+/// The track page's **Corners** card (NS-59): every corner here across every
+/// event with telemetry in one car — the headline pair, a row per corner, and
+/// under an opened row its visits, the corner on the map and *Compare these
+/// laps*.
+///
+/// The server computed every figure (`GET /api/tracks/:id/corners`); the Kit's
+/// `CornerTrendCard` chooses and words them, pinned to the `track-corners`
+/// golden; this lays them out. Two lines a row rather than the web's five
+/// columns, so a phone shows the same numbers without a sideways scroll.
+private struct CornersCard: View {
+    let trends: CornerTrends
+    let units: UnitSystem
+    /// The opened row's corner number.
+    let selected: Int?
+    let onSelect: (Int) -> Void
+    let onPickCar: (CornerTrends.VehicleChoice) -> Void
+    let onCompare: (CornerTrendCard.ComparePick) -> Void
+
+    private var current: CornerTrends.TrendVehicle? {
+        trends.vehicles.first { $0.vehicleId == trends.vehicleId }
+    }
+
+    var body: some View {
+        TECard {
+            VStack(alignment: .leading, spacing: 12) {
+                header
+                if trends.corners.isEmpty {
+                    // Under two usable events for this car. The picker above
+                    // stays: another car may have a trend.
+                    TEEmpty(title: nil, CornerTrendCard.emptyText(trends), compact: true)
+                        .accessibilityIdentifier("cornersEmpty")
+                } else {
+                    table
+                }
+            }
+        }
+    }
+
+    /// The title and the car. Outside the table's single accessibility element,
+    /// so the picker stays an ordinary control.
+    private var header: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text("Corners")
+                .teStyle(.h3)
+                .foregroundStyle(Color(.textStrong))
+            Spacer(minLength: 8)
+            if trends.vehicles.count > 1 {
+                Menu {
+                    ForEach(trends.vehicles, id: \.self) { vehicle in
+                        Button("\(CornerTrendCard.carName(vehicle)) · \(fmtCount(vehicle.events, "event"))") {
+                            onPickCar(.init(vehicle))
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(current.map(CornerTrendCard.carName) ?? "Car")
+                        Image(systemName: "chevron.down")
+                    }
+                    .teStyle(.sm)
+                    .foregroundStyle(Color(.accentInk))
+                }
+                .accessibilityLabel("Car: \(current.map(CornerTrendCard.carName) ?? "none")")
+                .accessibilityIdentifier("cornersCar")
+            } else if let current {
+                Text(CornerTrendCard.carName(current))
+                    .teStyle(.sm)
+                    .foregroundStyle(Color(.textMuted))
+            }
+        }
+    }
+
+    private var table: some View {
+        let rows = CornerTrendCard.rows(trends, units)
+        let headline = CornerTrendCard.headline(trends)
+        let opened = trends.corners.first { $0.n == selected }
+        return VStack(alignment: .leading, spacing: 12) {
+            if headline.gained != nil || headline.left != nil {
+                VStack(alignment: .leading, spacing: 4) {
+                    if let gained = headline.gained {
+                        headlineLine("Most gained", gained, color: Color(.positive))
+                    }
+                    if let left = headline.left {
+                        headlineLine("Most left", left, color: Color(.textStrong))
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(rows) { row in
+                    Divider()
+                    Button { onSelect(row.n) } label: { rowLabel(row) }
+                        .buttonStyle(.plain)
+                    if let opened, opened.n == row.n {
+                        openedRow(opened)
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(CornerTrendCard.footer(trends))
+                Text(CornerTrendCard.NUMBERING_NOTE)
+            }
+            .teStyle(.xs)
+            .foregroundStyle(Color(.textFaint))
+        }
+        // One element (the NS-34 rule): the rows are dozens of bare numbers to
+        // swipe through otherwise. Each row, and the opened row's compare, is a
+        // named action calling what its tap calls.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Corner trends")
+        .accessibilityValue(spoken(opened))
+        .accessibilityIdentifier("cornersCard")
+        .accessibilityActions {
+            ForEach(rows) { row in
+                Button(row.n == selected ? "Close \(row.label)" : "Show \(row.label)'s visits") {
+                    onSelect(row.n)
+                }
+            }
+            if let opened, let pick = CornerTrendCard.comparePick(opened, trends) {
+                Button("Compare these laps for \(CornerTrendCard.cornerLabel(opened.n))") { onCompare(pick) }
+            }
+        }
+    }
+
+    private func headlineLine(_ label: String, _ text: String, color: Color) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(label)
+                .teStyle(.sm)
+                .foregroundStyle(Color(.textMuted))
+            Text(text)
+                .teStyle(.bodyStrong)
+                .foregroundStyle(color)
+        }
+    }
+
+    private func rowLabel(_ row: CornerTrendCard.Row) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .center, spacing: 8) {
+                Text(row.label)
+                    .teStyle(.bodyStrong)
+                    .foregroundStyle(Color(.textStrong))
+                Spacer(minLength: 8)
+                // Slower plotted higher, the best visit dotted: the progress
+                // chart's rule, over this corner's dry visits.
+                LapSparkline(laps: row.trend)
+                    .frame(width: 56, height: 20)
+                Text(row.verdict)
+                    .teStyle(.sm)
+                    .monospacedDigit()
+                    .foregroundStyle(row.isBest ? Color(.positive) : Color(.textBody))
+                    .frame(minWidth: 64, alignment: .trailing)
+                Image(systemName: row.n == selected ? "chevron.up" : "chevron.down")
+                    .teStyle(.xs)
+                    .foregroundStyle(Color(.textFaint))
+            }
+            Text("\(row.speed) · \(row.time)")
+                .teStyle(.xs)
+                .monospacedDigit()
+                .foregroundStyle(Color(.textMuted))
+        }
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    /// Under an opened row: every event's visit, the corner on the racing line
+    /// when the reference lap's session stored one, and the compare.
+    private func openedRow(_ corner: CornerTrends.Corner) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
+                ForEach(CornerTrendCard.visits(corner, trends, units)) { visit in
+                    GridRow {
+                        Text([visit.date, visit.conditions].compactMap(\.self).joined(separator: " · "))
+                            .foregroundStyle(Color(.textMuted))
+                        Text(visit.speed)
+                            .monospacedDigit()
+                            .foregroundStyle(Color(.textBody))
+                            .gridColumnAlignment(.trailing)
+                        Text(visit.isBest ? "\(visit.time) · best" : visit.time)
+                            .monospacedDigit()
+                            .foregroundStyle(visit.isBest ? Color(.positive) : Color(.textBody))
+                            .gridColumnAlignment(.trailing)
+                    }
+                }
+            }
+            .teStyle(.xs)
+            if let line = trends.line {
+                CornerMap(line: line, corner: corner)
+            }
+            if let pick = CornerTrendCard.comparePick(corner, trends) {
+                Button("Compare these laps") { onCompare(pick) }
+                    .buttonStyle(TEButtonStyle(kind: .quiet))
+                    .accessibilityIdentifier("cornersCompare")
+            }
+        }
+        .padding(.bottom, 12)
+    }
+
+    /// The whole table read out, and the opened row's visits after it.
+    private func spoken(_ opened: CornerTrends.Corner?) -> String {
+        var text = CornerTrendCard.spoken(trends, units) + ". " + CornerTrendCard.NUMBERING_NOTE
+        if let opened {
+            let visits = CornerTrendCard.visits(opened, trends, units).map { visit in
+                [visit.date, visit.conditions, visit.speed, visit.isBest ? "\(visit.time), best" : visit.time]
+                    .compactMap(\.self)
+                    .joined(separator: ", ")
+            }
+            text += " \(CornerTrendCard.cornerLabel(opened.n)) by event: "
+                + visits.joined(separator: ". ").replacingOccurrences(of: "—", with: "no figure")
+        }
+        return text
+    }
+}
+
+/// The reference lap's racing line with one corner's stretch of it marked
+/// (NS-59). Its own small canvas rather than `TrackMapView`: that one paints a
+/// trace by speed, and this line carries none — only where the road goes and
+/// how far along the lap each point is.
+private struct CornerMap: View {
+    let line: CornerTrends.Line
+    let corner: CornerTrends.Corner
+
+    var body: some View {
+        Canvas { context, size in
+            let points = line.points.filter { $0.count >= 2 }
+            guard points.count >= 2, let map = TraceMap(
+                trace: points.map { Geo.Projected(t: 0, x: $0[0], y: $0[1]) },
+                width: size.width, height: size.height, padding: 12
+            ) else { return }
+            func path(_ metres: [[Double]]) -> Path {
+                var out = Path()
+                out.addLines(metres.map { point in
+                    let view = map.viewPoint(x: point[0], y: point[1])
+                    return CGPoint(x: view.x, y: view.y)
+                })
+                return out
+            }
+            context.stroke(
+                path(points), with: .color(Color(.chartDim)),
+                style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)
+            )
+            let mark = CornerTrendCard.cornerLine(line, startM: corner.startM, endM: corner.endM)
+            if mark.count >= 2 {
+                context.stroke(
+                    path(mark), with: .color(Color(.accent)),
+                    style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round)
+                )
+            }
+        }
+        .frame(height: 150)
+        // Drawn, not read: the card's spoken value already names the corner.
+        .accessibilityHidden(true)
+    }
+}
+
 /// A track page's data, its goal, and its notes.
 @MainActor
 @Observable
@@ -389,6 +724,22 @@ final class TrackModel {
     /// A coach's view of a student's track (NS-38), which words a missing
     /// track as the student's logbook rather than "your".
     let readOnly: Bool
+
+    /// The Corners card (NS-59). Its own state rather than part of `state`: a
+    /// Pro read that fails, or is refused, must not take the page with it.
+    enum CornersState: Equatable {
+        case loading
+        /// A free account, or a 402: the offer stands in the card's place.
+        case locked
+        case ready(CornerTrends)
+        case failed(String)
+    }
+
+    private(set) var corners: CornersState = .loading
+    /// Which car's trend is asked for; `.latest` until the driver picks one.
+    private(set) var cornersCar: CornerTrends.VehicleChoice = .latest
+    /// The opened row's corner number, which is also the one marked on the map.
+    var selectedCorner: Int?
 
     init(api: APIClient, trackId: Int, readOnly: Bool = false) {
         self.api = api
@@ -424,6 +775,41 @@ final class TrackModel {
         } catch {
             state = .failed(error.localizedDescription)
         }
+    }
+
+    /// The corner trends for the chosen car. Never asked for a coach (the
+    /// route is not on the coach mount) nor for a free account, whose answer
+    /// is known to be a 402. Reads through the offline cache like the page's
+    /// other reads, so the card a driver opened in the paddock is still there
+    /// with no signal.
+    func loadCorners(entitled: Bool) async {
+        guard !readOnly else { return }
+        guard entitled else {
+            corners = .locked
+            return
+        }
+        // A reload keeps the card on screen rather than flashing a spinner.
+        if case .ready = corners {} else { corners = .loading }
+        do {
+            let trends = try await api.cornerTrends(trackId: trackId, vehicleId: cornersCar)
+            if let selectedCorner, !trends.corners.contains(where: { $0.n == selectedCorner }) {
+                self.selectedCorner = nil
+            }
+            corners = .ready(trends)
+        } catch let error as APIError where error.isProRequired {
+            corners = .locked
+        } catch let error as APIError {
+            corners = .failed(error.message)
+        } catch {
+            corners = .failed(error.localizedDescription)
+        }
+    }
+
+    /// Another car's trend. Its corner numbers are its own, so the opened row closes.
+    func pickCornersCar(_ choice: CornerTrends.VehicleChoice) async {
+        cornersCar = choice
+        selectedCorner = nil
+        await loadCorners(entitled: true)
     }
 
     /// Newest first, as the server returns them.

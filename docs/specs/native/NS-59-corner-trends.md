@@ -346,6 +346,28 @@ cards follow the first two:
 - **A failed read leaves the panel out** (offline with nothing cached), as
   the setup history beside it does.
 
+## As built — ticket 3
+
+The iOS card ([#518](https://github.com/Richie97/track-history/issues/518)):
+the Kit's `CornerTrendCard` and the card in `TrackScreen.swift`. It was
+written beside the web panel rather than from it, and lands on the same two
+rules (dry visits for a row's figures; the compare's two laps). It shares the
+web's words for the left-out reasons, the footer, the numbering note and the
+empty state. Where it differs:
+
+- **A row is two lines, not five columns.** The label, the trend line and
+  *best* or the gap on the first; first → latest minimum speed and time under
+  it. The same numbers, laid out for a phone.
+- **The map is inside the opened row**, under the visits, so opening a row
+  never moves it under the finger.
+- **The headline dates by month** (`since Feb 2026`), and gaps carry a space
+  before the unit (`+0.31 s`).
+- **Corner times are always seconds**; there is no minute-or-more case.
+- **The empty state keeps the car picker**, since another car may have a
+  trend.
+- **A free account never calls the route**; a 402 from a stale tier draws the
+  same offer. A failed read shows its message and *Try again* in the card.
+
 ## As built — ticket 4 (Android)
 
 The Corners card on the Android track page

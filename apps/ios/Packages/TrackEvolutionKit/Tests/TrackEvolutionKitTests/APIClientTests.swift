@@ -160,6 +160,35 @@ struct APIClientTests {
         }
     }
 
+    /// Corner trends (NS-59): the car rides the query, and no query at all is
+    /// the server's default car.
+    @Test func cornerTrendsAskForACarByQuery() async throws {
+        let seen = Recorder()
+        let api = client { request in
+            seen.record(request)
+            return (200, try Goldens.body("track-corners"))
+        }
+        let trends = try await api.cornerTrends(trackId: 3)
+        #expect(seen.last?.url?.absoluteString == "https://example.test/api/tracks/3/corners")
+        #expect(trends.corners.count == 2)
+        _ = try await api.cornerTrends(trackId: 3, vehicleId: .vehicle(2))
+        #expect(seen.last?.url?.absoluteString == "https://example.test/api/tracks/3/corners?vehicle_id=2")
+        _ = try await api.cornerTrends(trackId: 3, vehicleId: .unlinked)
+        #expect(seen.last?.url?.absoluteString == "https://example.test/api/tracks/3/corners?vehicle_id=none")
+    }
+
+    /// A free account's answer is the Pro case, which the card draws as the
+    /// offer in place — never a generic error.
+    @Test func cornerTrendsFromAFreeAccountAreThePaywallCase() async throws {
+        let api = client { _ in (402, try Goldens.body("error-402")) }
+        do {
+            _ = try await api.cornerTrends(trackId: 3)
+            Issue.record("expected a 402")
+        } catch let error as APIError {
+            #expect(error.isProRequired)
+        }
+    }
+
     // MARK: - Billing (NS-32)
 
     @Test func aVerifiedAppleTransactionIsPostedWithItsRenewalInfo() async throws {
