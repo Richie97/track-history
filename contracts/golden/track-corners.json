@@ -1,0 +1,171 @@
+{
+  "method": "GET",
+  "path": "/tracks/:id/corners",
+  "status": 200,
+  "body": {
+    "corners": [
+      {
+        "best_event_id": 1,
+        "best_time_ms": 12863,
+        "end_m": 340,
+        "gained_ms": 954,
+        "left_ms": 0,
+        "n": 1,
+        "peak_g": 1.19,
+        "start_m": 160,
+        "visits": [
+          {
+            "min_speed_kph": 79.3,
+            "time_ms": 13817
+          },
+          {
+            "min_speed_kph": 67.4,
+            "time_ms": 15692
+          },
+          {
+            "min_speed_kph": 87.2,
+            "time_ms": 12863
+          }
+        ]
+      },
+      {
+        "best_event_id": 1,
+        "best_time_ms": 12117,
+        "end_m": 1140,
+        "gained_ms": -36,
+        "left_ms": 36,
+        "n": 2,
+        "peak_g": 1.19,
+        "start_m": 960,
+        "visits": [
+          {
+            "min_speed_kph": 97,
+            "time_ms": 12117
+          },
+          null,
+          {
+            "min_speed_kph": 95.1,
+            "time_ms": 12153
+          }
+        ]
+      }
+    ],
+    "events": [
+      {
+        "conditions": "dry",
+        "event_id": 1,
+        "lap_id": 1,
+        "session_id": 1,
+        "start_date": "2026-02-14",
+        "temp_f": 48,
+        "time_ms": 62400
+      },
+      {
+        "conditions": "wet",
+        "event_id": 1,
+        "lap_id": 1,
+        "session_id": 1,
+        "start_date": "2026-03-07",
+        "temp_f": 55,
+        "time_ms": 66800
+      },
+      {
+        "conditions": "dry",
+        "event_id": 1,
+        "lap_id": 1,
+        "session_id": 1,
+        "start_date": "2026-03-28",
+        "temp_f": 64,
+        "time_ms": 61100
+      }
+    ],
+    "excluded": [
+      {
+        "event_id": 1,
+        "reason": "length",
+        "start_date": "2026-04-10"
+      }
+    ],
+    "headline": {
+      "most_gained": 1,
+      "most_left": 2
+    },
+    "length_m": 1180,
+    "line": {
+      "distance_m": [
+        0,
+        107,
+        215,
+        322,
+        429,
+        536,
+        644,
+        751,
+        858,
+        965,
+        1073,
+        1180
+      ],
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          101.6,
+          29.8
+        ],
+        [
+          171,
+          109.9
+        ],
+        [
+          186.1,
+          214.8
+        ],
+        [
+          142.1,
+          311.1
+        ],
+        [
+          53,
+          368.4
+        ],
+        [
+          -53,
+          368.4
+        ],
+        [
+          -142.1,
+          311.1
+        ],
+        [
+          -186.1,
+          214.8
+        ],
+        [
+          -171,
+          109.9
+        ],
+        [
+          -101.6,
+          29.8
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    "step_m": 20,
+    "track_id": 1,
+    "vehicle_id": 1,
+    "vehicles": [
+      {
+        "events": 4,
+        "name": "Corvette C7",
+        "vehicle_id": 1
+      }
+    ]
+  }
+}

@@ -164,6 +164,15 @@
       "source": "src/routes/tracks.ts"
     },
     {
+      "name": "track-corners",
+      "file": "track-corners.json",
+      "method": "GET",
+      "path": "/tracks/:id/corners",
+      "status": 200,
+      "description": "Corner trends (NS-59): one lap per telemetry event at a track for one car, one corner list, and each corner's minimum speed and time on every visit. Stored units. A visit is null where that lap does not cover the corner; gained_ms, left_ms and the bests are over dry events only and null without enough of them; headline corner numbers are null when no corner qualifies; line is null when the reference lap's session stored none. Pro (402 otherwise).",
+      "source": "src/routes/tracks.ts"
+    },
+    {
       "name": "catalog",
       "file": "catalog.json",
       "method": "GET",

@@ -141,6 +141,14 @@ public data class Entitlement(
         public fun canUseAICoach(entitlement: Entitlement?): Boolean = isPro(entitlement)
 
         /**
+         * Corner trends across events (NS-59): the track page's Corners card.
+         * The server gates `GET /api/tracks/:id/corners` with
+         * `requireEntitlement`; this decides whether the card calls it, or
+         * draws the Pro offer in place without calling at all.
+         */
+        public fun canViewCornerTrends(entitlement: Entitlement?): Boolean = isPro(entitlement)
+
+        /**
          * Where "Manage subscription" goes, by the store that sold it. Legacy has
          * no subscription to manage and free has nothing yet — both null. A lapsed
          * subscriber keeps their source, so Manage still targets the right store.

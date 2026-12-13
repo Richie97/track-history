@@ -76,6 +76,11 @@ class EntitlementTest {
             )
             assertEquals(flag("canSaveLapVideo"), Entitlement.canSaveLapVideo(entitlement), "$name: canSaveLapVideo")
             assertEquals(flag("canUseAICoach"), Entitlement.canUseAICoach(entitlement), "$name: canUseAICoach")
+            assertEquals(
+                flag("canViewCornerTrends"),
+                Entitlement.canViewCornerTrends(entitlement),
+                "$name: canViewCornerTrends",
+            )
 
             val manage = expected["manageUrl"]!!
             assertEquals(

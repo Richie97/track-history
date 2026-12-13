@@ -16,6 +16,7 @@ import { isValidGoal } from "../lib/validate";
 import { isEntitled, stripProFields } from "../lib/entitlement";
 import { parseStoredChannels, publicLapChannels } from "../lib/leaderboard";
 import { requireEntitlement } from "../middleware";
+import { buildCornerTrends } from "../../public/js/corner-trends.js";
 
 export const tracks = new Hono<AppContext>();
 
@@ -57,6 +58,113 @@ tracks.get("/tracks/:id/setups", requireEntitlement, async (c) => {
       ];
     })
   );
+});
+
+// Corner trends (NS-59): one lap per event at this track — the event's fastest
+// lap that has a channel entry — cut into one corner list, with each corner's
+// minimum speed and time on every visit. Computed on read by the same pure
+// module a client could run (public/js/corner-trends.js); nothing is stored,
+// because the corner list depends on which laps vote and moves when an event
+// is added.
+//
+// One batch. The lap statement picks the lap in SQL: the join to
+// json_each(s.channels, '$.laps') on the lap's time is the 0018 trigger's
+// rule for "this lap has an entry", `device_timed` narrows the laps before the
+// JSON is opened, and MIN(l.time_ms) under GROUP BY e.id carries the winning
+// row's bare columns with it (SQLite's documented min/max behavior, the
+// property the leaderboard above relies on too). It reads four arrays out of
+// that one entry — never a whole channels blob, which at forty events would be
+// megabytes. Ownership is the statement's `e.user_id = ?`; whether the track
+// exists at all is the second statement, so another user's track is a 404 and
+// an owned track with no telemetry is an empty answer.
+//
+// A trend is one car's (`events.vehicle_id`; null is its own group, "no car
+// linked"): `?vehicle_id=<id>` picks one, `none` the null group, and absent
+// picks the car of the most recent event here that has telemetry.
+type CornerLapRow = {
+  event_id: number;
+  start_date: string;
+  conditions: string | null;
+  temp_f: number | null;
+  vehicle_id: number | null;
+  vehicle_name: string | null;
+  session_id: number;
+  lap_id: number;
+  time_ms: number;
+  step_m: number | null;
+  speed: string | null;
+  lat_g: string | null;
+  yaw: string | null;
+  steering: string | null;
+  trace: string | null;
+};
+
+tracks.get("/tracks/:id/corners", requireEntitlement, async (c) => {
+  const userId = c.get("userId");
+  const trackId = c.req.param("id");
+  const [lapsRes, trackRes] = await c.env.DB.batch([
+    c.env.DB.prepare(
+      `SELECT e.id AS event_id, e.start_date, e.conditions, e.temp_f,
+              e.vehicle_id, v.name AS vehicle_name,
+              s.id AS session_id, l.id AS lap_id, MIN(l.time_ms) AS time_ms,
+              json_extract(s.channels, '$.dStepM') AS step_m,
+              json_extract(j.value, '$.speed') AS speed,
+              json_extract(j.value, '$.latG') AS lat_g,
+              json_extract(j.value, '$.yaw') AS yaw,
+              json_extract(j.value, '$.steering') AS steering,
+              s.trace
+         FROM events e
+         JOIN sessions s ON s.event_id = e.id
+         JOIN laps l ON l.session_id = s.id AND l.device_timed = 1
+         JOIN json_each(s.channels, '$.laps') j
+           ON json_extract(j.value, '$.timeMs') = l.time_ms
+         LEFT JOIN vehicles v ON v.id = e.vehicle_id
+        WHERE e.user_id = ?1 AND e.track_id = ?2
+        GROUP BY e.id
+        ORDER BY e.start_date ASC, e.id ASC`
+    ).bind(userId, trackId),
+    c.env.DB.prepare("SELECT id FROM tracks WHERE id = ? AND user_id = ?").bind(trackId, userId),
+  ]);
+  const track = trackRes.results[0] as { id: number } | undefined;
+  if (!track) return c.json({ error: "not found" }, 404);
+  const rows = lapsRes.results as CornerLapRow[];
+
+  // Every car with a telemetry event here, most recent visit first — the
+  // order the picker shows, and whose first entry is the default.
+  const groups = new Map<number | null, { vehicle_id: number | null; name: string | null; events: number }>();
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const r = rows[i];
+    const g = groups.get(r.vehicle_id);
+    if (g) g.events++;
+    else groups.set(r.vehicle_id, { vehicle_id: r.vehicle_id, name: r.vehicle_name, events: 1 });
+  }
+  const vehicles = [...groups.values()];
+
+  const asked = c.req.query("vehicle_id");
+  let vehicleId: number | null;
+  if (asked === undefined || asked === "") vehicleId = vehicles[0]?.vehicle_id ?? null;
+  else if (asked === "none") vehicleId = null;
+  else {
+    vehicleId = Number(asked);
+    if (!Number.isInteger(vehicleId) || vehicleId < 1) return c.json({ error: "invalid vehicle_id" }, 400);
+  }
+
+  const arr = (json: string | null) => (json ? (JSON.parse(json) as number[]) : undefined);
+  const candidates = rows
+    .filter((r) => r.vehicle_id === vehicleId)
+    .map((r) => ({
+      event_id: r.event_id,
+      start_date: r.start_date,
+      conditions: r.conditions,
+      temp_f: r.temp_f,
+      session_id: r.session_id,
+      lap_id: r.lap_id,
+      time_ms: r.time_ms,
+      stepM: r.step_m ?? 0,
+      entry: { n: 0, timeMs: r.time_ms, speed: arr(r.speed), latG: arr(r.lat_g), yaw: arr(r.yaw), steering: arr(r.steering) },
+      trace: parseTrace(r.trace),
+    }));
+  return c.json({ track_id: track.id, vehicle_id: vehicleId, vehicles, ...buildCornerTrends(candidates) });
 });
 
 tracks.get("/tracks", async (c) => {

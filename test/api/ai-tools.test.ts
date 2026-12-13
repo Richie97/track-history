@@ -65,7 +65,7 @@ describe("the tool list", () => {
     // DOM at load time would take the whole Worker down; this fails first.
     for (const m of [
       "format", "lap-stats", "channel-graphs", "sectors", "gears", "limits", "grip",
-      "corners", "balance", "health", "compare-laps", "garage", "units", "chart",
+      "corners", "balance", "health", "compare-laps", "garage", "units", "chart", "corner-trends",
     ]) {
       const mod = await import(`../../public/js/${m}.js`);
       expect(Object.keys(mod).length, m).toBeGreaterThan(0);
@@ -255,6 +255,47 @@ describe("tools", () => {
     expect(typed.has_telemetry).toBe(false);
   });
 
+  it("get_corner_trends returns the route's figures, labelled, without the line", async () => {
+    const { user, eventId, laterEvent, detail } = await logbook();
+    const route = (await user.api("GET", `/tracks/${detail.track_id}/corners`)).body;
+    const r = await run(user, "get_corner_trends", { track_id: detail.track_id });
+    expect(r.events.map((e: any) => [e.event_id, e.time_ms, e.time])).toEqual([
+      [eventId, 104000, "1:44.0"],
+      [laterEvent, 103500, "1:43.5"],
+    ]);
+    expect(r.vehicles).toEqual(route.vehicles);
+    expect(r.vehicle_id).toBe(route.vehicle_id);
+    expect(r.corners.map((c: any) => c.corner)).toEqual(["T1", "T2", "T3"]);
+    r.corners.forEach((c: any, i: number) => {
+      const from = route.corners[i];
+      expect(c).toEqual({
+        corner: `T${from.n}`, start_m: from.start_m, end_m: from.end_m, peak_lat_g: from.peak_g, visits: from.visits,
+        best_time_ms: from.best_time_ms, best_event_id: from.best_event_id, gained_ms: from.gained_ms, left_ms: from.left_ms,
+      });
+      expect(c.visits).toHaveLength(2);
+    });
+    expect(r.headline).toEqual({
+      most_gained: route.headline.most_gained == null ? null : `T${route.headline.most_gained}`,
+      most_left: route.headline.most_left == null ? null : `T${route.headline.most_left}`,
+    });
+    expect(r.corner_note).toMatch(/app's own numbering/);
+    expect(r).not.toHaveProperty("line");
+    expect(JSON.stringify(r)).not.toContain('"speed"');
+
+    // The car filter is the route's: 0 is "no car linked", and one with nothing says so.
+    const none = await run(user, "get_corner_trends", { track_id: detail.track_id, vehicle_id: 0 });
+    expect(none).toMatchObject({ vehicle_id: null, events: [], corners: [] });
+    expect(none.note).toMatch(/at least 2/);
+    expect(none).not.toHaveProperty("corner_note");
+    const same = await run(user, "get_corner_trends", { track_id: detail.track_id, vehicle_id: route.vehicle_id });
+    expect(same.corners).toEqual(r.corners);
+
+    const free = await signedInUser();
+    await expect(
+      runTool(env, { userId: free.id, entitledUntil: null }, "get_corner_trends", { track_id: detail.track_id })
+    ).rejects.toThrow(/Pro/);
+  });
+
   it("get_garage, get_setup_vs_lap_times, get_leaderboard and get_season_summary read through the API", async () => {
     const { user, eventId, detail } = await logbook();
     const garage = await run(user, "get_garage");
@@ -322,6 +363,7 @@ describe("ownership", () => {
       ["get_racing_line", { session_id: sessionId }],
       ["get_track_history", { track_id: detail.track_id }],
       ["get_setup_vs_lap_times", { track_id: detail.track_id }],
+      ["get_corner_trends", { track_id: detail.track_id }],
       ["get_leaderboard", { track_id: detail.track_id }],
     ];
     for (const [name, args] of calls) {

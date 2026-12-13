@@ -33,6 +33,7 @@ struct EntitlementTests {
             #expect(Entitlement.canCompareEvents(e) == c.expected.canCompareEvents, Comment(rawValue: c.name))
             #expect(Entitlement.canSaveLapVideo(e) == c.expected.canSaveLapVideo, Comment(rawValue: c.name))
             #expect(Entitlement.canUseAICoach(e) == c.expected.canUseAICoach, Comment(rawValue: c.name))
+            #expect(Entitlement.canViewCornerTrends(e) == c.expected.canViewCornerTrends, Comment(rawValue: c.name))
             #expect(Entitlement.manageUrl(e)?.absoluteString == c.expected.manageUrl, Comment(rawValue: c.name))
             #expect(Entitlement.entitlementSummary(e, fmtDate: fmt) == c.expected.summary, Comment(rawValue: c.name))
         }
@@ -246,6 +247,7 @@ struct EntitlementFixture: Decodable {
         let canCompareEvents: Bool
         let canSaveLapVideo: Bool
         let canUseAICoach: Bool
+        let canViewCornerTrends: Bool
         let manageUrl: String?
         let summary: String
     }

@@ -40,6 +40,7 @@
         "canCompareEvents": false,
         "canSaveLapVideo": false,
         "canUseAICoach": false,
+        "canViewCornerTrends": false,
         "manageUrl": null,
         "summary": "Free"
       }
@@ -72,6 +73,7 @@
         "canCompareEvents": false,
         "canSaveLapVideo": false,
         "canUseAICoach": false,
+        "canViewCornerTrends": false,
         "manageUrl": null,
         "summary": "Free"
       }
@@ -109,6 +111,7 @@
         "canCompareEvents": true,
         "canSaveLapVideo": true,
         "canUseAICoach": true,
+        "canViewCornerTrends": true,
         "manageUrl": "https://apps.apple.com/account/subscriptions",
         "summary": "Pro · renews <1800000000000>"
       }
@@ -146,6 +149,7 @@
         "canCompareEvents": true,
         "canSaveLapVideo": true,
         "canUseAICoach": true,
+        "canViewCornerTrends": true,
         "manageUrl": "https://play.google.com/store/account/subscriptions?package=app.trackevolution",
         "summary": "Pro · ends <1800000000000>"
       }
@@ -183,6 +187,7 @@
         "canCompareEvents": true,
         "canSaveLapVideo": true,
         "canUseAICoach": true,
+        "canViewCornerTrends": true,
         "manageUrl": "https://apps.apple.com/account/subscriptions",
         "summary": "Pro · renews <1800000000000>"
       }
@@ -220,6 +225,7 @@
         "canCompareEvents": true,
         "canSaveLapVideo": true,
         "canUseAICoach": true,
+        "canViewCornerTrends": true,
         "manageUrl": null,
         "summary": "Pro · lifetime"
       }
@@ -257,6 +263,7 @@
         "canCompareEvents": false,
         "canSaveLapVideo": false,
         "canUseAICoach": false,
+        "canViewCornerTrends": false,
         "manageUrl": "https://apps.apple.com/account/subscriptions",
         "summary": "Free"
       }
@@ -294,6 +301,7 @@
         "canCompareEvents": false,
         "canSaveLapVideo": false,
         "canUseAICoach": false,
+        "canViewCornerTrends": false,
         "manageUrl": "https://play.google.com/store/account/subscriptions?package=app.trackevolution",
         "summary": "Free"
       }
@@ -331,6 +339,7 @@
         "canCompareEvents": true,
         "canSaveLapVideo": true,
         "canUseAICoach": true,
+        "canViewCornerTrends": true,
         "manageUrl": "https://apps.apple.com/account/subscriptions",
         "summary": "Pro · renews <1>"
       }
@@ -368,6 +377,7 @@
         "canCompareEvents": true,
         "canSaveLapVideo": true,
         "canUseAICoach": true,
+        "canViewCornerTrends": true,
         "manageUrl": null,
         "summary": "Pro · renews <1800000000000>"
       }

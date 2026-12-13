@@ -81,6 +81,11 @@ public extension Entitlement {
     /// a bare "coach" is a person here (NS-38).
     static func canUseAICoach(_ entitlement: Entitlement?) -> Bool { isPro(entitlement) }
 
+    /// Corner trends across events (NS-59): the track page's Corners card. The
+    /// server gates `GET /api/tracks/:id/corners`; this decides whether the
+    /// card calls it, or draws the Pro offer in place without calling at all.
+    static func canViewCornerTrends(_ entitlement: Entitlement?) -> Bool { isPro(entitlement) }
+
     /// Where "Manage subscription" goes, by the store that sold it.
     static let APPLE_MANAGE_URL = URL(string: "https://apps.apple.com/account/subscriptions")!
     static let GOOGLE_MANAGE_URL = URL(

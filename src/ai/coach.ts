@@ -45,6 +45,7 @@ const TOOL_LABELS: Record<string, string> = {
   get_racing_line: "Reading the racing line…",
   get_track_history: "Reading your history at this track…",
   get_setup_vs_lap_times: "Reading your setup sheets…",
+  get_corner_trends: "Following each corner across your events…",
   get_garage: "Reading your garage…",
   get_leaderboard: "Reading the leaderboard…",
   get_season_summary: "Reading your season…",
