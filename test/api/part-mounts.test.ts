@@ -146,6 +146,21 @@ describe("equip and unequip", () => {
     expect([...both].sort()).toEqual([fronts, rears].sort());
   });
 
+  it("a second set of wheels swaps with the first and leaves the tires on", async () => {
+    const { api, vehicleId } = await garageUser();
+    const post = async (kind: string, name: string, extra = {}) =>
+      (await api("POST", `/vehicles/${vehicleId}/parts`, { kind, name, installed_on: "2026-03-01", ...extra })).body.id as number;
+    const enduros = await post("wheels", "Apex VS-5RS", { size: "19x10 ET40" });
+    const sprints = await post("wheels", "Apex Sprint", { size: "19x10 ET40", equipped: false });
+    const tires = await post("tires", "RE-71RS");
+    expect((await partOf(api, enduros)).size).toBe("19x10 ET40");
+
+    expect((await api("POST", `/parts/${sprints}/equip`, { on: "2026-06-01" })).body).toEqual({ ok: true, unequipped: [enduros] });
+    expect((await partOf(api, enduros)).mounts).toEqual([{ mounted_on: "2026-03-01", removed_on: "2026-06-01" }]);
+    expect((await partOf(api, tires)).equipped).toBe(true);
+    expect((await api("POST", `/parts/${enduros}/equip`, { on: "2026-06-02" })).body.unequipped).toEqual([sprints]);
+  });
+
   it("swap on create takes the old set off as of the new one's install date", async () => {
     const { api, vehicleId } = await garageUser();
     const old = (await api("POST", `/vehicles/${vehicleId}/parts`, { kind: "pads_front", name: "Old", installed_on: "2026-03-01" })).body.id;

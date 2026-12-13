@@ -17,6 +17,7 @@ export const PART_KINDS = [
   ["tires", "Tires (full set)"],
   ["tires_front", "Front tires"],
   ["tires_rear", "Rear tires"],
+  ["wheels", "Wheels"],
   ["rotors_front", "Front rotors"],
   ["rotors_rear", "Rear rotors"],
   ["brake_fluid", "Brake fluid"],

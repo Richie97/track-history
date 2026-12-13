@@ -120,6 +120,8 @@ public value class PartKind(public val rawValue: String) {
         /** A front or rear pair, for a staggered car (its own size and wear). */
         public val TIRES_FRONT: PartKind = PartKind("tires_front")
         public val TIRES_REAR: PartKind = PartKind("tires_rear")
+        /** A set of wheels; a second set swaps with the first. */
+        public val WHEELS: PartKind = PartKind("wheels")
         public val ROTORS_FRONT: PartKind = PartKind("rotors_front")
         public val ROTORS_REAR: PartKind = PartKind("rotors_rear")
         public val BRAKE_FLUID: PartKind = PartKind("brake_fluid")
@@ -127,7 +129,8 @@ public value class PartKind(public val rawValue: String) {
         public val OTHER: PartKind = PartKind("other")
 
         public val all: List<PartKind> = listOf(
-            PADS_FRONT, PADS_REAR, TIRES, TIRES_FRONT, TIRES_REAR, ROTORS_FRONT, ROTORS_REAR, BRAKE_FLUID, OIL, OTHER,
+            PADS_FRONT, PADS_REAR, TIRES, TIRES_FRONT, TIRES_REAR, WHEELS, ROTORS_FRONT, ROTORS_REAR, BRAKE_FLUID,
+            OIL, OTHER,
         )
     }
 }

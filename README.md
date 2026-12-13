@@ -1703,7 +1703,9 @@ on the top bar's *Garage* link and the dashboard's next-event hero:
   `part_mounts` records the stretches it was actually on the car, and wear,
   heat cycles and the odometer span accrue across those alone, so a second set
   of wheels or the street pads can come off and go back on without being
-  retired. `POST /api/parts/:id/equip` (`{ on? }`) puts a part back on and
+  retired. Wheels are a kind of their own (`wheels`), so two sets — an
+  endurance set and a lighter one for a personal-best attempt — swap with each
+  other and each keeps its own track hours. `POST /api/parts/:id/equip` (`{ on? }`) puts a part back on and
   takes off whatever shares its place (`equipSwapKinds` in `src/lib/wear.ts`:
   the same kind, and a full set against either pair; `other` swaps nothing),
   answering `{ ok, unequipped: [ids] }`; `POST /api/parts/:id/unequip` takes

@@ -532,7 +532,8 @@ Features added after the rewrite shipped, and where they landed:
   stretches a part was on the car, which the wear math now accrues over — with
   `POST /parts/:id/equip | /unequip`, and a refresh on a *retired* part ("buy
   another set of those"). Both `Part`s decode `size`, `equipped` and `mounts`,
-  both `PartKind`s carry the two new kinds, and both vehicle pages carry what
+  both `PartKind`s carry the two new kinds (and, since 2026-12, `wheels` — a
+  plain kind that swaps only with itself, labelled in all three), and both vehicle pages carry what
   the web one does: *On the car* and *Spares* sections in the car's own kind
   order, an Equipped switch per card that **never writes on its own** — it
   opens a confirm (an `EquipSheet` on iOS, one case of the page's single

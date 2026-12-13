@@ -933,6 +933,7 @@ public val PartKind.label: String
         PartKind.TIRES -> "Tires (full set)"
         PartKind.TIRES_FRONT -> "Front tires"
         PartKind.TIRES_REAR -> "Rear tires"
+        PartKind.WHEELS -> "Wheels"
         PartKind.ROTORS_FRONT -> "Front rotors"
         PartKind.ROTORS_REAR -> "Rear rotors"
         PartKind.BRAKE_FLUID -> "Brake fluid"

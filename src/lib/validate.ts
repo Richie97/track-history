@@ -223,6 +223,7 @@ export const PART_KINDS = [
   "tires", // a full set, when all four corners are the same tire
   "tires_front", // a front pair — its own size, wear and replacement
   "tires_rear",
+  "wheels", // a set of wheels — a second set swaps with the first, like any kind
   "rotors_front",
   "rotors_rear",
   "brake_fluid",

@@ -219,6 +219,8 @@ public struct PartKind: RawRepresentable, Codable, Hashable, Sendable {
     /// A front or rear pair, for a staggered car (its own size and wear).
     public static let tiresFront = PartKind(rawValue: "tires_front")
     public static let tiresRear = PartKind(rawValue: "tires_rear")
+    /// A set of wheels; a second set swaps with the first.
+    public static let wheels = PartKind(rawValue: "wheels")
     public static let rotorsFront = PartKind(rawValue: "rotors_front")
     public static let rotorsRear = PartKind(rawValue: "rotors_rear")
     public static let brakeFluid = PartKind(rawValue: "brake_fluid")
@@ -226,7 +228,8 @@ public struct PartKind: RawRepresentable, Codable, Hashable, Sendable {
     public static let other = PartKind(rawValue: "other")
 
     public static let all: [PartKind] = [
-        .padsFront, .padsRear, .tires, .tiresFront, .tiresRear, .rotorsFront, .rotorsRear, .brakeFluid, .oil, .other
+        .padsFront, .padsRear, .tires, .tiresFront, .tiresRear, .wheels, .rotorsFront, .rotorsRear, .brakeFluid, .oil,
+        .other
     ]
 
     /// `isTireKind` in `public/js/garage.js`: a full set or a front or rear pair.
