@@ -200,18 +200,46 @@ function trendMapSvg(geo) {
 const vehicleValue = (id) => (id == null ? "none" : String(id));
 const vehicleName = (v) => v.name ?? "No car linked";
 
+// The car picker, with more than one car to pick from. It sits in the open
+// panel's body, not its <summary>: a control inside the summary would fight
+// the toggle for the click.
 function carPickerHtml(data) {
   const vehicles = data.vehicles ?? [];
-  if (vehicles.length < 2) {
-    return vehicles.length ? ` · <span class="ct-car">${esc(vehicleName(vehicles[0]))}</span>` : "";
-  }
+  if (vehicles.length < 2) return "";
   const options = vehicles
     .map(
       (v) =>
         `<option value="${esc(vehicleValue(v.vehicle_id))}"${v.vehicle_id === data.vehicle_id ? " selected" : ""}>${esc(vehicleName(v))} (${v.events})</option>`
     )
     .join("");
-  return ` · <label class="ct-car"><span class="visually-hidden">Car</span><select data-ct-car>${options}</select></label>`;
+  return `<div class="ct-carline"><label class="ct-car">Car <select data-ct-car>${options}</select></label></div>`;
+}
+
+// What the closed panel says is inside — "Corvette C7 · 12 corners · 5
+// events", or that there is no trend yet. The native cards say the same.
+export const NO_TREND = "no trend yet";
+const count = (n, noun) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+export function trendSummaryText(data) {
+  const car = (data.vehicles ?? []).find((v) => v.vehicle_id === data.vehicle_id);
+  const inside = data.corners?.length
+    ? `${count(data.corners.length, "corner")} · ${count(data.events?.length ?? 0, "event")}`
+    : NO_TREND;
+  return [car ? vehicleName(car) : null, inside].filter(Boolean).join(" · ");
+}
+
+// The panel is a <details>, collapsed by default as the event page's setup
+// notebook is: a dozen rows would otherwise sit between the chart and the
+// events on every visit.
+function panelHtml(data, open, body) {
+  return `<details class="chart-card corner-trends" id="corner-trends"${open ? " open" : ""}>
+    <summary>
+      <span class="chart-title">Corners</span>
+      <span class="ga-count">${esc(trendSummaryText(data))}</span>
+      <span class="ga-caret" aria-hidden="true">▸</span>
+    </summary>
+    ${carPickerHtml(data)}
+    ${body}
+  </details>`;
 }
 
 // What the panel says under two usable events, naming what is missing.
@@ -238,11 +266,11 @@ export function trendEmptyText(data) {
  * @param {string} opts.units          the account's unit system
  * @param {(e: object) => string} [opts.conditionsText]  an event's conditions, already display text
  * @param {(query: string) => string} [opts.compareHref] the compare page's href for a pair's query
+ * @param {boolean} [opts.open]        drawn open; closed is the default
  */
-export function cornersPanelHtml(data, { units, conditionsText = () => "", compareHref = null } = {}) {
-  const title = `<div class="chart-title">Corners${carPickerHtml(data)}</div>`;
+export function cornersPanelHtml(data, { units, conditionsText = () => "", compareHref = null, open = false } = {}) {
   if (!data.corners?.length) {
-    return `<div class="chart-card corner-trends" id="corner-trends">${title}${emptyHtml({ body: esc(trendEmptyText(data)), compact: true })}</div>`;
+    return panelHtml(data, open, emptyHtml({ body: esc(trendEmptyText(data)), compact: true }));
   }
   const unit = speedUnit(units);
   const spd = (kph) => convSpeedKph(kph, units).toFixed(0);
@@ -301,9 +329,10 @@ export function cornersPanelHtml(data, { units, conditionsText = () => "", compa
     ? ` Wet and damp events are in the rows but never set a best or the headline.`
     : "";
 
-  return `<div class="chart-card corner-trends" id="corner-trends">
-    ${title}
-    ${headline ? `<div class="ct-headline">${headline}</div>` : ""}
+  return panelHtml(
+    data,
+    open,
+    `${headline ? `<div class="ct-headline">${headline}</div>` : ""}
     <div class="ct-body${geo ? " has-map" : ""}">
       <div class="ct-rows">
         <div class="ct-cols" aria-hidden="true"><span></span><span>Min speed</span><span>Time</span><span></span><span>Latest v best</span></div>
@@ -311,15 +340,17 @@ export function cornersPanelHtml(data, { units, conditionsText = () => "", compa
       </div>
       ${geo ? trendMapSvg(geo) : ""}
     </div>
-    <p class="hint ct-foot">${esc(trendFooterText(data))}. Corner numbers are the app's own for this track, not the circuit's.${wetNote}</p>
-  </div>`;
+    <p class="hint ct-foot">${esc(trendFooterText(data))}. Corner numbers are the app's own for this track, not the circuit's.${wetNote}</p>`
+  );
 }
 
-// The DOM half: the car picker, and the open row's corner marked on the map.
-// Rows are an exclusive <details> group; the handler also closes the others
-// for browsers that don't honour `name`.
-export function bindCornersPanel(root, { onCar } = {}) {
+// The DOM half: the panel's own toggle, the car picker, and the open row's
+// corner marked on the map. Rows are an exclusive <details> group; the handler
+// also closes the others for browsers that don't honour `name`. `toggle`
+// doesn't bubble, so the panel's listener never hears a row's.
+export function bindCornersPanel(root, { onCar, onToggle } = {}) {
   if (!root) return;
+  if (onToggle) root.addEventListener("toggle", () => onToggle(root.open));
   const select = root.querySelector("[data-ct-car]");
   if (select && onCar) select.onchange = () => onCar(select.value);
   const mark = root.querySelector("[data-ct-map-corner]");

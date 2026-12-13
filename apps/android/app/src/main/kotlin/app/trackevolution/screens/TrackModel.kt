@@ -40,7 +40,7 @@ class TrackModel(
     private val scope: CoroutineScope,
     private val api: ApiClient,
     val trackId: Int,
-    /** Keeps the Corners card's car and open row across process death (NS-59). */
+    /** Keeps the Corners card's car, open row and whether it is open across process death (NS-59). */
     saved: SavedStateHandle? = null,
 ) {
     var state by mutableStateOf<LoadState>(LoadState.Loading)
@@ -171,6 +171,17 @@ class TrackModel(
     /** The corner whose visits are showing, by its number; null when none is. */
     var openCorner: Int? by SavedState<Int?>(saved, "openCorner", null)
         private set
+
+    /**
+     * Whether the Corners card is open. Closed on every fresh visit to the
+     * page; kept while the page lives, so picking a car does not shut it.
+     */
+    var cornersExpanded: Boolean by SavedState(saved, "cornersExpanded", false)
+        private set
+
+    fun toggleCorners() {
+        cornersExpanded = !cornersExpanded
+    }
 
     /** Only the newest request may answer: a car picked twice quickly must not flicker back. */
     private var cornersRequest = 0

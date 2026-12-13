@@ -252,12 +252,13 @@ class CornerTrendsCardTest {
         show(model, canView = true, onCompare = { a, b -> compared += a to b })
         await { model.cornerTrends != null }
         compose.waitForIdle()
+        invoke(CornerTrendsText.SHOW)
 
         val said = description()
         assertTrue(said, said.contains("T1: minimum speed 49 to 54 mph, time 13.82 to 12.86 seconds, the latest is your best"))
         assertTrue(said, said.contains("T2: minimum speed 60 to 59 mph, time 12.12 to 12.15 seconds, plus 0.04 seconds off your best"))
         assertTrue(said, said.contains(CornerTrendsText.NUMBERS_NOTE))
-        assertEquals(listOf("Show T1 by event", "Show T2 by event"), actions())
+        assertEquals(listOf(CornerTrendsText.HIDE, "Show T1 by event", "Show T2 by event"), actions())
 
         invoke("Show T2 by event")
         assertEquals(2, model.openCorner)
@@ -274,11 +275,41 @@ class CornerTrendsCardTest {
     }
 
     @Test
+    fun `the card lands closed, saying what is inside, and opens and shuts`() {
+        val handle = SavedStateHandle()
+        val model = model(api(), handle)
+        show(model, canView = true)
+        await { model.cornerTrends != null }
+        compose.waitForIdle()
+
+        assertFalse(model.cornersExpanded)
+        val closed = description()
+        assertTrue(closed, closed.startsWith("${CornerTrendsText.TITLE}. "))
+        assertTrue(closed, closed.contains("2 corners"))
+        assertFalse(closed, closed.contains("T1:"))
+        assertEquals(listOf(CornerTrendsText.SHOW), actions())
+        assertEquals("Collapsed", card().config[SemanticsProperties.StateDescription])
+
+        invoke(CornerTrendsText.SHOW)
+        assertTrue(model.cornersExpanded)
+        assertTrue(description().contains("T1:"))
+        assertEquals("Expanded", card().config[SemanticsProperties.StateDescription])
+        // Open survives process death with the page; a fresh visit is a new handle.
+        assertTrue(model(api(), handle).cornersExpanded)
+        assertFalse(model(api()).cornersExpanded)
+
+        invoke(CornerTrendsText.HIDE)
+        assertFalse(model.cornersExpanded)
+        assertEquals(listOf(CornerTrendsText.SHOW), actions())
+    }
+
+    @Test
     fun `metric units reach the card`() {
         val model = model(api())
         show(model, canView = true, units = UnitSystem.METRIC)
         await { model.cornerTrends != null }
         compose.waitForIdle()
+        invoke(CornerTrendsText.SHOW)
         assertTrue(description().contains("T1: minimum speed 79 to 87 km/h"))
     }
 
@@ -310,9 +341,11 @@ class CornerTrendsCardTest {
         show(model, canView = true)
         await { model.cornerTrends != null }
         compose.waitForIdle()
+        assertTrue(description(), description().contains(CornerTrendsText.NO_TREND))
+        invoke(CornerTrendsText.SHOW)
         val said = description()
         assertTrue(said, said.contains("Corner trends need two events with a telemetry lap in the same car. This car has 1 here"))
-        assertEquals(listOf("Show ${CornerTrendsText.NO_CAR_NAME}"), actions())
+        assertEquals(listOf(CornerTrendsText.HIDE, "Show ${CornerTrendsText.NO_CAR_NAME}"), actions())
     }
 
     @Test

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   comparePairQuery, cornerComparePair, cornerRow, cornerSegmentPoints, cornersPanelHtml, fmtCornerTime,
-  trendEmptyText, trendFooterText, trendHeadlineItems, trendMapGeometry, trendSparkSvg,
+  trendEmptyText, trendFooterText, trendHeadlineItems, trendMapGeometry, trendSparkSvg, trendSummaryText,
 } from "../../public/js/corner-trends-view.js";
 
 // The route's own answer, as the golden pins it — with the ids the generator
@@ -90,6 +90,22 @@ describe("corner trends panel", () => {
     expect(html).toContain("Corner numbers are the app's own for this track");
     expect(trendFooterText({ events: [{}], excluded: [{ reason: "length" }, { reason: "new_reason" }, { reason: "length" }] }))
       .toBe("1 event · 3 left out (lap length didn't match; couldn't be lined up)");
+  });
+
+  it("is collapsed by default, saying what is inside, and opens when asked", () => {
+    const d = golden();
+    const closed = cornersPanelHtml(d, opts);
+    expect(closed).toMatch(/^<details class="chart-card corner-trends" id="corner-trends">/);
+    expect(trendSummaryText(d)).toBe(`Corvette C7 · ${d.corners.length} corners · ${d.events.length} events`);
+    expect(closed).toContain(`<span class="ga-count">${trendSummaryText(d)}</span>`);
+    expect(cornersPanelHtml(d, { ...opts, open: true })).toMatch(/^<details class="chart-card corner-trends" id="corner-trends" open>/);
+    // The picker is in the body: a control in the summary would fight the toggle.
+    d.vehicles.push({ vehicle_id: null, name: null, events: 2 });
+    const summary = cornersPanelHtml(d, opts).match(/<summary>[\s\S]*?<\/summary>/)[0];
+    expect(summary).not.toContain("<select");
+    expect(trendSummaryText({ vehicles: [], events: [], corners: [] })).toBe("no trend yet");
+    expect(trendSummaryText({ vehicle_id: null, vehicles: [{ vehicle_id: null, name: null }], events: [{}], corners: [{}] }))
+      .toBe("No car linked · 1 corner · 1 event");
   });
 
   it("offers the car picker only with more than one car", () => {

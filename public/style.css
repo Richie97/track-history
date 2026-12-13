@@ -541,7 +541,23 @@ tr.you-row td { background: var(--accent-tint); }
 
 /* Corner trends on the track page (NS-59, js/corner-trends-view.js): a row per
    corner — an exclusive <details> group — beside the reference lap's line,
-   which marks the open row's corner. */
+   which marks the open row's corner. The panel is itself a <details>,
+   collapsed by default like the setup notebook. */
+.corner-trends > summary {
+  display: flex; gap: 12px; align-items: baseline;
+  cursor: pointer; list-style: none;
+}
+.corner-trends > summary::-webkit-details-marker { display: none; }
+.corner-trends > summary .chart-title { margin: 0; }
+.corner-trends > summary .ga-count { font-size: var(--fs-sm); color: var(--text-muted); min-width: 0; }
+.corner-trends > summary .ga-caret {
+  margin-left: auto; align-self: center; color: var(--text-muted);
+  font-size: 22px; line-height: 1;
+  transition: transform 0.15s ease;
+}
+.corner-trends[open] > summary .ga-caret { transform: rotate(90deg); }
+.corner-trends[open] > summary { margin-bottom: 8px; }
+.corner-trends .ct-carline { margin: 0 0 10px; font-size: var(--fs-sm); color: var(--text-muted); }
 .corner-trends .ct-car select { font: inherit; font-size: var(--fs-sm); padding: 2px 6px; }
 .corner-trends .ct-headline { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 4px 0 14px; font-size: var(--fs-sm); }
 .corner-trends .ct-head .k { color: var(--text-muted); }

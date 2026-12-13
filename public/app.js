@@ -1525,6 +1525,10 @@ function leaderboardHtml(lb, viewerBestMs = null, trackId = null) {
     <span id="lb-msg" class="goal-msg"></span>`;
 }
 
+// Track ids whose Corners panel is open — collapsed by default, but picking a
+// car re-renders the page through route() and must not snap it shut.
+const cornersPanelOpen = new Set();
+
 async function viewTrack(trackId, params) {
   // Corner trends (NS-59): Pro, the driver's own, and one car at a time — the
   // car rides the hash (`car=<id | none>`), absent for the route's default. A
@@ -1663,6 +1667,7 @@ async function viewTrack(trackId, params) {
         : cornersOn
           ? cornerTrends
             ? cornersPanelHtml(cornerTrends, {
+                open: cornersPanelOpen.has(Number(trackId)),
                 units: currentUnits(),
                 conditionsText: fmtConditions,
                 compareHref: (query) => `#/track/${trackId}/lap-compare?${query}`,
@@ -1727,6 +1732,10 @@ async function viewTrack(trackId, params) {
       location.hash = trackHash({ dry: dryBox.checked });
     };
   bindCornersPanel(view.querySelector("#corner-trends"), {
+    onToggle: (open) => {
+      if (open) cornersPanelOpen.add(Number(trackId));
+      else cornersPanelOpen.delete(Number(trackId));
+    },
     onCar: (carId) => {
       location.hash = trackHash({ carId });
     },

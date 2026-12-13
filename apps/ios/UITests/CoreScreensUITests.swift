@@ -250,13 +250,19 @@ final class CoreScreensUITests: XCTestCase {
         card.tap()
         XCTAssertTrue(app.staticTexts["Personal best"].waitForExistence(timeout: 15))
 
+        // The card lands closed (its title and what is inside), and opens on a tap.
+        let toggle = app.buttons["cornersToggle"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 15), "a Pro account gets the Corners card, closed")
         let trend = app.descendants(matching: .any)["cornersCard"].firstMatch
         let empty = app.descendants(matching: .any)["cornersEmpty"].firstMatch
+        XCTAssertFalse(trend.exists || empty.exists, "the Corners card is collapsed on landing")
+        XCTAssertFalse(app.staticTexts["Corner trends"].exists, "and is never the Pro offer")
+        toggle.tap()
         let deadline = Date().addingTimeInterval(15)
         while !trend.exists, !empty.exists, Date() < deadline {
             RunLoop.current.run(until: Date().addingTimeInterval(0.25))
         }
-        XCTAssertTrue(trend.exists || empty.exists, "a Pro account gets the Corners card, with a trend or its empty state")
+        XCTAssertTrue(trend.exists || empty.exists, "opened, the Corners card has a trend or its empty state")
         XCTAssertFalse(app.staticTexts["Corner trends"].exists, "and never the Pro offer")
         attach(app, named: "track-corners")
     }
