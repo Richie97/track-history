@@ -317,36 +317,58 @@ screen changed. Where it differs from the text above as first written:
 - **`get_corner_trends` leaves `line` out** (`get_racing_line` has it) and
   labels corners `T1…`; `vehicle_id: 0` asks for the "no car linked" group.
 
+## As built — ticket 2
+
+The web's Corners panel ([#517](https://github.com/Richie97/track-history/issues/517)):
+`public/js/corner-trends-view.js`, drawn by `viewTrack`. Where it differs from
+*3. Web* above, or decides something that section left open — the two native
+cards follow the first two:
+
+- **A row's figures are dry visits only.** First → latest minimum speed and
+  time, and the trend line, read the dry visits — the pair `gained_ms` and
+  `left_ms` are computed over — so a wet latest event never shows as a
+  regression in the row. Wet visits are in the opened row, dimmed. A corner
+  with no dry visit at all falls back to every visit and shows no status.
+- **Compare these laps is the latest dry lap against the best — or against
+  the first dry visit when the latest is the best**, so an improving corner
+  still has a compare. The hint beside the button says which. Absent with
+  fewer than two dry visits.
+- **The compare link names laps by id** (`a=lap:<id>&b=lap:<id>`), which the
+  response carries; `viewLapCompare` accepts that beside its own
+  `session:lapNum` keys.
+- **Corner times are seconds to two decimals** (`6.21 s`, this file's own
+  figure), not `fmtMs`'s `0:06.21`; a minute or more keeps `fmtMs`.
+- **Rows are an exclusive `<details>` group**, not a route: opening one does
+  not re-render the page. The car does ride the hash (`car=<id | none>`).
+- **The track page had no map**, so the panel draws the response's `line`
+  itself as an SVG outline with the open row's corner marked. No `line`, no
+  map.
+- **A failed read leaves the panel out** (offline with nothing cached), as
+  the setup history beside it does.
+
 ## As built — ticket 3
 
-The iOS card ([#518](https://github.com/Richie97/track-history/issues/518)).
-Built before the web panel, so these are the choices the other two clients
-should match rather than ones copied from the web:
+The iOS card ([#518](https://github.com/Richie97/track-history/issues/518)):
+the Kit's `CornerTrendCard` and the card in `TrackScreen.swift`. It was
+written beside the web panel rather than from it, and lands on the same two
+rules (dry visits for a row's figures; the compare's two laps). It shares the
+web's words for the left-out reasons, the footer, the numbering note and the
+empty state. Where it differs:
 
 - **A row is two lines, not five columns.** The label, the trend line and
   *best* or the gap on the first; first → latest minimum speed and time under
-  it. The same numbers as the mock above, laid out for a phone.
-- **A row's figures are its dry visits.** First → latest, the trend line and
-  the compare are read from the visits `gained_ms` and `left_ms` are computed
-  over, so a row never disagrees with its own gap. A wet event appears in the
-  opened row, marked, and nowhere else.
-- **Which two laps the compare opens.** The latest dry visit's lap as lap A
-  against the best visit's as lap B. When the latest visit *is* the best, B is
-  the first visit's lap: the pair the gain is measured between. No compare
-  with fewer than two dry visits.
+  it. The same numbers, laid out for a phone.
 - **The map is inside the opened row**, under the visits, so opening a row
-  never moves it under the finger. It draws the reference line plain with the
-  corner's `start_m`–`end_m` marked; the ends are interpolated, since `line`
-  is much coarser than the corner grid.
-- **Corner times read in seconds** (`6.21 s`), gaps signed (`+0.31 s`).
-- **Left-out reasons, in words:** `length` "different lap length",
-  `alignment` "couldn't be lined up with the others", `no_direction` "no
-  steering or yaw data", `no_data` "no speed or lateral G data", anything else
-  "couldn't be used".
+  never moves it under the finger.
+- **A corner with no dry visit shows dashes**, where the web falls back to
+  every visit. Its visits are still in the opened row.
+- **The headline dates by month** (`since Feb 2026`), and gaps carry a space
+  before the unit (`+0.31 s`).
+- **Corner times are always seconds**; there is no minute-or-more case.
 - **The empty state keeps the car picker**, since another car may have a
-  trend, and says when exactly one event is usable.
+  trend.
 - **A free account never calls the route**; a 402 from a stale tier draws the
-  same offer.
+  same offer. A failed read shows its message and *Try again* in the card.
 
 ## Acceptance criteria
 

@@ -214,41 +214,55 @@ public enum CornerTrendCard {
 
     // MARK: - Footer and empty state
 
-    /// Why an event was left out, in a few words; an unknown reason reads generically.
+    /// Why an event was left out, in the web's words (`EXCLUDED_REASONS` in
+    /// `public/js/corner-trends-view.js`); an unknown reason reads generically.
     public static func reasonText(_ reason: String) -> String {
         switch reason {
-        case "length": "different lap length"
-        case "alignment": "couldn't be lined up with the others"
+        case "length": "lap length didn't match"
+        case "alignment": "start/finish line couldn't be matched"
         case "no_direction": "no steering or yaw data"
-        case "no_data": "no speed or lateral G data"
-        default: "couldn't be used"
+        case "no_data": "no speed or cornering data"
+        default: "couldn't be lined up"
         }
     }
 
-    /// "1 left out (different lap length)", or nil when nothing was.
-    public static func excludedText(_ trends: CornerTrends) -> String? {
-        guard !trends.excluded.isEmpty else { return nil }
+    /// The distinct reasons, in the order they first appear.
+    private static func reasons(_ trends: CornerTrends) -> String {
         var reasons: [String] = []
         for text in trends.excluded.map({ reasonText($0.reason) }) where !reasons.contains(text) {
             reasons.append(text)
         }
-        return "\(trends.excluded.count) left out (\(reasons.joined(separator: ", ")))"
+        return reasons.joined(separator: "; ")
     }
 
-    /// "5 events · 1 left out (different lap length)".
+    /// "1 left out (lap length didn't match)", or nil when nothing was.
+    public static func excludedText(_ trends: CornerTrends) -> String? {
+        guard !trends.excluded.isEmpty else { return nil }
+        return "\(trends.excluded.count) left out (\(reasons(trends)))"
+    }
+
+    /// "5 events · 1 left out (lap length didn't match)".
     public static func footer(_ trends: CornerTrends) -> String {
         [events(trends.events.count), excludedText(trends)].compactMap(\.self).joined(separator: " · ")
     }
 
-    /// The card's last line, on every client.
-    public static let NUMBERING_NOTE = "Corner numbers are the app's own for this track."
+    /// The card's last line, in the web's words.
+    public static let NUMBERING_NOTE = "Corner numbers are the app's own for this track, not the circuit's."
 
-    /// What the card says with no corner list: under two usable events for this car.
+    /// What the card says with no corner list, naming what is missing —
+    /// `trendEmptyText` in `public/js/corner-trends-view.js`, word for word.
     public static func emptyText(_ trends: CornerTrends) -> String {
-        let base = trends.events.count == 1
-            ? "One event here has telemetry in this car. Corner trends start with the second."
-            : "Corner trends start once two events here have telemetry in the same car."
-        return [base, excludedText(trends).map { "\($0)." }].compactMap(\.self).joined(separator: " ")
+        let n = trends.events.count
+        let out = trends.excluded.count
+        let several = trends.vehicles.count > 1
+        if trends.vehicles.isEmpty {
+            return "Corner trends compare your events here with each other. No event at this track has telemetry yet — import or record a session at two of them."
+        }
+        if n >= 2 { return "No corner was found in these laps, so there is no trend to show yet." }
+        let have = "\(n == 1 ? "Only one event" : "No event") here\(several ? " in this car" : "") has telemetry that can be used"
+        let need = n == 1 ? "one more" : "two"
+        let left = out > 0 ? " \(out) \(out == 1 ? "was" : "were") left out (\(reasons(trends)))." : ""
+        return "\(have). A trend needs \(need): import or record a session at another event\(several ? " in the same car" : "").\(left)"
     }
 
     // MARK: - The map

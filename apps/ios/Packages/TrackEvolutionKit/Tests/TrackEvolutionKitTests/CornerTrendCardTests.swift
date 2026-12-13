@@ -102,13 +102,13 @@ struct CornerTrendCardTests {
 
     @Test func theFooterCountsTheEventsAndSaysWhyOneWasLeftOut() throws {
         var trends = try golden
-        #expect(CornerTrendCard.footer(trends) == "3 events · 1 left out (different lap length)")
+        #expect(CornerTrendCard.footer(trends) == "3 events · 1 left out (lap length didn't match)")
 
         trends.excluded.append(.init(eventId: 9, startDate: "2026-05-01", reason: "no_direction"))
         trends.excluded.append(.init(eventId: 10, startDate: "2026-05-02", reason: "length"))
         trends.excluded.append(.init(eventId: 11, startDate: "2026-05-03", reason: "something_new"))
         #expect(CornerTrendCard.footer(trends)
-            == "3 events · 4 left out (different lap length, no steering or yaw data, couldn't be used)")
+            == "3 events · 4 left out (lap length didn't match; no steering or yaw data; couldn't be lined up)")
 
         trends.excluded = []
         #expect(CornerTrendCard.footer(trends) == "3 events")
@@ -119,12 +119,18 @@ struct CornerTrendCardTests {
         trends.corners = []
         trends.events = Array(trends.events.prefix(1))
         #expect(CornerTrendCard.emptyText(trends)
-            == "One event here has telemetry in this car. Corner trends start with the second. "
-            + "1 left out (different lap length).")
+            == "Only one event here has telemetry that can be used. A trend needs one more: "
+            + "import or record a session at another event. 1 was left out (lap length didn't match).")
         trends.events = []
         trends.excluded = []
+        trends.vehicles.append(.init(vehicleId: nil, name: nil, events: 1))
         #expect(CornerTrendCard.emptyText(trends)
-            == "Corner trends start once two events here have telemetry in the same car.")
+            == "No event here in this car has telemetry that can be used. A trend needs two: "
+            + "import or record a session at another event in the same car.")
+        trends.vehicles = []
+        #expect(CornerTrendCard.emptyText(trends)
+            == "Corner trends compare your events here with each other. No event at this track has "
+            + "telemetry yet — import or record a session at two of them.")
     }
 
     @Test func aCornerIsCutOutOfTheRacingLineByDistance() throws {
@@ -153,7 +159,7 @@ struct CornerTrendCardTests {
             == "Most gained: T1 −0.95 s since Feb 2026. Most left: T2 +0.04 s off your own best. "
             + "T1: minimum speed 49 to 54 mph, time 13.82 to 12.86 s, best. "
             + "T2: minimum speed 60 to 59 mph, time 12.12 to 12.15 s, +0.04 s. "
-            + "3 events · 1 left out (different lap length)")
+            + "3 events · 1 left out (lap length didn't match)")
     }
 
     @Test func theCarPickerNamesTheUnlinkedGroupAndAsksForIt() {
