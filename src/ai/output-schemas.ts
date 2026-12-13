@@ -206,6 +206,41 @@ export const OUTPUT_SCHEMAS = {
     temp_f: numberOrNull, best_ms: msOrNull, consistency: described(numberOrNull, "Coefficient of variation as a fraction, not percent."),
     data: setup, best: formattedTime,
   })) }),
+  get_corner_trends: object({
+    track_id: integer,
+    vehicle_id: described(integerOrNull, "The car this trend is for; null is the group of events with no car linked."),
+    vehicles: described(array(object({ vehicle_id: integerOrNull, name: textOrNull, events: integer })),
+      "Every car with a telemetry event at this track, most recent visit first, with how many such events it has."),
+    step_m: described(numberOrNull, "Grid spacing of the reference lap in metres; null with no usable event."),
+    length_m: described(numberOrNull, "Driven length of the reference lap (the fastest of the events' laps); every lap is put on its distance axis."),
+    events: described(array(object({
+      event_id: integer, start_date: date, conditions: textOrNull, temp_f: numberOrNull,
+      session_id: integer, lap_id: integer, time_ms: ms, time: formattedTime,
+    })), "The events in the trend, oldest first; each corner's visits are in this order."),
+    excluded: array(object({
+      event_id: integer, start_date: date,
+      reason: described({ enum: ["length", "no_direction", "alignment", "no_data"] },
+        "length: driven length more than 5% off the reference (another layout, or an off). no_direction: the lap stored no yaw or steering while enough others did. alignment: the lap could not be lined up with the reference. no_data: no speed or lateral-G trace."),
+    })),
+    corners: array(object({
+      corner: string, start_m: number, end_m: number,
+      peak_lat_g: described(number, "Highest lateral G any of the laps saw in the corner."),
+      visits: described(array(nullable(object({
+        min_speed_kph: number,
+        time_ms: described(integer, "Time from the corner's first grid point to its last, in milliseconds."),
+      }))), "One per entry of events, same order; null when that lap does not cover the corner."),
+      best_time_ms: described(integerOrNull, "Fastest dry visit."),
+      best_event_id: integerOrNull,
+      gained_ms: described(integerOrNull, "First dry visit minus latest dry visit: positive is time found. Null with fewer than two dry visits."),
+      left_ms: described(integerOrNull, "Latest dry visit minus the best: positive is time the driver has already shown. Null with fewer than two dry visits."),
+    })),
+    headline: object({
+      most_gained: described(textOrNull, "The corner with the largest positive gained_ms, or null."),
+      most_left: described(textOrNull, "The corner with the largest positive left_ms, or null."),
+    }),
+    corner_note: string,
+    note: string,
+  }, ["corner_note", "note"]),
   get_garage: object({ vehicles: array(object({
     vehicle_id: integer, name: string, notes: textOrNull, is_default: boolean,
     on_track_hours: number, event_count: integer, track_days: number,

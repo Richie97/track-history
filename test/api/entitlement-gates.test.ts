@@ -62,6 +62,8 @@ const EXPECTED_GATES = [
   "DELETE /events/:id/setups/:day",
   "GET /events/:id/setups/prefill",
   "GET /tracks/:id/setups",
+  // Corner trends across events (NS-59): analysis over the channel data.
+  "GET /tracks/:id/corners",
   // Inviting a coach (NS-38): what it shares is the analysis Pro pays for.
   // Accepting, listing and revoking stay free.
   "POST /coaching/invites",
@@ -151,6 +153,7 @@ describe("a free account meeting the gates", () => {
       ["DELETE", `/events/${eventId}/setups/1`],
       ["GET", `/events/${eventId}/setups/prefill?day=1`],
       ["GET", `/tracks/${trackId}/setups`],
+      ["GET", `/tracks/${trackId}/corners`],
       ["POST", "/coaching/invites"],
       ["POST", "/sessions/1/clip", { time_ms: 90_000, size_bytes: 10, duration_ms: 95_000, lap_offset_ms: 3_000 }],
       ["GET", "/clips/1/url"],
@@ -193,6 +196,7 @@ describe("a Pro account meeting the same routes", () => {
     const trackId = (await api("GET", "/tracks")).body[0].id;
     expect((await api("GET", "/garage")).status).toBe(200);
     expect((await api("GET", `/tracks/${trackId}/setups`)).status).toBe(200);
+    expect((await api("GET", `/tracks/${trackId}/corners`)).status).toBe(200);
     expect((await api("GET", `/events/${eventId}/setups/prefill?day=1`)).status).toBe(200);
     expect((await api("PUT", `/events/${eventId}/setups/1`, { tp_hot: { fl: 34, fr: 34 } })).status).toBe(200);
     expect((await api("DELETE", `/events/${eventId}/setups/1`)).status).toBe(200);

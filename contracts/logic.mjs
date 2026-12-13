@@ -338,6 +338,7 @@ import {
   entitlementSummary,
   canSaveLapVideo,
   canUseAICoach,
+  canViewCornerTrends,
   FREE_CHANNELS,
   canViewChannel,
   isPro,
@@ -2699,6 +2700,7 @@ const entitlementCases = [
     canCompareEvents: canCompareEvents(c.entitlement),
     canSaveLapVideo: canSaveLapVideo(c.entitlement),
     canUseAICoach: canUseAICoach(c.entitlement),
+    canViewCornerTrends: canViewCornerTrends(c.entitlement),
     manageUrl: manageUrl(c.entitlement),
     // The date text is locale work; the fixture pins the shape around it.
     summary: entitlementSummary(c.entitlement, (ms) => `<${ms}>`),

@@ -23,6 +23,7 @@ import type { AppContext, Env } from "../types";
 import { OUTPUT_SCHEMAS, type OutputSchema } from "./output-schemas";
 import { fmtMs } from "../../public/js/format.js";
 import { partKindLabel, partStatus, fmtRemaining } from "../../public/js/garage.js";
+import { MIN_TREND_EVENTS } from "../../public/js/corner-trends.js";
 import {
   type DetailSession,
   type LapSide,
@@ -518,6 +519,63 @@ export const TOOLS: Tool[] = [
     async handler(ctx, args) {
       const rows = await apiGet<any[]>(ctx.env, ctx.user, `/tracks/${args.track_id}/setups`);
       return { setups: rows.map((r) => ({ ...r, best: time(r.best_ms) })) };
+    },
+  },
+  {
+    name: "get_corner_trends",
+    outputSchema: OUTPUT_SCHEMAS.get_corner_trends,
+    title: "Corner trends",
+    description:
+      "Each corner at one track followed across every event with telemetry there, for one car: the minimum speed through it and the time it took on each visit (one lap per event — that event's fastest lap with telemetry), each corner's best time, the time gained since the first dry visit and the time left against the driver's own best, and which corner gained the most and which has the most left. The question it answers is where the lap time came from. Wet, damp and mixed events are listed and marked by `conditions` but never set a best, a gain or the headline. `excluded` names events left out and why. Needs Pro.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        track_id: id("The track (from list_tracks)."),
+        vehicle_id: {
+          type: "integer",
+          description:
+            "The car to follow (vehicle_id from the result's `vehicles`, or get_garage). Omit for the car of the most recent event with telemetry; 0 for events with no car linked.",
+          minimum: 0,
+        },
+      },
+      required: ["track_id"],
+      additionalProperties: false,
+    },
+    async handler(ctx, args) {
+      const query = args.vehicle_id == null ? "" : `?vehicle_id=${args.vehicle_id === 0 ? "none" : args.vehicle_id}`;
+      // The route's own figures, relabelled: nothing is recomputed here. The
+      // racing line stays behind — get_racing_line has it, on the same axis.
+      const r = await apiGet(ctx.env, ctx.user, `/tracks/${args.track_id}/corners${query}`);
+      const label = (n: number | null) => (n == null ? null : `T${n}`);
+      return {
+        track_id: r.track_id,
+        vehicle_id: r.vehicle_id,
+        vehicles: r.vehicles,
+        step_m: r.step_m,
+        length_m: r.length_m,
+        events: r.events.map((e: any) => ({ ...e, time: time(e.time_ms) })),
+        excluded: r.excluded,
+        corners: r.corners.map((c: any) => ({
+          corner: label(c.n),
+          start_m: c.start_m,
+          end_m: c.end_m,
+          peak_lat_g: c.peak_g,
+          visits: c.visits,
+          best_time_ms: c.best_time_ms,
+          best_event_id: c.best_event_id,
+          gained_ms: c.gained_ms,
+          left_ms: c.left_ms,
+        })),
+        headline: { most_gained: label(r.headline.most_gained), most_left: label(r.headline.most_left) },
+        ...(r.corners.length
+          ? {
+              corner_note:
+                "Corners are the app's own numbering for this track and car across these events (T1 is the first stretch of sustained lateral load after the start/finish line), not the circuit's official turn numbers — and not necessarily one session's numbering from get_session_insights, since a kink can count on one day and not another. Match by start_m/end_m.",
+            }
+          : {
+              note: `A trend needs at least ${MIN_TREND_EVENTS} usable events with telemetry in one car at this track.`,
+            }),
+      };
     },
   },
   {

@@ -3764,6 +3764,372 @@
         "additionalProperties": false
       }
     },
+    "get_corner_trends": {
+      "title": "Corner trends",
+      "description": "Each corner at one track followed across every event with telemetry there, for one car: the minimum speed through it and the time it took on each visit (one lap per event — that event's fastest lap with telemetry), each corner's best time, the time gained since the first dry visit and the time left against the driver's own best, and which corner gained the most and which has the most left. The question it answers is where the lap time came from. Wet, damp and mixed events are listed and marked by `conditions` but never set a best, a gain or the headline. `excluded` names events left out and why. Needs Pro.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "track_id": {
+            "type": "integer",
+            "description": "The track (from list_tracks).",
+            "minimum": 1
+          },
+          "vehicle_id": {
+            "type": "integer",
+            "description": "The car to follow (vehicle_id from the result's `vehicles`, or get_garage). Omit for the car of the most recent event with telemetry; 0 for events with no car linked.",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "track_id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "title": "Corner trends",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads the driver’s existing lap telemetry at one track through GET /tracks/:id/corners and computes per-corner figures on read; nothing is stored or changed.",
+        "open_world_justification": "The analysis is limited to the driver’s own Track Evolution events at the requested track; it neither queries third-party services nor shares the result.",
+        "destructive_justification": "The handler only reads existing records and computes a response. It does not delete, overwrite, publish, purchase, or irreversibly change user data. Connection-level last-use bookkeeping is separate from the tool’s domain behavior."
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "track_id": {
+            "type": "integer"
+          },
+          "vehicle_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The car this trend is for; null is the group of events with no car linked."
+          },
+          "vehicles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "vehicle_id": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "name": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "events": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "vehicle_id",
+                "name",
+                "events"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Every car with a telemetry event at this track, most recent visit first, with how many such events it has."
+          },
+          "step_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Grid spacing of the reference lap in metres; null with no usable event."
+          },
+          "length_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Driven length of the reference lap (the fastest of the events' laps); every lap is put on its distance axis."
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "event_id": {
+                  "type": "integer"
+                },
+                "start_date": {
+                  "type": "string",
+                  "description": "Calendar date, YYYY-MM-DD."
+                },
+                "conditions": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "temp_f": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "session_id": {
+                  "type": "integer"
+                },
+                "lap_id": {
+                  "type": "integer"
+                },
+                "time_ms": {
+                  "type": "integer",
+                  "description": "Lap time in integer milliseconds; lower is faster."
+                },
+                "time": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Display lap time formatted by the app, e.g. 1:43.5; null when no time is known."
+                }
+              },
+              "required": [
+                "event_id",
+                "start_date",
+                "conditions",
+                "temp_f",
+                "session_id",
+                "lap_id",
+                "time_ms",
+                "time"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The events in the trend, oldest first; each corner's visits are in this order."
+          },
+          "excluded": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "event_id": {
+                  "type": "integer"
+                },
+                "start_date": {
+                  "type": "string",
+                  "description": "Calendar date, YYYY-MM-DD."
+                },
+                "reason": {
+                  "enum": [
+                    "length",
+                    "no_direction",
+                    "alignment",
+                    "no_data"
+                  ],
+                  "description": "length: driven length more than 5% off the reference (another layout, or an off). no_direction: the lap stored no yaw or steering while enough others did. alignment: the lap could not be lined up with the reference. no_data: no speed or lateral-G trace."
+                }
+              },
+              "required": [
+                "event_id",
+                "start_date",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "corners": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "corner": {
+                  "type": "string"
+                },
+                "start_m": {
+                  "type": "number"
+                },
+                "end_m": {
+                  "type": "number"
+                },
+                "peak_lat_g": {
+                  "type": "number",
+                  "description": "Highest lateral G any of the laps saw in the corner."
+                },
+                "visits": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "min_speed_kph": {
+                            "type": "number"
+                          },
+                          "time_ms": {
+                            "type": "integer",
+                            "description": "Time from the corner's first grid point to its last, in milliseconds."
+                          }
+                        },
+                        "required": [
+                          "min_speed_kph",
+                          "time_ms"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "description": "One per entry of events, same order; null when that lap does not cover the corner."
+                },
+                "best_time_ms": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Fastest dry visit."
+                },
+                "best_event_id": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "gained_ms": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "First dry visit minus latest dry visit: positive is time found. Null with fewer than two dry visits."
+                },
+                "left_ms": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Latest dry visit minus the best: positive is time the driver has already shown. Null with fewer than two dry visits."
+                }
+              },
+              "required": [
+                "corner",
+                "start_m",
+                "end_m",
+                "peak_lat_g",
+                "visits",
+                "best_time_ms",
+                "best_event_id",
+                "gained_ms",
+                "left_ms"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "headline": {
+            "type": "object",
+            "properties": {
+              "most_gained": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The corner with the largest positive gained_ms, or null."
+              },
+              "most_left": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The corner with the largest positive left_ms, or null."
+              }
+            },
+            "required": [
+              "most_gained",
+              "most_left"
+            ],
+            "additionalProperties": false
+          },
+          "corner_note": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "track_id",
+          "vehicle_id",
+          "vehicles",
+          "step_m",
+          "length_m",
+          "events",
+          "excluded",
+          "corners",
+          "headline"
+        ],
+        "additionalProperties": false
+      }
+    },
     "get_garage": {
       "title": "Garage",
       "description": "The driver's cars and their consumables (pads, tires — a full set or separate front and rear pairs, each with its size — rotors, fluids…): whether each is on the car now or on the shelf as a spare, accrued on-track hours (counted only while it was on the car), wear measurements, estimated life remaining and a status (ok / low / due), what each car's track days and parts have cost, and the car's own odometer where recorded.",

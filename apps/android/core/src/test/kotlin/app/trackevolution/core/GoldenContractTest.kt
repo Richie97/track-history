@@ -6,6 +6,7 @@ import app.trackevolution.core.model.CatalogCar
 import app.trackevolution.core.model.CatalogTrack
 import app.trackevolution.core.model.CoachInvite
 import app.trackevolution.core.model.Coaching
+import app.trackevolution.core.model.CornerTrends
 import app.trackevolution.core.model.CommentFeed
 import app.trackevolution.core.model.CommentSaved
 import app.trackevolution.core.model.CommentsSeen
@@ -99,6 +100,7 @@ class GoldenContractTest {
             "event-setups-prefill" -> roundTrip(entry.name, SetupPrefill.serializer())
             "tracks-list" -> roundTrip(entry.name, ListSerializer(Track.serializer()))
             "track-setups" -> roundTrip(entry.name, ListSerializer(TrackSetupRow.serializer()))
+            "track-corners" -> roundTrip(entry.name, CornerTrends.serializer())
             "track-leaderboard" -> roundTrip(entry.name, TrackLeaderboard.serializer())
             "leaderboard-lap" -> roundTrip(entry.name, LeaderboardLap.serializer())
             "catalog" -> roundTrip(entry.name, ListSerializer(CatalogTrack.serializer()))

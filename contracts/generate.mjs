@@ -59,6 +59,8 @@ const VOLATILE = {
   expires_at: 0,
   since: 0,
   last_viewed_at: 0,
+  // Corner trends (NS-59): which event set a corner's best.
+  best_event_id: 1,
   // Coach comments (NS-52): whose thread, and when a comment was edited.
   coach_id: 1,
   edited_at: 0,
@@ -677,6 +679,8 @@ async function captureAll(api, anon, f) {
     "Setup-vs-lap-times rows for a track.",
     "src/routes/tracks.ts", await api("GET", `/tracks/${track}/setups`));
 
+  await captureCornerTrends(api, track);
+
   record("catalog", "GET", "/catalog",
     "Seeded canonical track catalog backing event-form suggestions.",
     "src/routes/tracks.ts", await api("GET", "/catalog"));
@@ -1082,6 +1086,85 @@ async function captureCoaching(worker, api, f) {
 // coverage check
 // ---------------------------------------------------------------------------
 
+// Corner trends (NS-59) need what the fixture does not have: several events at
+// one track whose laps are long enough to have corners. Three are added here,
+// captured, and deleted again — every id they took is the highest of its
+// table, so SQLite hands it back and no other capture can tell they existed.
+// (The spec had the rich track simply gain an event; that would move every
+// capture listing that track's events, and the native tests that count them,
+// to pin one response.)
+//
+// What the capture pins, on purpose:
+//   - a visit per corner per event, and a null one — the wet event's
+//     start/finish line sits three grid points on, which slides its last
+//     corner off the end of the reference's grid;
+//   - `excluded`: the rich event's own telemetry lap is 220 m against these
+//     laps' 1,180 m, so it is left out for `length`;
+//   - a wet event in the rows and out of the figures; `gained_ms` and
+//     `left_ms` both positive somewhere, so the headline names two corners;
+//   - `line`, from the reference lap's session.
+async function captureCornerTrends(api, track) {
+  const N = 60; // 1,180 m at 20 m
+  const CORNERS = [
+    { k0: 8, k1: 17, dir: 1 },
+    { k0: 48, k1: 57, dir: -1 },
+  ];
+  const lap = (timeMs, mins, shift = 0) => {
+    const at = (k) => {
+      const c = CORNERS.findIndex((w) => k >= w.k0 && k <= w.k1);
+      if (c < 0) return { speed: 180, latG: 0, yaw: 0 };
+      const w = CORNERS[c];
+      const f = Math.sin((Math.PI * (k - w.k0 + 0.5)) / (w.k1 - w.k0 + 1));
+      return {
+        speed: Math.round((180 - (180 - mins[c]) * f) * 10) / 10,
+        latG: Math.round((0.4 + 0.8 * f) * 100) / 100,
+        yaw: Math.round(w.dir * 22 * f * 10) / 10,
+      };
+    };
+    const points = Array.from({ length: N }, (_, k) => at((((k - shift) % N) + N) % N));
+    return { n: 1, timeMs, speed: points.map((p) => p.speed), latG: points.map((p) => p.latG), yaw: points.map((p) => p.yaw) };
+  };
+  const events = [
+    { start_date: "2026-02-14", conditions: "dry", temp_f: 48, lap: lap(62_400, [78, 96]) },
+    { start_date: "2026-03-07", conditions: "wet", temp_f: 55, lap: lap(66_800, [66, 80], 3) },
+    {
+      start_date: "2026-03-28", conditions: "dry", temp_f: 64, lap: lap(61_100, [86, 94]),
+      trace: Array.from({ length: 12 }, (_, i) => {
+        const a = (i / 11) * 2 * Math.PI;
+        return [Math.round(188 * Math.sin(a) * 10) / 10, Math.round(188 * (1 - Math.cos(a)) * 10) / 10, 40];
+      }),
+    },
+  ];
+  const ids = [];
+  for (const e of events) {
+    const ev = await api("POST", "/events", {
+      track_name: FIXTURE.richEvent.track_name, start_date: e.start_date, car: "Corvette C7",
+      conditions: e.conditions, temp_f: e.temp_f,
+    });
+    ids.push(ev.body.id);
+    const s = await api("POST", `/events/${ev.body.id}/sessions`, {
+      label: "Session 1",
+      laps: [e.lap.timeMs],
+      channels: { dStepM: 20, laps: [e.lap] },
+      ...(e.trace ? { trace: e.trace } : {}),
+    });
+    if (s.status !== 201) throw new Error(`corner-trends fixture session failed: ${JSON.stringify(s.body)}`);
+  }
+  const res = await api("GET", `/tracks/${track}/corners`);
+  const c = res.body?.corners ?? [];
+  if (c.length !== 2 || !c.some((x) => x.visits.includes(null)) || res.body.excluded.length !== 1 ||
+      res.body.headline.most_gained == null || res.body.headline.most_left == null || !res.body.line)
+    throw new Error(`corner-trends fixture no longer pins what it is for: ${JSON.stringify(res.body)}`);
+  record("track-corners", "GET", "/tracks/:id/corners",
+    "Corner trends (NS-59): one lap per telemetry event at a track for one car, one corner list, " +
+    "and each corner's minimum speed and time on every visit. Stored units. A visit is null where " +
+    "that lap does not cover the corner; gained_ms, left_ms and the bests are over dry events only " +
+    "and null without enough of them; headline corner numbers are null when no corner qualifies; " +
+    "line is null when the reference lap's session stored none. Pro (402 otherwise).",
+    "src/routes/tracks.ts", res);
+  for (const id of ids.reverse()) await api("DELETE", `/events/${id}`);
+}
+
 // Every route registered under /api must appear in the manifest. A silently
 // uncovered endpoint is a silently unprotected client.
 const EXPECTED_ROUTES = [
@@ -1091,7 +1174,7 @@ const EXPECTED_ROUTES = [
   "POST /events/:id/sessions", "PUT /sessions/:id", "DELETE /sessions/:id",
   "POST /sessions/:id/laps", "DELETE /laps/:id",
   "GET /tracks", "POST /tracks", "PUT /tracks/:id", "DELETE /tracks/:id",
-  "GET /tracks/:id/setups", "GET /tracks/:id/leaderboard",
+  "GET /tracks/:id/setups", "GET /tracks/:id/corners", "GET /tracks/:id/leaderboard",
   "GET /tracks/:id/leaderboard/laps/:lapId", "GET /catalog", "GET /car-catalog",
   "GET /vehicles", "POST /vehicles", "PUT /vehicles/:id", "DELETE /vehicles/:id",
   "GET /garage",

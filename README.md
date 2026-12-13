@@ -1770,6 +1770,25 @@ on the top bar's *Garage* link and the dashboard's next-event hero:
   suggested cold pressures for next time (see *Session health* above). The
   notebook and that loop are on both phones too (NS-40); the "Setup vs. lap
   times" table stays on the web.
+- **Corner trends** (NS-59, Pro) — `GET /api/tracks/:id/corners` follows each
+  corner across every event with telemetry at a track, for one car
+  (`?vehicle_id=<id | none>`; the default is the car of the most recent such
+  event). One lap stands for each event — its fastest with telemetry — and
+  the laps are put on one distance grid, cut into one corner list
+  (`sessionCorners` over all of them) and read corner by corner: minimum
+  speed and time through it per visit, each corner's best, the time gained
+  since the first dry visit and the time left against the driver's own best,
+  and which corner leads on each. Computed on read by
+  `public/js/corner-trends.js`, nothing stored. Laps from different days do
+  not share a distance axis for free — a recorder's odometer and where the
+  start/finish line was picked both move it — so each lap is stretched to the
+  reference lap's length and slid to where its lateral-G trace lines up
+  before the corners are cut; a lap more than 5% off the reference length, one
+  with no steering direction among laps that have one, and one that will not
+  line up are listed in `excluded` rather than drawn. Wet, damp and mixed
+  events stay in the rows and out of the bests and the headline. The server
+  half and the `get_corner_trends` tool are built; the panel on the track
+  page (web, iOS, Android) is not yet.
 - **Spend** — the vehicle page's *Spent* tile is the car's parts (every
   part ever fitted, retired ones included) plus what its past track days cost
   (the events' cost line items, #147), both summed server-side on
@@ -1852,7 +1871,7 @@ shipped dark):
 
 | Gate | Where |
 |---|---|
-| `requireEntitlement` | `GET /garage`, the parts/measurements routes, and the setups routes (`PUT`/`DELETE /events/:id/setups/:day`, `GET /events/:id/setups/prefill`, `GET /tracks/:id/setups`) — and nothing else. `test/api/entitlement-gates.test.ts` enumerates the set by handler identity, so a gate added anywhere else fails a test. |
+| `requireEntitlement` | `GET /garage`, the parts/measurements routes, the setups routes (`PUT`/`DELETE /events/:id/setups/:day`, `GET /events/:id/setups/prefill`, `GET /tracks/:id/setups`) and corner trends (`GET /tracks/:id/corners`) — and nothing else. `test/api/entitlement-gates.test.ts` enumerates the set by handler identity, so a gate added anywhere else fails a test. |
 | `stripProFields` | `GET /events/:id` and the leaderboard lap, the two responses carrying `sessions.channels`. A free account keeps `FREE_CHANNELS` — speed, throttle and brake — per lap and loses every other channel and every per-lap scalar; `trace` and `meta` are kept, since the track map is free and a session with a trace and no channels is what a recorder save looks like. |
 | Client | The recorder's Start on both phones (`Entitlement.gatesEnabled` / `GATES_ENABLED`, both `true`); on all three clients the setup notebook and its pressure loop (`canUseSetups`, NS-40), the cost roll-ups (`canViewSpend`) and the garage page's Pro half; and on the web the setup-vs-lap-times table, year in review and both compare routes. **Import is not gated on any client** — it is free, and `channels` above is what the tier actually costs. |
 
@@ -2757,7 +2776,8 @@ Nothing to configure on deploy beyond applying migration `0028`. Claude users ca
 - **The tools** (`src/ai/tools.ts`, shared with the planned in-app coach):
   `get_profile`, `list_tracks`, `list_events`, `get_event`,
   `get_session_insights`, `compare_laps`, `get_lap_telemetry`,
-  `get_racing_line`, `get_track_history`, `get_setup_vs_lap_times`, `get_garage`,
+  `get_racing_line`, `get_track_history`, `get_setup_vs_lap_times`,
+  `get_corner_trends`, `get_garage`,
   `get_leaderboard`, `get_season_summary`. Each reads **through the API
   itself** — a private copy of the `/api` router (`apiApp` in `src/api.ts`)
   behind a middleware that takes the user from the tool's own `Request` — so a
