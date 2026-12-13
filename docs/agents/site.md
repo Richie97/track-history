@@ -133,7 +133,8 @@ Documentation is hand-maintained in `README.md`, the docs site, `AGENTS.md` and 
      `corvette-pdr-lap-times.html`, `cadillac-blackwing-pdr-lap-times.html`,
      `gopro-lap-times.html`, `aim-smartycam-lap-times.html`,
      `vbo-file-lap-times.html` (VBOX and the RaceChrono / TrackAddict /
-     Harry's LapTimer exports) and `porsche-track-precision-export.html`
+     Harry's LapTimer / Dragy Lap exports; a Dragy `.dlap` is named there as
+     not read) and `porsche-track-precision-export.html`
      (its CSV and VBO exports). One shape: what you need, the steps in the
      browser and on the phone as numbered lists, where the lap times come
      from, what you get, what is free and what is Pro, and *If it doesn't

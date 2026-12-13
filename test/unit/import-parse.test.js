@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTelemetryFile } from "../../public/js/import/parse.js";
+import { DLAP_EXT, DLAP_MESSAGE, SUPPORTED_EXT, parseTelemetryFile } from "../../public/js/import/parse.js";
 import { buildGpmfMp4, buildPdrDeltaMp4, buildPdrMp4, buildPdrRealMp4, buildVboText, circleTrace } from "../fixtures/build.mjs";
 import { emptyMp4 } from "./gpmf.test.js";
 
@@ -26,6 +26,14 @@ describe("parseTelemetryFile dispatch", () => {
   it("dispatches .vbo by extension", async () => {
     const vbo = await parseTelemetryFile(new File([buildVboText(circleTrace())], "session.VBO"));
     expect(vbo.kind).toBe("vbo");
+  });
+
+  it("answers a Dragy .dlap with where to go instead of reading it", async () => {
+    await expect(parseTelemetryFile(new File([new Uint8Array(64)], "Session.DLAP"))).rejects.toThrow(DLAP_MESSAGE);
+    expect(DLAP_MESSAGE).toMatch(/export the session as \.vbo/);
+    // not a supported type: the default label never strips it
+    expect(SUPPORTED_EXT.test("session.dlap")).toBe(false);
+    expect(DLAP_EXT.test("session.dlap")).toBe(true);
   });
 
   it("reports a combined error for MP4s with neither telemetry flavour", async () => {

@@ -215,6 +215,13 @@ struct PDRTests {
             return DataByteSource(Data(bytes))
         }
 
+        @Test func answersADragyDlapWithWhereToGoInsteadOfReadingIt() {
+            #expect(throws: TelemetryParseError(message: Telemetry.DLAP_MESSAGE)) {
+                try Telemetry.parseTelemetryFile(DataByteSource(Data(count: 64)), name: "Session.DLAP")
+            }
+            #expect(!Telemetry.SUPPORTED_EXTENSIONS.contains("dlap"))
+        }
+
         @Test func reportsAVideoNeitherParserRecognises() {
             #expect(throws: TelemetryParseError(message: "No PDR, SmartyCam or GoPro telemetry in this video")) {
                 try Telemetry.parseTelemetryFile(Self.emptyMp4())

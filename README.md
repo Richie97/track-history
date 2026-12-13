@@ -906,7 +906,9 @@ byte-range reads of the embedded telemetry track (a few MB of a multi-GB file);
   before touching it. No best-lap clip yet on any client (the audio is PCM, which a clip
   can't carry — NS-55 ticket 4), and AiM logger files (`.xrk`, Race Studio CSV) are not read.
 - **Racelogic VBO** (VBOX, and RaceChrono / TrackAddict / Harry's LapTimer /
-  Porsche Track Precision exports) — laps from the file's `[laptiming]` start
+  Dragy Lap / Porsche Track Precision exports; Dragy's own `.dlap` package is
+  encrypted and is answered with "export the session as .vbo" — `DLAP_MESSAGE`
+  in `parse.js` and both ports) — laps from the file's `[laptiming]` start
   line when present (either endpoint order; widened to 40 m and
   direction-filtered, since Track Precision's is ~15 m and off to one side of
   the racing line; a recording started or stopped within 30 m of the line gets

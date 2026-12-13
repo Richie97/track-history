@@ -1,0 +1,2 @@
+- Dragy Lap: import a session's .vbo export for lap times and a racing line. A .dlap file now tells you to export .vbo instead.
+- Bug fixes and polish.

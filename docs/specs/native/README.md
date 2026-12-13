@@ -88,6 +88,15 @@ in `contracts/logic/vbo/`. Track Precision's other export, its **`.csv`**
 `TrackPrecisionCsv`, pinned by `contracts/logic/csv-parsers.json` over
 `contracts/logic/csv/`. Everything else on the deferred list stays web-only.
 
+**Dragy Lap** (2026-12) rides on that `.vbo` port and adds no parser: the app
+exports a session as `.vbo` (GPS only, 25 Hz, no `[laptiming]`, so the line
+picker times it). Its own `.dlap` package is undocumented and encrypted and is
+not read on any client; `parseTelemetryFile` answers one with `DLAP_MESSAGE`
+("export the session as .vbo") on the web and in both ports. The web's file
+filter and picker admit `.dlap` only so that answer is shown; Android's picker
+already admits it as `application/octet-stream`; iOS's picker greys it out,
+so the Kit's branch is reached only by a file opened some other way.
+
 ### Post-rewrite feature decisions
 
 Features added after the rewrite shipped, and where they landed:

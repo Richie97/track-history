@@ -26,6 +26,14 @@ import { attachLapChannels } from "./channels.js";
 
 export const SUPPORTED_EXT = /\.(mp4|mov|vbo|csv)$/i;
 
+// Dragy Lap's own package: undocumented and encrypted, so it is not read.
+// The same app exports a session as .vbo, which is — so a .dlap is let
+// through the file filter only to be answered with where to go instead,
+// rather than dropped without a word.
+export const DLAP_EXT = /\.dlap$/i;
+export const DLAP_MESSAGE =
+  "Dragy .dlap files can't be read. In the Dragy Lap app, export the session as .vbo and import that instead.";
+
 // "live" is not a file parser: the native apps' GPS lap recorder (whose
 // reference implementation is public/js/record/core.js) produces the same
 // parsed shape and reuses the review + line-picker flow on those platforms.
@@ -33,6 +41,7 @@ export const KIND_LABELS = { pdr: "PDR", gopro: "GoPro", smartycam: "SmartyCam",
 
 export async function parseTelemetryFile(file) {
   const name = file.name.toLowerCase();
+  if (DLAP_EXT.test(name)) throw new Error(DLAP_MESSAGE);
   if (name.endsWith(".vbo")) return attachLapChannels(await parseVboFile(file));
   // Porsche Track Precision's CSV export — the only CSV layout read.
   if (name.endsWith(".csv")) return attachLapChannels(await parseTrackPrecisionCsvFile(file));

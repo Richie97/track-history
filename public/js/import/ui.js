@@ -27,7 +27,7 @@
 
 import { api } from "../api.js";
 import { esc, fmtMs } from "../format.js";
-import { KIND_LABELS, SUPPORTED_EXT, parseTelemetryFile } from "./parse.js";
+import { DLAP_EXT, KIND_LABELS, SUPPORTED_EXT, parseTelemetryFile } from "./parse.js";
 import { bestLapTrace, buildGate, deriveLaps, projectTrace, traceOrigin } from "./geo.js";
 import { anchorPdrBatch } from "./pdr-laps.js";
 import { gateFromSf, lineFits, locateTrack, otherTrackHere, recordingPlace } from "./locate.js";
@@ -55,7 +55,7 @@ export function bindTelemetryImport(view, event, onDone, options = {}) {
   view.querySelector("#pdr-import").onclick = () => fileInput.click();
 
   async function importFiles(fileList) {
-    const files = [...fileList].filter((f) => SUPPORTED_EXT.test(f.name) || f.type === "video/mp4" || f.type === "video/quicktime");
+    const files = [...fileList].filter((f) => SUPPORTED_EXT.test(f.name) || DLAP_EXT.test(f.name) || f.type === "video/mp4" || f.type === "video/quicktime");
     if (!files.length) return;
     const box = view.querySelector("#pdr-review");
     box.innerHTML = `<div class="panel">Reading telemetry from ${files.length} file${files.length === 1 ? "" : "s"}…</div>`;

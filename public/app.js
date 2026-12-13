@@ -3758,7 +3758,7 @@ async function viewEvent(eventId) {
     ${ro ? "" : `<h2>Add a session</h2>
     <div class="hint" style="margin:-4px 0 10px">Pull the laps out of a video or logger file, or type them in by hand.</div>
     <div class="pdr-dropzone" id="pdr-dropzone">
-      <input type="file" id="pdr-files" accept="video/mp4,video/quicktime,.mp4,.mov,.vbo,.csv" multiple hidden>
+      <input type="file" id="pdr-files" accept="video/mp4,video/quicktime,.mp4,.mov,.vbo,.csv,.dlap" multiple hidden>
       <div class="pdr-dropzone-inner">
         <span class="pdr-dropzone-icon">📼</span>
         <div>
@@ -4714,7 +4714,7 @@ async function viewEventForm(eventId, presetTrack, presetCar) {
         : `<h2>Add laps</h2>
     <div class="hint" style="margin:-4px 0 10px">Optional — import a file or type laps in. You can add more later.</div>
     <div class="pdr-dropzone" id="pdr-dropzone">
-      <input type="file" id="pdr-files" accept="video/mp4,video/quicktime,.mp4,.mov,.vbo,.csv" multiple hidden>
+      <input type="file" id="pdr-files" accept="video/mp4,video/quicktime,.mp4,.mov,.vbo,.csv,.dlap" multiple hidden>
       <div class="pdr-dropzone-inner">
         <span class="pdr-dropzone-icon">📼</span>
         <div>
@@ -4887,7 +4887,7 @@ async function viewImport() {
     <h1>Import laps</h1>
     <div class="hint" style="margin:-4px 0 12px">Drop files from any mix of days. Each is matched to its track and grouped into events — nothing saves until you confirm.</div>
     <div class="pdr-dropzone" id="pdr-dropzone">
-      <input type="file" id="pdr-files" accept="video/mp4,video/quicktime,.mp4,.mov,.vbo,.csv" multiple hidden>
+      <input type="file" id="pdr-files" accept="video/mp4,video/quicktime,.mp4,.mov,.vbo,.csv,.dlap" multiple hidden>
       <div class="pdr-dropzone-inner">
         <span class="pdr-dropzone-icon">📼</span>
         <div>

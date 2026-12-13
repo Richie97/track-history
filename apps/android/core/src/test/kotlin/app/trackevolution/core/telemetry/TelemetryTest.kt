@@ -62,6 +62,15 @@ class TelemetryTest {
     }
 
     @Test
+    fun `answers a Dragy dlap with where to go instead of reading it`() {
+        val err = assertThrows(TelemetryParseException::class.java) {
+            Telemetry.parseTelemetryFile(ByteArraySource(ByteArray(64)), "Session.DLAP")
+        }
+        assertEquals(Telemetry.DLAP_MESSAGE, err.message)
+        assertFalse(Telemetry.SUPPORTED_EXT.containsMatchIn("session.dlap"))
+    }
+
+    @Test
     fun `reports a combined error for MP4s with neither telemetry flavour`() {
         val err = assertThrows(TelemetryParseException::class.java) {
             Telemetry.parseTelemetryFile(ByteArraySource(GPMFTest.emptyMp4()))

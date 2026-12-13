@@ -17,6 +17,17 @@ public enum Telemetry {
     /// File extensions the importer accepts — `SUPPORTED_EXT` in the JS.
     public static let SUPPORTED_EXTENSIONS = ["mp4", "mov", "vbo", "csv"]
 
+    /// `DLAP_MESSAGE` in the JS. Dragy Lap's own package is undocumented and
+    /// encrypted, so it is answered with where to go instead: the same app
+    /// exports a session as `.vbo`.
+    public static let DLAP_MESSAGE =
+        "Dragy .dlap files can't be read. In the Dragy Lap app, export the session as .vbo and import that instead."
+
+    /// Whether `name` is a Dragy `.dlap` package — `DLAP_EXT` in the JS.
+    public static func isDlap(_ name: String?) -> Bool {
+        name?.lowercased().hasSuffix(".dlap") == true
+    }
+
     /// Whether `name` is a `.vbo` log rather than a video.
     public static func isVbo(_ name: String?) -> Bool {
         name?.lowercased().hasSuffix(".vbo") == true
@@ -42,6 +53,7 @@ public enum Telemetry {
     public static func parseTelemetryFile(
         _ source: some TelemetryByteSource, name: String? = nil
     ) throws -> ParsedTelemetry {
+        if isDlap(name) { throw TelemetryParseError(message: DLAP_MESSAGE) }
         if isVbo(name) {
             // A .vbo is a text log of a few MB, so it is read whole — `Blob.text()`.
             var vbo = try VBO.parseVboText(decodeText(try source.read(at: 0, count: source.size)), fileName: name)

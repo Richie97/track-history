@@ -29,6 +29,15 @@ public object Telemetry {
     public val SUPPORTED_EXT: Regex = Regex("\\.(mp4|mov|vbo|csv)$", RegexOption.IGNORE_CASE)
 
     /**
+     * `DLAP_EXT` / `DLAP_MESSAGE` in the JS. Dragy Lap's own package is
+     * undocumented and encrypted, so it is answered with where to go instead:
+     * the same app exports a session as `.vbo`.
+     */
+    public val DLAP_EXT: Regex = Regex("\\.dlap$", RegexOption.IGNORE_CASE)
+    public const val DLAP_MESSAGE: String =
+        "Dragy .dlap files can't be read. In the Dragy Lap app, export the session as .vbo and import that instead."
+
+    /**
      * Parse one picked file. A name ending `.vbo` is read whole as text and goes
      * to [VBO.parseVboText], one ending `.csv` to
      * [TrackPrecisionCsv.parseTrackPrecisionCsv] — the dispatch is by name, as
@@ -44,6 +53,7 @@ public object Telemetry {
      */
     public fun parseTelemetryFile(source: TelemetryByteSource, fileName: String? = null): ParsedTelemetry {
         val name = fileName?.lowercase()
+        if (name != null && DLAP_EXT.containsMatchIn(name)) throw TelemetryParseException(DLAP_MESSAGE)
         if (fileName != null && name != null && name.endsWith(".vbo")) {
             return TelemetryChannels.attachLapChannels(VBO.parseVboText(readText(source), fileName))
         }
