@@ -10,6 +10,7 @@ import { axisAtGrid, lapAxisSeries } from "./js/lap-axis.js";
 import { VIDEO_NEEDS_CONNECTION, bindLapStage, destroyAllStages } from "./js/lap-stage.js";
 import { bindVideoWait, srcAt, videoWaitHtml } from "./js/video-wait.js";
 import { sessionCorners } from "./js/corners.js";
+import { bindCornersPanel, cornersPanelHtml } from "./js/corner-trends-view.js";
 import {
   LENGTH_MISMATCH_WARN, alignLapPair, comparableLaps, defaultComparePicks, lapMetrics,
   lengthMismatchRatio,
@@ -87,7 +88,8 @@ import {
 } from "./js/comments.js";
 import { EXPORT_FILES, EXPORT_OFFLINE, exportErrorText, exportFilename, exportStoppedPartway, exportUrl } from "./js/export.js";
 import {
-  canCompareEvents, canSaveLapVideo, canUseAICoach, canUseGarage, canUseSetups, canViewChannels, canViewSpend,
+  canCompareEvents, canSaveLapVideo, canUseAICoach, canUseGarage, canUseSetups, canViewChannels, canViewCornerTrends,
+  canViewSpend,
   canViewYearInReview, entitlementSummary, isPro, manageUrl,
 } from "./js/entitlement.js";
 import {
@@ -1524,11 +1526,22 @@ function leaderboardHtml(lb, viewerBestMs = null, trackId = null) {
 }
 
 async function viewTrack(trackId, params) {
-  const [tracks, allEvents, trackSetups, garage] = await Promise.all([
+  // Corner trends (NS-59): Pro, the driver's own, and one car at a time — the
+  // car rides the hash (`car=<id | none>`), absent for the route's default. A
+  // free account never calls the route (the offer is drawn in the panel's
+  // place below) and a coach's read-only view has no panel at all. A failed
+  // read (offline with nothing cached) leaves the panel out rather than
+  // failing the page.
+  const cornersOn = !readOnly() && canViewCornerTrends(ent());
+  const car = params?.get("car") ?? "";
+  const [tracks, allEvents, trackSetups, garage, cornerTrends] = await Promise.all([
     api("/tracks"),
     api(`/events?track_id=${trackId}`),
     api(`/tracks/${trackId}/setups`).catch(() => []),
     api("/garage").catch(() => []),
+    cornersOn
+      ? api(`/tracks/${trackId}/corners${car ? `?vehicle_id=${encodeURIComponent(car)}` : ""}`).catch(() => null)
+      : null,
   ]);
   const track = tracks.find((t) => String(t.id) === String(trackId));
   if (!track) return viewNotFound();
@@ -1647,6 +1660,24 @@ async function viewTrack(trackId, params) {
     ${
       ro
         ? ""
+        : cornersOn
+          ? cornerTrends
+            ? cornersPanelHtml(cornerTrends, {
+                units: currentUnits(),
+                conditionsText: fmtConditions,
+                compareHref: (query) => `#/track/${trackId}/lap-compare?${query}`,
+              })
+            : ""
+          : proPanelHtml(
+              "Corners",
+              "Every corner here across all your events with telemetry: the minimum speed and the time " +
+                "through each one, visit by visit, so you can see which corners the lap time came from " +
+                "and which one has the most left in it."
+            )
+    }
+    ${
+      ro
+        ? ""
         : `<div class="btn-row">
       <a class="btn primary" href="#/new?track=${encodeURIComponent(track.name)}">+ Add event at ${esc(track.name)}</a>
       ${leaderboardBtn}
@@ -1685,11 +1716,21 @@ async function viewTrack(trackId, params) {
   `);
   if (chart) chart.bind(view.querySelector("#chart"));
 
+  // Both of the page's choices ride the hash, so changing one keeps the other.
+  const trackHash = ({ dry = dryOnly, carId = car } = {}) => {
+    const q = [dry ? "dry=1" : "", carId ? `car=${encodeURIComponent(carId)}` : ""].filter(Boolean).join("&");
+    return L(`#/track/${trackId}${q ? `?${q}` : ""}`);
+  };
   const dryBox = view.querySelector("#dry-only");
   if (dryBox)
     dryBox.onchange = () => {
-      location.hash = L(dryBox.checked ? `#/track/${trackId}?dry=1` : `#/track/${trackId}`);
+      location.hash = trackHash({ dry: dryBox.checked });
     };
+  bindCornersPanel(view.querySelector("#corner-trends"), {
+    onCar: (carId) => {
+      location.hash = trackHash({ carId });
+    },
+  });
 
   if (ro) {
     wireRowLinks(view);
@@ -1944,16 +1985,22 @@ async function viewLapCompare(trackId, params) {
   }
 
   const sessionsById = new Map(details.flatMap((e) => e.sessions.map((s) => [String(s.id), s])));
+  const sessionOf = (r) => sessionsById.get(String(r.sessionId));
+  const lapOf = (r) => sessionOf(r).laps.find((l) => l.lap_num === r.lapNum) ?? null;
   const keyOf = (r) => `${r.sessionId}:${r.lapNum}`;
+  // A side is named by the picker's own key, or by `lap:<id>` — what a link
+  // from the Corners panel (NS-59) carries, since the route answers in lap ids.
+  const rowFor = (p) =>
+    p?.startsWith("lap:")
+      ? rows.find((r) => String(lapOf(r)?.id) === p.slice(4))
+      : rows.find((r) => keyOf(r) === p);
   const picks = defaultComparePicks(rows);
-  const rowA = rows.find((r) => keyOf(r) === params.get("a")) ?? rows[picks.a];
-  let rowB = rows.find((r) => keyOf(r) === params.get("b")) ?? rows[picks.b];
+  const rowA = rowFor(params.get("a")) ?? rows[picks.a];
+  let rowB = rowFor(params.get("b")) ?? rows[picks.b];
   if (rowB === rowA) rowB = rows[picks.a === rows.indexOf(rowA) ? picks.b : picks.a];
   if (rowB === rowA) rowB = rows.find((r) => r !== rowA);
 
   const sideColors = LAP_PAIR_COLORS;
-  const sessionOf = (r) => sessionsById.get(String(r.sessionId));
-  const lapOf = (r) => sessionOf(r).laps.find((l) => l.lap_num === r.lapNum) ?? null;
   // Share the picked pair (NS-56). Not for a coach's read-only view, and not
   // for a lap the server hasn't given an id yet.
   const [lapA, lapB] = [lapOf(rowA), lapOf(rowB)];

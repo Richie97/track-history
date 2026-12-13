@@ -33,6 +33,7 @@ const SHELL = [
   "/js/format.js",
   "/js/lap-stats.js",
   "/js/session-stats.js",
+  "/js/corner-trends-view.js",
   "/js/theme.js",
   "/js/trackmap.js",
   "/js/year-review.js",
