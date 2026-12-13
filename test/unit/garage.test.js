@@ -187,6 +187,7 @@ describe("equipping (front / rear tires, spares)", () => {
     expect(equipSwapsOff({ id: 9, kind: "tires_front" }, parts).map((p) => p.id)).toEqual([2]);
     expect(equipSwapsOff({ id: 9, kind: "other" }, parts)).toEqual([]);
     expect(equipSwapKinds("rotors_rear")).toEqual(["rotors_rear"]);
+    expect(equipSwapKinds("wheels")).toEqual(["wheels"]);
   });
 
   it("treats every tire kind as tread depth and heat cycles", () => {
@@ -205,6 +206,7 @@ describe("equipping (front / rear tires, spares)", () => {
 describe("labels & money", () => {
   it("labels part kinds", () => {
     expect(partKindLabel("pads_front")).toBe("Front pads");
+    expect(partKindLabel("wheels")).toBe("Wheels");
     expect(partKindLabel("mystery")).toBe("mystery");
   });
 

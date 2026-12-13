@@ -387,6 +387,7 @@ public extension PartKind {
         case .tires: "Tires (full set)"
         case .tiresFront: "Front tires"
         case .tiresRear: "Rear tires"
+        case .wheels: "Wheels"
         case .rotorsFront: "Front rotors"
         case .rotorsRear: "Rear rotors"
         case .brakeFluid: "Brake fluid"

@@ -186,6 +186,7 @@ describe("parts CRUD", () => {
     const { api, vehicleId } = await garageUser();
     const post = (body: any) => api("POST", `/vehicles/${vehicleId}/parts`, body);
     expect((await post({ kind: "wing", name: "X", installed_on: PAST })).status).toBe(400);
+    expect((await post({ kind: "wheels", name: "Apex EC-7", size: "19x10 ET40", installed_on: PAST })).status).toBe(201);
     expect((await post({ kind: "tires", name: "  ", installed_on: PAST })).status).toBe(400);
     expect((await post({ kind: "tires", name: "RE-71RS", installed_on: "soon" })).status).toBe(400);
     expect((await post({ kind: "tires", name: "RE-71RS", installed_on: PAST, cost_cents: -5 })).status).toBe(400);
