@@ -138,6 +138,10 @@ class TrackCompareLayoutTest {
         .firstOrNull()?.config?.getOrElse(SemanticsActions.CustomActions) { emptyList() }.orEmpty()
 
     private fun compareFromCornerRow() {
+        // The card lands closed: open it first.
+        compose.waitUntil(10_000) { cornerActions().any { it.label == "Show the corners" } }
+        val open = cornerActions().first { it.label == "Show the corners" }
+        compose.runOnIdle { open.action() }
         compose.waitUntil(10_000) { cornerActions().any { it.label == "Show T1 by event" } }
         val show = cornerActions().first { it.label == "Show T1 by event" }
         compose.runOnIdle { show.action() }

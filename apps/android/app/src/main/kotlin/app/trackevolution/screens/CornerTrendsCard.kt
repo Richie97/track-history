@@ -19,10 +19,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -68,6 +70,9 @@ internal object CornerTrendsText {
     const val PRO_BLURB = "Follow every corner across your events here: the minimum speed and the time through each, " +
         "where you have gained the most and where there is time left."
     const val NO_CAR_NAME = "No car linked"
+    const val SHOW = "Show the corners"
+    const val HIDE = "Hide the corners"
+    const val NO_TREND = "no trend yet"
 
     fun label(corner: CornerTrends.Corner): String = "T${corner.n}"
 
@@ -76,6 +81,22 @@ internal object CornerTrendsText {
     /** The name of the car the trend is for, or null when the list does not hold it. */
     fun shownCar(trends: CornerTrends): String? =
         trends.vehicles.firstOrNull { it.vehicleId == trends.vehicleId }?.let(::carName)
+
+    /**
+     * What the closed card says is inside, the web's summary line:
+     * "GR86 · 12 corners · 5 events", or that there is no trend yet.
+     */
+    fun summary(trends: CornerTrends): String = listOfNotNull(
+        shownCar(trends),
+        if (trends.corners.isEmpty()) {
+            NO_TREND
+        } else {
+            "${fmtCount(trends.corners.size, "corner")} · ${fmtCount(trends.events.size, "event")}"
+        },
+    ).joinToString(" · ")
+
+    /** The closed card for TalkBack: its title and what is inside. */
+    fun spokenClosed(trends: CornerTrends): String = "$TITLE. ${sayable(summary(trends))}."
 
     /** Milliseconds as seconds to the hundredth: "6.21". */
     fun secs(ms: Int): String = Units.toFixed(ms / 1000.0, 2)
@@ -280,6 +301,13 @@ internal object CornerTrendsText {
  * and time and a trend line, the car picker, and a row's visits with *Compare
  * these laps* — in the web panel's place, under the best-lap chart.
  *
+ * **Collapsed by default**, as the web's `<details>` is and as the setup
+ * notebook is on the event page: a dozen rows of figures would otherwise sit
+ * between the chart and the events on every visit. Closed, it is its title and
+ * one line saying what is inside ([CornerTrendsText.summary]). Whether it is
+ * open is [TrackModel.cornersExpanded], so picking a car or coming back from
+ * the compare finds it as it was left, and a fresh visit finds it closed.
+ *
  * A free account, or a 402, gets [TEProLocked] in place and no request; under
  * two usable events it is [TEEmpty]. The caller leaves the card out of a
  * coach's read-only view altogether: corner trends are not shared.
@@ -338,7 +366,8 @@ fun CornersCard(
         return
     }
 
-    val open = trends.corners.firstOrNull { it.n == model.openCorner }
+    val expanded = model.cornersExpanded
+    val open = trends.corners.firstOrNull { it.n == model.openCorner }.takeIf { expanded }
     val pair = open?.let { CornerTrendsText.comparePair(trends, it) }
     val otherCars = if (trends.vehicles.size > 1) trends.vehicles.filter { it.vehicleId != trends.vehicleId } else emptyList()
 
@@ -347,9 +376,18 @@ fun CornersCard(
             .fillMaxWidth()
             .clearAndSetSemantics {
                 testTag = "cornersCard"
+                stateDescription = if (expanded) "Expanded" else "Collapsed"
+                if (!expanded) {
+                    contentDescription = CornerTrendsText.spokenClosed(trends)
+                    customActions = listOf(
+                        CustomAccessibilityAction(CornerTrendsText.SHOW) { model.toggleCorners(); true },
+                    )
+                    return@clearAndSetSemantics
+                }
                 contentDescription = CornerTrendsText.spoken(trends, units, model.openCorner) +
                     (model.cornersError?.let { " $it" } ?: "")
                 customActions = buildList {
+                    add(CustomAccessibilityAction(CornerTrendsText.HIDE) { model.toggleCorners(); true })
                     for (corner in trends.corners) {
                         val name = CornerTrendsText.label(corner)
                         val verb = if (corner.n == model.openCorner) "Hide" else "Show"
@@ -379,10 +417,8 @@ fun CornersCard(
                 }
             },
     ) {
-        TESectionHeader(
-            CornerTrendsText.TITLE,
-            detail = if (trends.vehicles.size > 1) null else CornerTrendsText.shownCar(trends),
-        )
+        CornersToggle(CornerTrendsText.summary(trends), expanded, model::toggleCorners)
+        if (!expanded) return@TrackCard
 
         if (trends.vehicles.size > 1) {
             FlowRow(
@@ -508,6 +544,36 @@ fun CornersCard(
             Text(CornerTrendsText.WET_NOTE, style = TrackTheme.typography.xs, color = colors.textFaint)
         }
         Text(CornerTrendsText.NUMBERS_NOTE, style = TrackTheme.typography.xs, color = colors.textFaint)
+    }
+}
+
+/**
+ * The header the card collapses to: the title, what is inside, and Show / Hide
+ * — the setup notebook's toggle. The card speaks for it to TalkBack (it is one
+ * element, with Show / Hide as a named action), so this is the touch target.
+ */
+@Composable
+private fun CornersToggle(summary: String, expanded: Boolean, onToggle: () -> Unit) {
+    val colors = TrackTheme.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(
+                role = Role.Button,
+                onClickLabel = if (expanded) CornerTrendsText.HIDE else CornerTrendsText.SHOW,
+            ) { onToggle() },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            TESectionHeader(CornerTrendsText.TITLE)
+            Text(summary, style = TrackTheme.typography.xs, color = colors.textMuted)
+        }
+        Text(
+            if (expanded) "Hide ▴" else "Show ▾",
+            style = TrackTheme.typography.sm,
+            color = colors.accentInk,
+            modifier = Modifier.padding(start = 8.dp),
+        )
     }
 }
 

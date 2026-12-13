@@ -1791,7 +1791,9 @@ on the top bar's *Garage* link and the dashboard's next-event hero:
   **Corners** panel on the track page (`public/js/corner-trends-view.js`: the
   headline pair, a row per corner that opens its visits and *Compare these
   laps*, the car picker, the corner marked on the reference lap's line) and
-  the same card on the iOS and Android track pages.
+  the same card on the iOS and Android track pages. On all three it lands
+  collapsed — its title and `<car> · N corners · N events` — and opens on a
+  click or tap; open is kept for the visit, not stored.
 - **Spend** — the vehicle page's *Spent* tile is the car's parts (every
   part ever fitted, retired ones included) plus what its past track days cost
   (the events' cost line items, #147), both summed server-side on

@@ -346,6 +346,36 @@ cards follow the first two:
 - **A failed read leaves the panel out** (offline with nothing cached), as
   the setup history beside it does.
 
+## As built — collapsed by default
+
+Added after the three panels shipped, on all three clients at once:
+
+- **The Corners section lands closed.** A dozen rows of figures sat between
+  the best-lap chart and the events on every visit; now it is its title and
+  one line saying what is inside — `<car> · N corners · N events`, or
+  `no trend yet` in place of the counts under two usable events — and opens
+  on a click or tap. It is the setup notebook's pattern on each client: a
+  `<details>` on the web (the `ga-count` / `ga-caret` summary), a *Show* /
+  *Hide* toggle row on iOS and Android.
+- **The trend is still fetched on landing**, closed or not, since the summary
+  line is read from it.
+- **Open is kept for the visit, not stored.** Picking a car re-reads the
+  trend and must not shut the panel, so the web remembers open track ids in
+  memory for the page session (`cornersPanelOpen`, as `setupNotebookOpen`
+  does), iOS holds it on `TrackModel` (`cornersExpanded`) and Android in the
+  `SavedStateHandle` beside the car and the open row. Nothing is written to
+  the account or the device, so a fresh visit is closed again.
+- **The car picker moved into the body.** The closed line names the car on
+  show; the picker itself is under it once open. On the web a control inside
+  the `<summary>` would fight the toggle for the click.
+- **Only the card with an answer collapses.** The Pro offer, the loading line
+  and a failed read's message are drawn as before.
+- **Accessibility.** The web's `<details>` speaks for itself. The iOS toggle
+  is a button named *Corners* whose value is the summary and *shown* /
+  *hidden*. The Android card stays one element: closed it reads the title and
+  the summary with one action, *Show the corners*; open, *Hide the corners*
+  leads its actions.
+
 ## As built — ticket 3
 
 The iOS card ([#518](https://github.com/Richie97/track-history/issues/518)):

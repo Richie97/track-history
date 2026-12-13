@@ -332,6 +332,10 @@ struct TrackScreen: View {
                     CornersCard(
                         trends: trends,
                         units: auth.units,
+                        expanded: model.cornersExpanded,
+                        onToggle: {
+                            withAnimation(.snappy) { model.cornersExpanded.toggle() }
+                        },
                         selected: model.selectedCorner,
                         onSelect: { model.selectedCorner = model.selectedCorner == $0 ? nil : $0 },
                         onPickCar: { choice in Task { await model.pickCornersCar(choice) } },
@@ -455,9 +459,18 @@ struct TrackScreen: View {
 /// `CornerTrendCard` chooses and words them, pinned to the `track-corners`
 /// golden; this lays them out. Two lines a row rather than the web's five
 /// columns, so a phone shows the same numbers without a sideways scroll.
+///
+/// **Collapsed by default**, as the web's `<details>` is and as the setup
+/// notebook is on the event page: a dozen rows of figures would otherwise sit
+/// between the chart and the events on every visit. Closed, it is its title
+/// and one line saying what is inside. Whether it is open is the model's to
+/// hold, so picking a car or coming back from the compare finds it as it was
+/// left, and a fresh visit to the page finds it closed.
 private struct CornersCard: View {
     let trends: CornerTrends
     let units: UnitSystem
+    let expanded: Bool
+    let onToggle: () -> Void
     /// The opened row's corner number.
     let selected: Int?
     let onSelect: (Int) -> Void
@@ -471,28 +484,72 @@ private struct CornersCard: View {
     var body: some View {
         TECard {
             VStack(alignment: .leading, spacing: 12) {
-                header
-                if trends.corners.isEmpty {
-                    // Under two usable events for this car. The picker above
-                    // stays: another car may have a trend.
-                    TEEmpty(title: nil, CornerTrendCard.emptyText(trends), compact: true)
-                        .accessibilityIdentifier("cornersEmpty")
-                } else {
-                    table
+                toggle
+                if expanded {
+                    carPicker
+                    if trends.corners.isEmpty {
+                        // Under two usable events for this car. The picker above
+                        // stays: another car may have a trend.
+                        TEEmpty(title: nil, CornerTrendCard.emptyText(trends), compact: true)
+                            .accessibilityIdentifier("cornersEmpty")
+                    } else {
+                        table
+                    }
                 }
             }
         }
     }
 
-    /// The title and the car. Outside the table's single accessibility element,
-    /// so the picker stays an ordinary control.
-    private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text("Corners")
-                .teStyle(.h3)
-                .foregroundStyle(Color(.textStrong))
-            Spacer(minLength: 8)
-            if trends.vehicles.count > 1 {
+    /// What the closed card says is inside, the web's summary line:
+    /// "GR86 · 12 corners · 5 events", or that there is no trend yet.
+    private var summary: String {
+        let inside = trends.corners.isEmpty
+            ? "no trend yet"
+            : "\(fmtCount(trends.corners.count, "corner")) · \(fmtCount(trends.events.count, "event"))"
+        return [current.map(CornerTrendCard.carName), inside].compactMap(\.self).joined(separator: " · ")
+    }
+
+    /// The row the card collapses to — the setup notebook's toggle, under this
+    /// card's own title. `.plain`, because the card is one `List` row and a
+    /// default-styled button there would take the whole row as its hit area.
+    private var toggle: some View {
+        Button(action: onToggle) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("Corners")
+                        .teStyle(.h3)
+                        .foregroundStyle(Color(.textStrong))
+                    Spacer(minLength: 8)
+                    Text(expanded ? "Hide" : "Show")
+                        .teStyle(.sm)
+                        .foregroundStyle(Color(.accentInk))
+                    Image(systemName: "chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color(.accentInk))
+                        .rotationEffect(.degrees(expanded ? 180 : 0))
+                }
+                Text(summary)
+                    .teStyle(.sm)
+                    .foregroundStyle(Color(.textMuted))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Corners")
+        .accessibilityValue("\(summary), \(expanded ? "shown" : "hidden")")
+        .accessibilityHint(expanded ? "Hides the corners." : "Shows the corners.")
+        .accessibilityIdentifier("cornersToggle")
+    }
+
+    /// The car, with more than one to pick from. Outside the table's single
+    /// accessibility element, so the picker stays an ordinary control.
+    @ViewBuilder private var carPicker: some View {
+        if trends.vehicles.count > 1 {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Car")
+                    .teStyle(.sm)
+                    .foregroundStyle(Color(.textMuted))
                 Menu {
                     ForEach(trends.vehicles, id: \.self) { vehicle in
                         Button("\(CornerTrendCard.carName(vehicle)) · \(fmtCount(vehicle.events, "event"))") {
@@ -509,10 +566,7 @@ private struct CornersCard: View {
                 }
                 .accessibilityLabel("Car: \(current.map(CornerTrendCard.carName) ?? "none")")
                 .accessibilityIdentifier("cornersCar")
-            } else if let current {
-                Text(CornerTrendCard.carName(current))
-                    .teStyle(.sm)
-                    .foregroundStyle(Color(.textMuted))
+                Spacer(minLength: 0)
             }
         }
     }
@@ -740,6 +794,9 @@ final class TrackModel {
     private(set) var cornersCar: CornerTrends.VehicleChoice = .latest
     /// The opened row's corner number, which is also the one marked on the map.
     var selectedCorner: Int?
+    /// Whether the Corners card is open. Closed on every fresh visit to the
+    /// page; kept while the page lives, so picking a car does not shut it.
+    var cornersExpanded = false
 
     init(api: APIClient, trackId: Int, readOnly: Bool = false) {
         self.api = api
