@@ -127,6 +127,8 @@ fun EventScreen(
      * loop's next-day sheet with its suggested colds.
      */
     onOpenSetup: (Int, SetupSheet?) -> Unit = { _, _ -> },
+    /** The event's car, where its baseline setup is kept (NS-61). */
+    onOpenCar: (Int) -> Unit = {},
     /**
      * Coach comments on this event's sessions (NS-52) — the one thing a coach
      * writes in a student's logbook, so it is shown whatever [readOnly] says.
@@ -175,7 +177,10 @@ fun EventScreen(
     val twoColumn = analysisWidth != null
     var selectedSessionId by rememberSaveable { mutableStateOf<Int?>(null) }
 
-    LaunchedEffect(Unit) { if (model.state == LoadState.Loading) model.load() }
+    // Read on every arrival, not only the first: back from a pushed page that
+    // wrote to this event (a day's setup form, NS-61) it shows what was saved.
+    // A refresh that fails over real content leaves the content.
+    LaunchedEffect(Unit) { model.load() }
     // The notebook names its part references from the garage, and the loop
     // reads the car's target hot pressure there.
     LaunchedEffect(canUseSetups, readOnly) { if (canUseSetups && !readOnly) model.loadGarage() }
@@ -354,6 +359,7 @@ fun EventScreen(
                 SetupNotebookCard(
                     event = event,
                     setups = detail.setups,
+                    baseline = detail.setupBaseline,
                     sessions = detail.sessions,
                     parts = vehicle?.parts.orEmpty(),
                     targetHotPsi = vehicle?.targetHotPsi,
@@ -363,6 +369,7 @@ fun EventScreen(
                     onToggle = { notebookOpen = !notebookOpen },
                     onSubscribe = onSubscribe,
                     onOpenDay = { day -> onOpenSetup(day, null) },
+                    onOpenCar = event.vehicleId?.let { id -> { onOpenCar(id) } },
                     onRecordHots = { day, sheet -> model.saveSetup(day, sheet) },
                     onSetNextCold = { day, sheet -> onOpenSetup(day, sheet) },
                 )

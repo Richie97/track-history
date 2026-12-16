@@ -503,6 +503,7 @@ struct EventScreen: View {
                 SetupNotebookCard(
                     event: detail.event,
                     setups: detail.setups,
+                    baseline: detail.setupBaseline,
                     sessions: detail.sessions,
                     parts: vehicle?.parts ?? [],
                     targetHotPsi: vehicle?.targetHotPsi,
@@ -512,6 +513,7 @@ struct EventScreen: View {
                     onOpenDay: { day in
                         router.push(.setupForm(eventId: model.eventId, day: day, startFrom: nil))
                     },
+                    onOpenCar: detail.event.vehicleId.map { id in { router.push(.vehicle(id)) } },
                     onRecordHots: { day, sheet in
                         Task {
                             if await model.saveSetup(day: day, sheet) { Haptics.confirm() }

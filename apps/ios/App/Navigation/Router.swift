@@ -75,6 +75,10 @@ enum Route: Hashable {
     /// suggested colds; nil opens the day's own sheet or the copy-forward
     /// prefill. A pushed page, never a sheet — see `SetupFormScreen`.
     case setupForm(eventId: Int, day: Int, startFrom: SetupSheet?)
+    /// One entry of a car's dated baseline setup (NS-61), from the car page's
+    /// Setup section: `date` is the entry being edited, nil for a new one. A
+    /// pushed page, never a sheet — see `VehicleSetupFormScreen`.
+    case vehicleSetup(vehicleId: Int, date: String?)
     /// A coach comment on a whole session, or the driver's reply into one
     /// coach's thread (NS-52): a pushed page, since the event page's one
     /// `.sheet` is taken. `coachId` is the thread an owner replies into; nil for
@@ -142,8 +146,8 @@ extension LogbookOwner {
             .student(id: id, page: .trackMap(eventId: eventId, sessionId: sessionId))
         case .student: route
         case .eventForm, .leaderboard, .settings, .record, .importVideo, .shared, .sharedItem, .wrapped,
-             .coaching, .profile, .coachInvite, .trackDaysGuide, .setupForm, .trackMap(.leaderboardLap),
-             .youtubeUpload:
+             .coaching, .profile, .coachInvite, .trackDaysGuide, .setupForm, .vehicleSetup,
+             .trackMap(.leaderboardLap), .youtubeUpload:
             .student(id: id, page: .home)
         }
     }
@@ -169,7 +173,7 @@ extension Route {
         case .record, .importVideo, .wrapped: true
         case .event, .eventForm, .track, .leaderboard, .vehicle, .settings, .shared, .sharedItem, .lap,
              .sessionCompare, .coaching, .profile, .coachInvite, .student, .trackDaysGuide, .setupForm,
-             .sessionComment, .trackMap, .youtubeUpload: false
+             .vehicleSetup, .sessionComment, .trackMap, .youtubeUpload: false
         }
     }
 }
@@ -210,7 +214,7 @@ extension Route {
     /// rather than to a different tab.
     var tab: AppTab? {
         switch self {
-        case .vehicle: .garage
+        case .vehicle, .vehicleSetup: .garage
         case .settings, .coaching, .profile, .trackDaysGuide: nil
         // A student's logbook is a pushed destination on the Events tab, never a
         // third tab (NS-38) — their car included, which is theirs, not your
@@ -682,9 +686,9 @@ final class AppRouter {
             // A student's ids are never temp either: a coach cannot write to the
             // logbook, so every row in it came from the server.
             // A shared item is someone else's, read by its token: no id in it is ours.
-            case .track, .leaderboard, .vehicle, .settings, .shared, .sharedItem, .eventForm(.new), .wrapped,
-                 .coaching, .profile, .coachInvite, .student, .trackDaysGuide, .trackMap(.leaderboardLap),
-                 .youtubeUpload:
+            case .track, .leaderboard, .vehicle, .vehicleSetup, .settings, .shared, .sharedItem, .eventForm(.new),
+                 .wrapped, .coaching, .profile, .coachInvite, .student, .trackDaysGuide,
+                 .trackMap(.leaderboardLap), .youtubeUpload:
                 return route
             }
         }

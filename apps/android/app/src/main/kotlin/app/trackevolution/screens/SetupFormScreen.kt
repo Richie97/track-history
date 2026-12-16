@@ -160,7 +160,7 @@ fun SetupFormScreen(
                     }
                     if (model.existing) {
                         TextButton(onClick = { confirmDelete = true }, enabled = !model.saving) {
-                            Text("Delete", style = TrackTheme.typography.sm, color = colors.danger)
+                            Text(if (model.inherits) "Reset to inherited" else "Delete", style = TrackTheme.typography.sm, color = colors.danger)
                         }
                     }
                 }
@@ -170,8 +170,12 @@ fun SetupFormScreen(
 
     if (confirmDelete) {
         TEConfirmDialog(
-            text = "Delete the day ${model.day} setup sheet?",
-            confirm = "Delete",
+            text = if (model.inherits) {
+                "Reset day ${model.day} to the setup it inherits?"
+            } else {
+                "Delete the day ${model.day} setup sheet?"
+            },
+            confirm = if (model.inherits) "Reset" else "Delete",
             onConfirm = { confirmDelete = false; model.delete() },
             onDismiss = { confirmDelete = false },
         )

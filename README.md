@@ -410,8 +410,9 @@ dated baseline — cold pressures, alignment, dampers, sway bars — and an even
 resolves against the entry in force on its start date. A day's sheet stores
 only what was changed at the track, and that carries to the next day. The
 server does the resolving (`src/lib/setups.ts`), so every client reads a
-complete sheet; the baseline itself is edited on the web's vehicle page until
-the phones' tickets land.
+complete sheet. The baseline is edited on the vehicle page of the web and of
+both phones (a Setup section: dated entries, each marked against the one
+before).
 
 **One download link for both stores:** `https://trackevolution.app/get`
 (`src/routes/download.ts`) redirects an iPhone, iPod or iPad to the App Store

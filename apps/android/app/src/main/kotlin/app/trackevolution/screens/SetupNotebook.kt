@@ -32,6 +32,7 @@ import app.trackevolution.core.model.Session
 import app.trackevolution.core.model.Setup
 import app.trackevolution.core.model.SetupSheet
 import app.trackevolution.core.model.UnitSystem
+import app.trackevolution.core.model.VehicleSetup
 import app.trackevolution.ui.TESectionHeader
 import app.trackevolution.ui.theme.TrackCard
 import app.trackevolution.ui.theme.TrackTheme
@@ -62,6 +63,8 @@ import kotlin.math.ceil
 internal fun SetupNotebookCard(
     event: Event,
     setups: List<Setup>,
+    /** The car's setup the days were resolved against (NS-61), or null. */
+    baseline: VehicleSetup?,
     sessions: List<Session>,
     parts: List<Part>,
     targetHotPsi: Double?,
@@ -71,12 +74,18 @@ internal fun SetupNotebookCard(
     onToggle: () -> Unit,
     onSubscribe: () -> Unit,
     onOpenDay: (Int) -> Unit,
+    /** Opens the event's car, where the baseline is kept. Null without a car. */
+    onOpenCar: (() -> Unit)? = null,
     onRecordHots: (Int, SetupSheet) -> Unit,
     onSetNextCold: (Int, SetupSheet) -> Unit,
 ) {
     val colors = TrackTheme.colors
     TrackCard(Modifier.fillMaxWidth().testTag("setupNotebook")) {
-        NotebookToggle(setupNotebookSummary(pro, setups.size), expanded, onToggle)
+        NotebookToggle(
+            setupNotebookSummary(pro, ownSheetCount(setups), baseline != null),
+            expanded,
+            onToggle,
+        )
         if (expanded && !pro) {
             Text(
                 "Log each day's pressures, alignment, dampers and fuel, and see what changed.",
@@ -88,7 +97,9 @@ internal fun SetupNotebookCard(
                 Text("See Track Evolution Pro", style = TrackTheme.typography.bodyStrong, color = colors.accentInk)
             }
         }
-        if (expanded && pro) NotebookDays(event, setups, sessions, parts, targetHotPsi, units, onOpenDay, onRecordHots, onSetNextCold)
+        if (expanded && pro) NotebookDays(
+            event, setups, baseline, sessions, parts, targetHotPsi, units, onOpenDay, onOpenCar, onRecordHots, onSetNextCold,
+        )
     }
 }
 
@@ -97,11 +108,13 @@ internal fun SetupNotebookCard(
 private fun NotebookDays(
     event: Event,
     setups: List<Setup>,
+    baseline: VehicleSetup?,
     sessions: List<Session>,
     parts: List<Part>,
     targetHotPsi: Double?,
     units: UnitSystem,
     onOpenDay: (Int) -> Unit,
+    onOpenCar: (() -> Unit)?,
     onRecordHots: (Int, SetupSheet) -> Unit,
     onSetNextCold: (Int, SetupSheet) -> Unit,
 ) {
@@ -109,14 +122,33 @@ private fun NotebookDays(
     Column {
         val days = setupDays(event, setups)
         val byDay = setups.associate { it.day to it.data }
+        val inherited = inheritedDays(setups)
         HorizontalDivider(color = colors.borderHairline, modifier = Modifier.padding(top = 8.dp, bottom = 10.dp))
+        if (baseline != null) BaselineLine(baseline, onOpenCar)
+        if ((baseline != null || setups.any { !it.inherited }) && days.size > 1) {
+            Text(
+                if (baseline != null) {
+                    "Values marked • changed from the car's setup or the day before."
+                } else {
+                    "Values marked • changed from the previous day."
+                },
+                style = TrackTheme.typography.xs,
+                color = colors.textFaint,
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
+        }
         days.forEachIndexed { index, day ->
             if (index > 0) HorizontalDivider(color = colors.borderHairline, modifier = Modifier.padding(vertical = 10.dp))
             SetupDayRow(
                 day = day,
                 date = if (days.size > 1 || byDay[day] != null) dayDate(event.startDate, day) else null,
                 sheet = byDay[day],
-                previous = Garage.previousSheet(setups, day),
+                inheritedFrom = if (day in inherited) {
+                    if (Garage.previousSheet(setups, day) != null) "same as the day before" else "the car's setup"
+                } else {
+                    null
+                },
+                previous = Garage.comparisonSheet(setups, baseline?.data, day),
                 parts = parts,
                 units = units,
                 onOpen = { onOpenDay(day) },
@@ -138,9 +170,31 @@ private fun NotebookDays(
                 nextDay = nextDay,
                 onRecord = { onRecordHots(day, Health.recordHotSheet(sheet, loop)) },
                 onSetNext = nextDay?.let { next ->
-                    { onSetNextCold(next, Health.nextDaySheet(byDay[next], sheet, loop)) }
+                    // An inherited day has no notes of its own, and the *next time* line
+                    // rides in today's — so it is passed as no sheet at all (NS-61).
+                    { onSetNextCold(next, Health.nextDaySheet(if (next in inherited) null else byDay[next], sheet, loop)) }
                 },
             )
+        }
+    }
+}
+
+/** "Starts from the car's setup of 12 Apr 2026 — Alignment." with its door to the car. */
+@Composable
+private fun BaselineLine(baseline: VehicleSetup, onOpenCar: (() -> Unit)?) {
+    val colors = TrackTheme.colors
+    val tail = baseline.note?.takeIf { it.isNotBlank() }?.let { " — $it" }.orEmpty()
+    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).testTag("setupBaseline")) {
+        Text(
+            "Starts from the car's setup of ${EventDates.fmtDate(baseline.effectiveOn)}$tail. " +
+                "Adjust a day for what you changed at the track.",
+            style = TrackTheme.typography.xs,
+            color = colors.textMuted,
+        )
+        if (onOpenCar != null) {
+            TextButton(onClick = onOpenCar, modifier = Modifier.testTag("setupBaselineCar")) {
+                Text("Open the car's setup", style = TrackTheme.typography.xs, color = colors.accentInk)
+            }
         }
     }
 }
@@ -180,6 +234,8 @@ private fun SetupDayRow(
     day: Int,
     date: String?,
     sheet: SetupSheet?,
+    /** "same as the day before" / "the car's setup" for a day with no sheet of its own (NS-61). */
+    inheritedFrom: String?,
     previous: SetupSheet?,
     parts: List<Part>,
     units: UnitSystem,
@@ -196,11 +252,15 @@ private fun SetupDayRow(
             Text("", Modifier.weight(1f))
             TextButton(onClick = onOpen, modifier = Modifier.testTag("setupOpen-$day")) {
                 Text(
-                    if (sheet == null) "Log day $day setup" else "Edit",
+                    if (sheet == null) "Log day $day setup" else if (inheritedFrom != null) "Adjust" else "Edit",
                     style = TrackTheme.typography.sm,
                     color = colors.accentInk,
                 )
             }
+        }
+        // On a line of its own: the header row is already day, date and a button.
+        if (sheet != null && inheritedFrom != null) {
+            Text(inheritedFrom, style = TrackTheme.typography.xs, color = colors.textFaint)
         }
         if (sheet == null) {
             Text(
@@ -239,7 +299,7 @@ private fun SetupDayRow(
  * never colour alone.
  */
 @Composable
-private fun SetupValueLine(
+internal fun SetupValueLine(
     label: String,
     keys: List<String>,
     sheet: SetupSheet,
@@ -380,11 +440,24 @@ private fun LoopRowLine(corner: String, cold: String, hot: String, target: Strin
  * a free account, else the sheet count, else what a sheet is for. iOS's
  * `SetupNotebook.summary`.
  */
-internal fun setupNotebookSummary(pro: Boolean, sheetCount: Int): String = when {
+internal fun setupNotebookSummary(pro: Boolean, sheetCount: Int, hasBaseline: Boolean = false): String = when {
     !pro -> "Pro"
     sheetCount > 0 -> "$sheetCount day sheet${if (sheetCount == 1) "" else "s"}"
+    hasBaseline -> "the car's setup"
     else -> "pressures, alignment, dampers…"
 }
+
+/**
+ * The days that arrived with no sheet of their own (NS-61): resolved by the
+ * server from the car's setup or the day before. iOS's `SetupNotebook.inheritedDays`.
+ */
+internal fun inheritedDays(setups: List<Setup>): Set<Int> = setups.filter { it.inherited }.map { it.day }.toSet()
+
+/**
+ * How many days have a sheet of their own — what the summary counts, so a
+ * weekend that only inherits does not read as two logged sheets.
+ */
+internal fun ownSheetCount(setups: List<Setup>): Int = setups.count { !it.inherited }
 
 /**
  * The keys a day's sheet marks as changed: what differs from the previous day's

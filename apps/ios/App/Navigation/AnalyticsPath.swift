@@ -22,6 +22,7 @@ extension Route {
         case .track: "/track/:id"
         case .leaderboard: "/track/:id/leaderboard"
         case .vehicle: "/vehicle/:id"
+        case .vehicleSetup: "/vehicle/:id/setup"
         case .settings: "/settings"
         case .record: "/record"
         case .importVideo: "/import"

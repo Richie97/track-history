@@ -179,4 +179,91 @@ struct SetupsTests {
         #expect(!Garage.isEmptySheet(s))
         #expect(Garage.isEmptySheet(Garage.withSheetValue(s, "tires_f_id", nil)))
     }
+
+    // MARK: - The car's setup and what a day inherits (NS-61)
+
+    private var inherit: [String: Any] { fixture["inherit"] as! [String: Any] }
+
+    /// Resolved sheets from fixture JSON, through the real decoder.
+    private func resolved(_ v: Any?) -> [Setup] {
+        let data = try! JSONSerialization.data(withJSONObject: v ?? [])
+        return try! JSONDecoder().decode([Setup].self, from: data)
+    }
+
+    private func rows(_ v: Any?) -> [Setup] {
+        (v as! [[String: Any]]).map { Setup(day: $0["day"] as! Int, data: sheet($0["data"])!) }
+    }
+
+    @Test func theBaselineAndCarryKeysMatchTheWebs() {
+        #expect(inherit["BASELINE_KEYS"] as! [String] == Garage.BASELINE_KEYS)
+        #expect(inherit["CARRY_KEYS"] as! [String] == Garage.CARRY_KEYS)
+        #expect(inherit["BASELINE_FIELDS"] as! [String] == Garage.BASELINE_FIELDS.map(\.key))
+        let full = sheet(inherit["fullSheet"])
+        #expect(Garage.baselineSheet(full) == sheet(inherit["baselineOfFull"]))
+        #expect(Garage.carrySetup(full) == sheet(inherit["carryOfFull"]))
+        let none = inherit["baselineOfNothing"] as! [Any]
+        #expect(Garage.baselineSheet(nil) == nil)
+        var readings = SetupSheet()
+        readings.fuel = 4
+        readings.notes = "x"
+        #expect(Garage.baselineSheet(readings) == nil)
+        #expect(none.count == 2)
+    }
+
+    @Test func theActiveBaselineIsTheLatestAtOrBeforeTheDate() throws {
+        let data = try JSONSerialization.data(withJSONObject: inherit["baselines"]!)
+        let baselines = try JSONDecoder().decode([VehicleSetup].self, from: data)
+        for pair in inherit["active"] as! [[Any]] {
+            let got = Garage.activeBaseline(baselines, pair[0] as! String)?.effectiveOn
+            #expect(got == pair[1] as? String, "\(pair[0])")
+        }
+        #expect(Garage.activeBaseline(nil, "2026-04-12") == nil)
+        #expect(Garage.activeBaseline([], "2026-04-12") == nil)
+    }
+
+    @Test func mergeAndOverrideMatchValueByValue() {
+        for c in inherit["merge"] as! [[Any]] {
+            #expect(Garage.mergeSetup(sheet(c[0]), sheet(c[1])) == sheet(c[2]))
+        }
+        for c in inherit["override"] as! [[Any]] {
+            #expect(Garage.overrideOf(sheet(c[0]), sheet(c[1])) == sheet(c[2]))
+        }
+    }
+
+    @Test func resolvingDaysMatches() {
+        let base = sheet(inherit["base"])
+        let stored = rows(inherit["rows"])
+        #expect(Garage.resolveSetups(base, stored, 2) == resolved(inherit["resolved"]))
+        #expect(Garage.resolveSetups(nil, stored, 3) == resolved(inherit["resolvedNoBaseline"]))
+        #expect(Garage.resolveSetups(base, [], 2.5) == resolved(inherit["resolvedBaselineOnly"]))
+        #expect(Garage.resolveSetups(nil, [], 2).isEmpty)
+        #expect(resolved(inherit["resolvedNothing"]).isEmpty)
+    }
+
+    @Test func whatADayStartsFromAndIsMarkedAgainstMatches() {
+        let base = sheet(inherit["base"])
+        let stored = rows(inherit["rows"])
+        for c in inherit["carriedInto"] as! [[Any]] {
+            #expect(Garage.carriedInto(base, stored, c[0] as! Int) == sheet(c[1]), "day \(c[0])")
+        }
+        for c in inherit["carriedIntoNoBaseline"] as! [[Any]] {
+            #expect(Garage.carriedInto(nil, stored, c[0] as! Int) == sheet(c[1]), "day \(c[0])")
+        }
+        let days = resolved(inherit["resolved"])
+        for c in inherit["comparison"] as! [[Any]] {
+            #expect(Garage.comparisonSheet(days, base, c[0] as! Int) == sheet(c[1]), "day \(c[0])")
+        }
+        #expect(Garage.comparisonSheet([], nil, 1) == nil)
+    }
+
+    @Test func theOfflineMirrorOfASetupWriteMatches() {
+        let base = sheet(inherit["base"])
+        let days = resolved(inherit["resolved"])
+        let mirror = inherit["mirror"] as! [String: Any]
+        let edited = Garage.withSheetValue(days[1].data, "sway.f", 4)
+        #expect(Garage.mirrorSetupWrite(days, base, 3, 2, edited) == resolved(mirror["put"]))
+        #expect(Garage.mirrorSetupWrite(days, base, 3, 1, nil) == resolved(mirror["del"]))
+        let lone = Garage.resolveSetups(nil, [rows(inherit["rows"])[0]], 1)
+        #expect(Garage.mirrorSetupWrite(lone, nil, 1, 1, nil) == resolved(mirror["delNoBaseline"]))
+    }
 }

@@ -43,6 +43,14 @@ public sealed interface Route {
     @Serializable
     public data class SetupForm(val eventId: Int, val day: Int, val startFrom: String? = null) : Route
 
+    /**
+     * One entry of a car's dated baseline setup (NS-61), from the car page's
+     * Setup section: [date] is the entry being edited, null for a new one. A
+     * destination in the Garage graph, never a dialog. Not a `DeepLink` case.
+     */
+    @Serializable
+    public data class VehicleSetup(val vehicleId: Int, val date: String? = null) : Route
+
     @Serializable
     public data class EventForm(
         val editId: Int? = null,
@@ -329,7 +337,7 @@ public data object GarageGraph
  */
 public val Route.tab: AppTab
     get() = when (this) {
-        is Route.Vehicle, Route.Garage -> AppTab.Garage
+        is Route.Vehicle, is Route.VehicleSetup, Route.Garage -> AppTab.Garage
         else -> AppTab.Events
     }
 

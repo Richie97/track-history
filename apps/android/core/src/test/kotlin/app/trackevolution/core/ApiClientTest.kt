@@ -8,6 +8,7 @@ import app.trackevolution.core.model.EventPatch
 import app.trackevolution.core.model.GarageVehicle
 import app.trackevolution.core.model.Patch
 import app.trackevolution.core.model.SessionPatch
+import app.trackevolution.core.model.AxleValues
 import app.trackevolution.core.model.SetupSheet
 import app.trackevolution.core.model.SessionDraft
 import app.trackevolution.core.model.TrackPatch
@@ -266,6 +267,29 @@ class ApiClientTest {
 
         api.deleteSetup(3, 2)
         assertEquals("DELETE", recorded[2].method.value)
+    }
+
+    /** NS-61: the car's own setup is prefilled, upserted by date (with its note) and deleted. */
+    @Test
+    fun `the car's setup is prefilled, put by date and deleted`() = runTest {
+        val api = client { request ->
+            if (request.method.value == "GET") respondJson("""{"data":{"camber":{"f":-3.5,"r":-2.1}}}""")
+            else respondJson("""{"ok":true}""")
+        }
+        val prefill = api.vehicleSetupPrefill(3)
+        assertEquals(-3.5, prefill?.camber?.f)
+        assertEquals("/api/vehicles/3/setups/prefill", recorded[0].url.encodedPath)
+
+        api.putVehicleSetup(3, "2026-04-12", SetupSheet(camber = AxleValues(f = -3.2)), "Alignment")
+        val body = bodyOf(recorded[1])
+        assertEquals("PUT", recorded[1].method.value)
+        assertEquals("/api/vehicles/3/setups/2026-04-12", recorded[1].url.encodedPath)
+        assertEquals(JsonPrimitive("Alignment"), body["note"])
+        assertEquals(setOf("camber"), (body["data"] as JsonObject).keys)
+
+        api.deleteVehicleSetup(3, "2026-04-12")
+        assertEquals("DELETE", recorded[2].method.value)
+        assertEquals("/api/vehicles/3/setups/2026-04-12", recorded[2].url.encodedPath)
     }
 
     /** NS-40: the server writes only the keys present, so the patch must say which. */

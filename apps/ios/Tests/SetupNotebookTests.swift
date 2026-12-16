@@ -168,4 +168,47 @@ final class SetupNotebookTests: XCTestCase {
         // The typed draft follows its route to the real id.
         XCTAssertEqual(router.heldText(real, "tp_cold.fl"), "26")
     }
+
+    // MARK: - The car's setup (NS-61)
+
+    func testTheCollapsedCardNamesTheCarsSetupWhenNoDayHasASheetOfItsOwn() {
+        XCTAssertEqual(SetupNotebook.summary(pro: true, sheetCount: 0, hasBaseline: true), "the car's setup")
+        XCTAssertEqual(SetupNotebook.summary(pro: true, sheetCount: 2, hasBaseline: true), "2 day sheets")
+        XCTAssertEqual(SetupNotebook.summary(pro: false, sheetCount: 0, hasBaseline: true), "Pro")
+    }
+
+    func testOnlyDaysWithASheetOfTheirOwnAreCountedAndInheritedOnesAreKnown() {
+        let own = sheet { $0.camber = AxleValues(f: -3) }
+        let setups = [
+            Setup(day: 1, data: own),
+            Setup(day: 2, data: own, inherited: true),
+            Setup(day: 3, data: own, inherited: true),
+        ]
+        XCTAssertEqual(SetupNotebook.ownSheetCount(setups), 1)
+        XCTAssertEqual(SetupNotebook.inheritedDays(setups), [2, 3])
+    }
+
+    func testACarSetupDraftKeepsOnlyWhatLivesOnTheCar() throws {
+        // Fuel, a part ref and notes are a day's, not the car's: a held draft
+        // from the day form must not carry them into a baseline.
+        let values = ["tp_cold.fl": "26", "camber.f": "-3.2", "fuel": "9", "tires_id": "4", "notes": "x"]
+        let built = try VehicleSetupFormModel.baseline(from: values, units: .imperial).get()
+        XCTAssertEqual(built.tpCold, CornerValues(fl: 26))
+        XCTAssertEqual(built.camber, AxleValues(f: -3.2))
+        XCTAssertNil(built.fuel)
+        XCTAssertNil(built.tiresId)
+        XCTAssertNil(built.notes)
+    }
+
+    func testACarSetupWithNothingOnTheCarIsRefused() {
+        guard case .failure(let failure) = VehicleSetupFormModel.baseline(from: ["fuel": "9"], units: .imperial)
+        else { return XCTFail("a fuel-only draft is not a baseline") }
+        XCTAssertEqual(failure.message, "Nothing filled in yet.")
+    }
+
+    func testTheCarSetupPageSitsOnTheGarageTab() {
+        let route = Route.vehicleSetup(vehicleId: 3, date: nil)
+        XCTAssertEqual(route.tab, .garage)
+        XCTAssertFalse(route.ownsTheWindow)
+    }
 }

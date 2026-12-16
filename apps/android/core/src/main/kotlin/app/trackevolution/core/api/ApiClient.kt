@@ -36,6 +36,7 @@ import app.trackevolution.core.model.SessionDraft
 import app.trackevolution.core.model.SessionPatch
 import app.trackevolution.core.model.SetupPrefill
 import app.trackevolution.core.model.SetupSheet
+import app.trackevolution.core.model.VehicleSetupBody
 import app.trackevolution.core.model.ShareData
 import app.trackevolution.core.model.ShareSlug
 import app.trackevolution.core.model.ItemShareKind
@@ -959,6 +960,34 @@ public class ApiClient private constructor(
     /** Delete a day's sheet. Queueable. */
     public suspend fun deleteSetup(eventId: Int, day: Int) {
         send("DELETE", "/events/$eventId/setups/$day", null, OkResponse.serializer())
+    }
+
+    // ---- The car's setup (NS-61) -------------------------------------------
+
+    /**
+     * What a car's first baseline form starts from: its last event's sheet
+     * narrowed to the baseline keys — null when it has none. Later entries copy
+     * the entry before them, which [garage] already carries. Pro.
+     */
+    public suspend fun vehicleSetupPrefill(vehicleId: Int): SetupSheet? =
+        get("/vehicles/$vehicleId/setups/prefill", SetupPrefill.serializer()).data
+
+    /**
+     * Upsert the car's entry for [date] (idempotent: keyed by `effective_on`).
+     * Live only, like every garage write — a baseline is set at home, and the
+     * server refuses a sheet with no baseline key. Pro.
+     */
+    public suspend fun putVehicleSetup(vehicleId: Int, date: String, sheet: SetupSheet, note: String?) {
+        val body = encode(
+            VehicleSetupBody.serializer(),
+            VehicleSetupBody(data = sheet, note = note),
+        )
+        send("PUT", "/vehicles/$vehicleId/setups/$date", body, OkResponse.serializer())
+    }
+
+    /** Remove the car's entry for [date]. */
+    public suspend fun deleteVehicleSetup(vehicleId: Int, date: String) {
+        send("DELETE", "/vehicles/$vehicleId/setups/$date", null, OkResponse.serializer())
     }
 
     // ---- Tracks -----------------------------------------------------------
