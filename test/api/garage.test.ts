@@ -523,3 +523,46 @@ describe("GET /vehicles/:id/steering-fit (#223)", () => {
     expect((await b.api("GET", `/vehicles/${b.vehicleId}/steering-fit`)).body.fits).toHaveLength(1);
   });
 });
+
+describe("handing unmatched events to a garage car", () => {
+  it("links the events that spell the car another way and renames them", async () => {
+    const { api, vehicleId } = await garageUser();
+    const a = await createEvent(api, { start_date: "2026-03-01", car: "2018 Chevrolet Corvette Z06" });
+    const b = await createEvent(api, { start_date: "2026-04-01", car: "  2018 chevrolet corvette z06 " });
+    const other = await createEvent(api, { start_date: "2026-05-01", car: "BMW M2 Comp" });
+    expect((await api("POST", `/vehicles/${vehicleId}/claim`, { car: "2018 Chevrolet Corvette Z06" })).body).toEqual({ ok: true });
+    for (const id of [a, b]) {
+      const e = (await api("GET", `/events/${id}`)).body;
+      expect(e.vehicle_id).toBe(vehicleId);
+      expect(e.car).toBe("Corvette Z06");
+    }
+    const left = (await api("GET", `/events/${other}`)).body;
+    expect(left.vehicle_id).toBeNull();
+    expect(left.car).toBe("BMW M2 Comp");
+    // The link survives the next save of the event, which re-matches by name.
+    await api("PUT", `/events/${a}`, { car: "Corvette Z06", notes: "edited" });
+    expect((await api("GET", `/events/${a}`)).body.vehicle_id).toBe(vehicleId);
+  });
+
+  it("leaves events already on another car alone", async () => {
+    const { api, vehicleId } = await garageUser();
+    const m2 = (await api("POST", "/vehicles", { name: "BMW M2 Comp" })).body.id;
+    const id = await createEvent(api, { car: "BMW M2 Comp" });
+    await api("POST", `/vehicles/${vehicleId}/claim`, { car: "BMW M2 Comp" });
+    const e = (await api("GET", `/events/${id}`)).body;
+    expect(e.vehicle_id).toBe(m2);
+    expect(e.car).toBe("BMW M2 Comp");
+  });
+
+  it("needs a car name, and 404s for another user's car without touching their events", async () => {
+    const a = await garageUser();
+    const b = await signedInProUser();
+    const mine = await createEvent(b.api, { car: "Track Rat" });
+    expect((await a.api("POST", `/vehicles/${a.vehicleId}/claim`, {})).status).toBe(400);
+    expect((await a.api("POST", `/vehicles/${a.vehicleId}/claim`, { car: "  " })).status).toBe(400);
+    expect((await b.api("POST", `/vehicles/${a.vehicleId}/claim`, { car: "Track Rat" })).status).toBe(404);
+    const e = (await b.api("GET", `/events/${mine}`)).body;
+    expect(e.vehicle_id).toBeNull();
+    expect(e.car).toBe("Track Rat");
+  });
+});

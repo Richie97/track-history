@@ -679,6 +679,12 @@ form.panel, .panel {
   border-top: 1px solid var(--border-hairline);
 }
 .unmatched-cars li .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.unmatched-cars li { flex-wrap: wrap; }
+.unmatched-cars li select {
+  width: auto; max-width: 220px; padding: 5px 8px; font: inherit; font-size: var(--fs-sm);
+  border: 1px solid var(--border-hairline); border-radius: var(--radius-md);
+  background: var(--surface-input); color: var(--text-strong);
+}
 .hero-garage {
   display: block; margin-top: 10px; padding: 10px var(--card-pad);
   border: 1px solid var(--border-hairline); border-radius: var(--radius-lg);

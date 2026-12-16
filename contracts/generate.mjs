@@ -816,6 +816,10 @@ async function captureAll(api, anon, f) {
   record("vehicle-update", "PUT", "/vehicles/:id", "Update a vehicle.", "src/routes/vehicles.ts",
     await api("PUT", `/vehicles/${veh}`, { name: "Corvette C7", notes: "Track car, updated." }));
 
+  record("vehicle-claim", "POST", "/vehicles/:id/claim",
+    "Hand a garage car the unlinked events that name it by another spelling: links them and rewrites their car text to the garage name.",
+    "src/routes/vehicles.ts", await api("POST", `/vehicles/${veh}/claim`, { car: "2019 Chevrolet Corvette" }));
+
   record("part-create", "POST", "/vehicles/:id/parts", "Add a consumable part.",
     "src/routes/vehicles.ts",
     await api("POST", `/vehicles/${veh}/parts`, { kind: "oil", name: "Motul 300V", installed_on: "2026-04-01" }));
@@ -1204,7 +1208,7 @@ const EXPECTED_ROUTES = [
   "GET /tracks", "POST /tracks", "PUT /tracks/:id", "DELETE /tracks/:id",
   "GET /tracks/:id/setups", "GET /tracks/:id/corners", "GET /tracks/:id/leaderboard",
   "GET /tracks/:id/leaderboard/laps/:lapId", "GET /catalog", "GET /car-catalog",
-  "GET /vehicles", "POST /vehicles", "PUT /vehicles/:id", "DELETE /vehicles/:id",
+  "GET /vehicles", "POST /vehicles", "PUT /vehicles/:id", "DELETE /vehicles/:id", "POST /vehicles/:id/claim",
   "GET /garage",
   "PUT /vehicles/:id/setups/:date", "DELETE /vehicles/:id/setups/:date", "GET /vehicles/:id/setups/prefill",
   "GET /vehicles/:id/steering-fit",

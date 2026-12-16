@@ -5613,12 +5613,22 @@ async function viewGarage() {
         <strong>Cars in your events</strong>
         <p class="meta">${
           unmatched.length === 1 ? "This car is" : "These cars are"
-        } on your events but not in your garage. Add one and its events join its page.</p>
+        } on your events but not in your garage. Add one${
+          vehicles.length ? ", or pick the garage car it already is," : ""
+        } and its events join that car's page.</p>
         <ul>${unmatched
           .map(
             (u, i) => `<li>
               <span class="name">${esc(u.name)}</span>
               <span class="meta">${u.events} event${u.events === 1 ? "" : "s"}</span>
+              ${
+                vehicles.length
+                  ? `<select data-unmatched-map="${i}" aria-label="Change ${esc(u.name)} to a garage car">
+                      <option value="">Change to garage car…</option>
+                      ${vehicles.map((v) => `<option value="${v.id}">${esc(v.name)}</option>`).join("")}
+                    </select>`
+                  : ""
+              }
               <button type="button" class="btn small" data-unmatched="${i}">Add to garage</button>
             </li>`
           )
@@ -5685,6 +5695,30 @@ async function viewGarage() {
         route();
       } catch (err) {
         btn.disabled = false;
+        view.querySelector("#unmatched-error").innerHTML = `<div class="error-banner">${esc(err.message)}</div>`;
+      }
+    };
+  });
+  // "Change to garage car": the events naming it move to the chosen car,
+  // and their car text becomes that car's name — said before it happens,
+  // because it rewrites what the events say.
+  view.querySelectorAll("[data-unmatched-map]").forEach((sel) => {
+    sel.onchange = async () => {
+      const u = unmatched[Number(sel.dataset.unmatchedMap)];
+      const v = vehicles.find((x) => String(x.id) === sel.value);
+      if (!v) return;
+      const n = `${u.events} event${u.events === 1 ? "" : "s"}`;
+      if (!confirm(`Move ${n} from "${u.name}" to ${v.name}? Their car will read "${v.name}".`)) {
+        sel.value = "";
+        return;
+      }
+      sel.disabled = true;
+      try {
+        await api(`/vehicles/${v.id}/claim`, { method: "POST", body: { car: u.name } });
+        route();
+      } catch (err) {
+        sel.disabled = false;
+        sel.value = "";
         view.querySelector("#unmatched-error").innerHTML = `<div class="error-banner">${esc(err.message)}</div>`;
       }
     };

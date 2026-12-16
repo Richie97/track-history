@@ -260,6 +260,34 @@ vehicles.put("/vehicles/:id", async (c) => {
   return c.json({ ok: true });
 });
 
+// "That one is this car": hands a garage car the unlinked events that name it
+// by some other spelling ("2018 Chevrolet Corvette Z06" for the garage's
+// "Corvette Z06"). Body: { car } — the text as the events spell it, matched
+// by the usual rule (trimmed, case-insensitive). The events' car text is
+// rewritten to the garage name as well as linked, because the link is
+// re-derived from the text on every event save (vehicleIdForCar) and a link
+// the text doesn't back would be dropped by the next edit. An event already
+// linked to a car is left alone. Free, like the vehicle list it tidies.
+vehicles.post("/vehicles/:id/claim", async (c) => {
+  const userId = c.get("userId");
+  const id = c.req.param("id");
+  const body = await c.req.json<{ car?: unknown }>().catch(() => null);
+  const car = typeof body?.car === "string" ? body.car.trim() : "";
+  if (!car) return c.json({ error: "car required" }, 400);
+  // Ownership rides in the write: the subqueries yield nothing for a car that
+  // isn't this user's, so no event changes and the read beside it 404s.
+  const [vehicleRes] = await c.env.DB.batch([
+    c.env.DB.prepare("SELECT id FROM vehicles WHERE id = ? AND user_id = ?").bind(id, userId),
+    c.env.DB.prepare(
+      `UPDATE events SET vehicle_id = ?1, car = (SELECT name FROM vehicles WHERE id = ?1 AND user_id = ?2)
+       WHERE user_id = ?2 AND vehicle_id IS NULL AND TRIM(car) = ?3 COLLATE NOCASE
+         AND EXISTS (SELECT 1 FROM vehicles WHERE id = ?1 AND user_id = ?2)`
+    ).bind(id, userId, car),
+  ]);
+  if (!vehicleRes.results.length) return c.json({ error: "not found" }, 404);
+  return c.json({ ok: true });
+});
+
 vehicles.delete("/vehicles/:id", async (c) => {
   const res = await c.env.DB.prepare("DELETE FROM vehicles WHERE id = ? AND user_id = ?")
     .bind(c.req.param("id"), c.get("userId"))

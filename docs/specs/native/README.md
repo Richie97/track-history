@@ -568,7 +568,11 @@ Features added after the rewrite shipped, and where they landed:
   for the reason NS-37 gives the garage — the cars are the other half of
   the app — so `unmatchedCars` in `public/js/garage.js` is ported to
   `Garage` in the Kit and `:core` and pinned by
-  `contracts/logic/garage-unmatched.json`.
+  `contracts/logic/garage-unmatched.json`. A row can also be handed to a car
+  the garage already has — *Change to garage car…* — through
+  `POST /vehicles/:id/claim`, which links the events and rewrites their car
+  text to the garage name. **Web only so far** (2026-12): the route is free
+  and takes no new model, so each phone owes only the picker on its row.
 - **Personal API tokens** (2026-12) — **server plus web only**: a driver
   mints a `te_pat_` token in the web's Settings and their own scripts add
   events, sessions and laps through the existing logbook routes. Managing
