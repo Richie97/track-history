@@ -50,7 +50,7 @@ import { sessionsToCreate, stagedSummary } from "./js/event-form.js";
 import {
   AXLE_KEYS, CORNER_KEYS, PART_KINDS, PART_REFS, SETUP_FIELDS,
   catalogCarLabel, catalogCarName, catalogPrefill,
-  defaultMeasurementUnit, diffSetups, equipSwapsOff, flatLabel, fmtCost, fmtHours, fmtRemaining, fmtSetupValue,
+  BASELINE_FIELDS, comparisonSheet, defaultMeasurementUnit, diffSetups, equipSwapsOff, flatLabel, fmtCost, fmtHours, fmtRemaining, fmtSetupValue,
   isTireKind, partTitle, previousSheet,
   matchCatalogCars, partOdometerLine, vehicleOdometerLine,
   partKindLabel, partStatus, setupFieldFor, setupStep, setupToDisplay, setupToStored, setupUnit,
@@ -701,19 +701,19 @@ function setupSheetHtml(sheet, prev, partsById) {
     const p = partsById?.get(sheet[key]);
     boxes.push(
       `<div class="setup-box"><span class="sb-label">${label}</span>
-       <span class="sb-vals">${sv(key, p ? partTitle(p) : `#${sheet[key]}`)}</span></div>`
+       <span class="sb-vals"><span class="sv${changed.has(key) && prev ? " changed" : ""}">${esc(p ? partTitle(p) : `#${sheet[key]}`)}</span></span></div>`
     );
   }
   return `${boxes.length ? `<div class="setup-grid">${boxes.join("")}</div>` : ""}
     ${sheet.notes ? `<div class="notes-block">${esc(sheet.notes)}</div>` : ""}`;
 }
 
-// The editable form for one day's sheet. Inputs are named sf:<flat-key> and
-// read back by readSetupForm; blank inputs mean "not recorded".
-function setupFormHtml(day, sheet, partOptions, existing) {
+// The numeric inputs for a list of field specs (SETUP_FIELDS, or a car
+// baseline's narrower BASELINE_FIELDS), named sf:<flat-key> and read back by
+// readSetupForm. Pre-filled values are converted into the user's system here
+// and back to the stored one on read — the form never holds a stored value.
+function setupFieldInputsHtml(sheet, specs) {
   const units = currentUnits();
-  // Pre-filled values are converted into the user's system here and back to
-  // the stored one by readSetupForm — the form never holds a stored value.
   const val = (f, sub) => {
     const v = sub ? sheet?.[f.key]?.[sub] : sheet?.[f.key];
     return setupToDisplay(f, v, units) ?? "";
@@ -722,7 +722,7 @@ function setupFormHtml(day, sheet, partOptions, existing) {
     const unit = setupUnit(f, units);
     return `${f.label}${unit ? ` (${unit})` : ""}`;
   };
-  const fields = SETUP_FIELDS.map((f) => {
+  return specs.map((f) => {
     if (f.shape === "number")
       return `<div class="field"><label>${label(f)}</label>
         <input name="sf:${f.key}" type="number" step="${setupStep(f, units)}" inputmode="decimal" value="${val(f)}"></div>`;
@@ -736,6 +736,13 @@ function setupFormHtml(day, sheet, partOptions, existing) {
         )
         .join("")}</div></div>`;
   }).join("");
+}
+
+// The editable form for one day's sheet; blank inputs mean "not recorded".
+// `own` is a day that already has a sheet of its own, which can be removed —
+// back to what it inherits when there is something to inherit (`inherits`).
+function setupFormHtml(day, sheet, partOptions, own, inherits) {
+  const fields = setupFieldInputsHtml(sheet, SETUP_FIELDS);
   const refs = PART_REFS.map(([key, label, kind]) => {
     const opts = partOptions.filter((p) => p.kind === kind);
     if (!opts.length) return "";
@@ -755,7 +762,7 @@ function setupFormHtml(day, sheet, partOptions, existing) {
     <div class="btn-row">
       <button class="btn small primary">Save day ${day} setup</button>
       <button class="btn small" type="button" data-setup-cancel="${day}">Cancel</button>
-      ${existing ? `<button class="btn small danger" type="button" data-setup-del="${day}">Delete</button>` : ""}
+      ${own ? `<button class="btn small danger" type="button" data-setup-del="${day}">${inherits ? "Reset to inherited" : "Delete"}</button>` : ""}
       <span class="goal-msg" data-setup-msg="${day}"></span>
     </div>
   </form>`;
@@ -3672,9 +3679,10 @@ async function viewEvent(eventId) {
       </div>`
     : "";
 
-  // Setup notebook: one sheet per event day. Sheets copy forward — the form
-  // prefills from the previous day (or this car's last event) so only the
-  // changes need typing.
+  // Setup notebook: one sheet per event day, resolved by the server (NS-61) —
+  // the car's baseline on the event's date, with each day's own changes laid
+  // on it and carried to the next. A day with no change of its own arrives
+  // `inherited`; editing it stores only what differs.
   const partsById = garagePartsById(garage);
   const vehicleParts = e.vehicle_id
     ? garage.find((v) => String(v.id) === String(e.vehicle_id))?.parts ?? []
@@ -3682,17 +3690,23 @@ async function viewEvent(eventId) {
   const setupsByDay = new Map((e.setups ?? []).map((s) => [s.day, s.data]));
   const setupDays = [...Array(Math.max(1, Math.ceil(e.days))).keys()].map((i) => i + 1);
   for (const s of e.setups ?? []) if (!setupDays.includes(s.day)) setupDays.push(s.day);
-  const prevSheetFor = (day) => previousSheet(e.setups ?? [], day);
+  const inheritedDays = new Set((e.setups ?? []).filter((s) => s.inherited).map((s) => s.day));
+  const setupBaseline = e.setup_baseline ?? null;
+  // What a day's values are marked against: the day before, or the car's
+  // setup on day 1 — the marks read "what I changed at the track".
+  const prevSheetFor = (day) => comparisonSheet(e.setups ?? [], setupBaseline?.data, day);
+  const inheritedFrom = (day) => (previousSheet(e.setups ?? [], day) ? "same as the day before" : "the car's setup");
   const setupDayHtml = (day) => {
     const sheet = setupsByDay.get(day);
     return `<div class="session setup-day">
       <div class="s-head">
         <span class="s-label">Day ${day}</span>
         <span class="s-best">${setupDays.length > 1 || sheet ? fmtDate(eventDayISO(e.start_date, day)) : ""}</span>
+        ${sheet && inheritedDays.has(day) ? `<span class="hint-inline">${inheritedFrom(day)}</span>` : ""}
         <span class="grow"></span>
         ${
           sheet
-            ? `<button class="btn small" data-setup-edit="${day}">Edit</button>`
+            ? `<button class="btn small" data-setup-edit="${day}">${inheritedDays.has(day) ? "Adjust" : "Edit"}</button>`
             : `<button class="btn small" data-setup-log="${day}">Log setup</button>`
         }
       </div>
@@ -3703,7 +3717,8 @@ async function viewEvent(eventId) {
       }</div>
     </div>`;
   };
-  const sheetCount = e.setups?.length ?? 0;
+  const sheetCount = (e.setups ?? []).filter((s) => !s.inherited).length;
+  const eventCarHref = e.vehicle_id ? L(`#/vehicle/${e.vehicle_id}`) : null;
   const setupsAllowed = !ro && canUseSetups(state.entitlement);
   const setupNotebookHtml = `
     <details class="setup-notebook" id="setup-notebook"${setupNotebookOpen.has(e.id) ? " open" : ""}>
@@ -3714,7 +3729,9 @@ async function viewEvent(eventId) {
             ? "Pro"
             : sheetCount
               ? `${sheetCount} day sheet${sheetCount === 1 ? "" : "s"}`
-              : "pressures, alignment, dampers…"
+              : setupBaseline
+                ? "the car's setup"
+                : "pressures, alignment, dampers…"
         }</span>
         <span class="ga-caret" aria-hidden="true">▸</span>
       </summary>
@@ -3728,12 +3745,21 @@ async function viewEvent(eventId) {
             )
           : ""
       }
-      ${setupsAllowed && sheetCount && setupDays.length > 1 ? `<div class="hint" style="margin:0 0 4px">Values <span class="sv changed">highlighted</span> changed from the previous day.</div>` : ""}
+      ${
+        setupsAllowed && setupBaseline
+          ? `<div class="hint" style="margin:0 0 4px">Starts from <a href="${eventCarHref}">the car's setup</a> of ${fmtDate(setupBaseline.effective_on)}${
+              setupBaseline.note ? ` — ${esc(setupBaseline.note)}` : ""
+            }. Adjust a day for what you changed at the track.</div>`
+          : ""
+      }
+      ${setupsAllowed && sheetCount ? `<div class="hint" style="margin:0 0 4px">Values <span class="sv changed">highlighted</span> changed from ${setupBaseline ? "the car's setup or the day before" : "the previous day"}.</div>` : ""}
       ${setupsAllowed ? setupDays.map(setupDayHtml).join("") : ""}
       ${
         setupsAllowed && !e.vehicle_id && garage.length
-          ? `<div class="hint" style="margin:6px 0 0">Tip: pick a garage car for this event and setups carry over between its events.</div>`
-          : ""
+          ? `<div class="hint" style="margin:6px 0 0">Tip: pick a garage car for this event and it starts from that car's setup.</div>`
+          : setupsAllowed && e.vehicle_id && !setupBaseline
+            ? `<div class="hint" style="margin:6px 0 0">Tip: save this car's setup once on <a href="${eventCarHref}">its Garage page</a> and every event starts from it — you only log what you change at the track.</div>`
+            : ""
       }
     </details>`;
 
@@ -3903,16 +3929,23 @@ async function viewEvent(eventId) {
     else setupNotebookOpen.delete(e.id);
   });
 
-  // Setup notebook: swap a day's display for the form on Edit / Log setup;
-  // Log setup prefills from the previous sheet (copy-forward) so only the
-  // changes need typing.
-  const openSetupForm = (day, sheet, existing, prefilled) => {
+  // Setup notebook: swap a day's display for the form on Edit / Adjust / Log
+  // setup. The form holds the day's complete sheet — inherited values and
+  // all — and the server keeps only what differs. `own` is a day that has a
+  // sheet of its own to remove; `prefilled` is the hint over a form whose
+  // values the driver did not type.
+  const openSetupForm = (day, sheet, own, prefilled) => {
     const body = view.querySelector(`[data-setup-body="${day}"]`);
+    const inherits = prevSheetFor(day) != null;
     body.innerHTML = `${
       prefilled
-        ? `<div class="hint" style="margin:0 0 8px">Pre-filled from your last sheet — adjust what changed.</div>`
+        ? `<div class="hint" style="margin:0 0 8px">${
+            inheritedDays.has(day)
+              ? "Starts from what the day inherits — change only what you adjusted at the track."
+              : "Pre-filled from your last sheet — adjust what changed."
+          }</div>`
         : ""
-    }${setupFormHtml(day, sheet, vehicleParts, existing)}`;
+    }${setupFormHtml(day, sheet, vehicleParts, own, inherits)}`;
     const form = body.querySelector(`[data-setup-form="${day}"]`);
     const msg = body.querySelector(`[data-setup-msg="${day}"]`);
     form.onsubmit = async (evt) => {
@@ -3933,13 +3966,16 @@ async function viewEvent(eventId) {
     const del = body.querySelector(`[data-setup-del="${day}"]`);
     if (del)
       del.onclick = async () => {
-        if (!confirm(`Delete the day ${day} setup sheet?`)) return;
+        if (!confirm(inherits ? `Reset day ${day} to the setup it inherits?` : `Delete the day ${day} setup sheet?`)) return;
         await api(`/events/${e.id}/setups/${day}`, { method: "DELETE" });
         route();
       };
   };
   view.querySelectorAll("[data-setup-edit]").forEach((btn) => {
-    btn.onclick = () => openSetupForm(Number(btn.dataset.setupEdit), setupsByDay.get(Number(btn.dataset.setupEdit)), true, false);
+    btn.onclick = () => {
+      const day = Number(btn.dataset.setupEdit);
+      openSetupForm(day, setupsByDay.get(day), !inheritedDays.has(day), inheritedDays.has(day));
+    };
   });
   view.querySelectorAll("[data-setup-log]").forEach((btn) => {
     btn.onclick = async () => {
@@ -4107,7 +4143,9 @@ async function viewEvent(eventId) {
       // day's: a new sheet copies this one forward (minus its hots, which
       // belong to today), an existing one keeps everything else it has.
       const day = Number(next.dataset.healthNext);
-      const existing = setupsByDay.get(day) ?? null;
+      // A day that only inherits counts as new here: it has no notes or fuel
+      // of its own to keep, and the "next time" line rides in today's notes.
+      const existing = inheritedDays.has(day) ? null : setupsByDay.get(day) ?? null;
       notebook.open = true;
       openSetupForm(day, nextDaySheet(existing, ctx.sheet, ctx.loop), existing != null, true);
       view.querySelector(`[data-setup-body="${day}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -5940,6 +5978,53 @@ async function viewVehicle(vehicleId) {
     ${pro ? proVehicleHtml() : freeVehicleHtml()}
   `);
 
+  // The car's own setup (NS-61): dated entries, newest first. The top one is
+  // what a new event on this car starts from; each is marked against the one
+  // before it, so the list reads as the car's change log.
+  function carSetupEntryHtml(entry, older) {
+    return `<div class="session setup-day">
+      <div class="s-head">
+        <span class="s-label">From ${fmtDate(entry.effective_on)}</span>
+        ${entry.note ? `<span class="hint-inline">${esc(entry.note)}</span>` : ""}
+        <span class="grow"></span>
+        <button class="btn small" data-car-setup-edit="${esc(entry.effective_on)}">Edit</button>
+      </div>
+      <div data-car-setup-body="${esc(entry.effective_on)}">${setupSheetHtml(entry.data, older?.data ?? null, null)}</div>
+    </div>`;
+  }
+  function carSetupFormHtml(entry, sheet, prefilled) {
+    return `<form class="panel setup-form" data-car-setup-form>
+      ${prefilled ? `<div class="hint" style="margin:0 0 8px">${prefilled}</div>` : ""}
+      <div class="form-grid">
+        <div class="field"><label for="car-setup-date">In effect from</label>
+          <input id="car-setup-date" name="effective_on" type="date" required value="${esc(entry?.effective_on ?? today)}"></div>
+        <div class="field"><label for="car-setup-note">What changed (optional)</label>
+          <input id="car-setup-note" name="note" maxlength="200" value="${esc(entry?.note ?? "")}" placeholder="Alignment, new coilovers…"></div>
+      </div>
+      <div class="form-grid setup-form-grid">${setupFieldInputsHtml(sheet, BASELINE_FIELDS)}</div>
+      <div class="hint">Events on or after this date start from these values. Hot pressures, fuel and notes belong to a day at the track — log those on the event.</div>
+      <div class="btn-row">
+        <button class="btn small primary">Save car setup</button>
+        <button class="btn small" type="button" data-car-setup-cancel>Cancel</button>
+        ${entry ? `<button class="btn small danger" type="button" data-car-setup-del="${esc(entry.effective_on)}">Delete</button>` : ""}
+        <span class="goal-msg" data-car-setup-msg></span>
+      </div>
+    </form>`;
+  }
+  function carSetupHtml() {
+    const entries = v.setups ?? [];
+    return `<h2>Setup</h2>
+    <div class="hint" style="margin:0 0 4px">The setup the car leaves the garage with. Update it when you change the car — an alignment, new damper settings — and every event from that date starts from it.</div>
+    <div class="btn-row"><button class="btn small" id="car-setup-new">${entries.length ? "Update setup" : "Add the car's setup"}</button></div>
+    <div id="car-setup-new-body"></div>
+    ${
+      entries.length
+        ? `${entries.length > 1 ? `<div class="hint" style="margin:0 0 4px">Values <span class="sv changed">highlighted</span> changed from the entry before.</div>` : ""}
+           ${entries.map((entry, i) => carSetupEntryHtml(entry, entries[i + 1])).join("")}`
+        : emptyHtml({ body: "No setup saved for this car yet — cold pressures, alignment, dampers and sway bars.", compact: true })
+    }`;
+  }
+
   function freeVehicleHtml() {
     return `<div class="tiles">
       <div class="tile"><div class="label">Track days</div><div class="value">${logbook.track_days}</div></div>
@@ -6012,6 +6097,7 @@ async function viewVehicle(vehicleId) {
       v.odometer ? `<div class="hint vehicle-odometer">${esc(vehicleOdometerLine(v.odometer, units))}</div>` : ""
     }
     ${logbookLineHtml()}
+    ${carSetupHtml()}
     <h2>On the car</h2>
     <div class="hint" style="margin:0 0 4px">Wear accrues from this car's events while a part is equipped. Log a measurement and the projection goes from estimated to measured.</div>
     ${active.map(partCard).join("") || emptyHtml({ body: "Nothing tracked yet — add pads, tires or fluid below." })}
@@ -6058,6 +6144,65 @@ async function viewVehicle(vehicleId) {
       if (e.target === bestsDialog) bestsDialog.close();
     };
   }
+
+  // The car's setup: the form replaces an entry's display (Edit) or opens
+  // under the button (Update). An update starts from the newest entry; the
+  // first one starts from what the car ran at its last event with a sheet.
+  const openCarSetupForm = (body, entry, sheet, prefilled) => {
+    body.innerHTML = carSetupFormHtml(entry, sheet, prefilled);
+    const form = body.querySelector("[data-car-setup-form]");
+    const msg = body.querySelector("[data-car-setup-msg]");
+    form.onsubmit = async (evt) => {
+      evt.preventDefault();
+      const data = readSetupForm(form);
+      if (!Object.keys(data).length) {
+        msg.textContent = "Nothing filled in yet.";
+        return;
+      }
+      const date = form.effective_on.value;
+      try {
+        await api(`/vehicles/${v.id}/setups/${date}`, { method: "PUT", body: { data, note: form.note.value.trim() || null } });
+        // A changed date moves the entry: the old one goes once the new is in.
+        if (entry && entry.effective_on !== date) await api(`/vehicles/${v.id}/setups/${entry.effective_on}`, { method: "DELETE" });
+        route();
+      } catch (err) {
+        msg.textContent = err.message;
+      }
+    };
+    body.querySelector("[data-car-setup-cancel]").onclick = () => route();
+    const del = body.querySelector("[data-car-setup-del]");
+    if (del)
+      del.onclick = async () => {
+        if (!confirm(`Delete the car's setup from ${fmtDate(entry.effective_on)}? Events since then fall back to the entry before it.`)) return;
+        try {
+          await api(`/vehicles/${v.id}/setups/${entry.effective_on}`, { method: "DELETE" });
+          route();
+        } catch (err) {
+          msg.textContent = err.message;
+        }
+      };
+    form.querySelector('[name="effective_on"]').focus();
+  };
+  const carSetupNew = view.querySelector("#car-setup-new");
+  if (carSetupNew)
+    carSetupNew.onclick = async () => {
+      const body = view.querySelector("#car-setup-new-body");
+      const latest = (v.setups ?? [])[0];
+      if (latest) return openCarSetupForm(body, null, latest.data, "Starts from the current setup — change what you changed on the car.");
+      let prefill = null;
+      try {
+        prefill = (await api(`/vehicles/${v.id}/setups/prefill`)).data;
+      } catch {
+        // Offline — start from a blank sheet.
+      }
+      openCarSetupForm(body, null, prefill, prefill ? "Pre-filled from this car's last event sheet — check it is what the car runs." : "");
+    };
+  view.querySelectorAll("[data-car-setup-edit]").forEach((btn) => {
+    btn.onclick = () => {
+      const entry = (v.setups ?? []).find((x) => x.effective_on === btn.dataset.carSetupEdit);
+      if (entry) openCarSetupForm(view.querySelector(`[data-car-setup-body="${entry.effective_on}"]`), entry, entry.data, "");
+    };
+  });
 
   const vehForm = view.querySelector("#veh-form");
   view.querySelector("#veh-edit").onclick = () => {

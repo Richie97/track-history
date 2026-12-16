@@ -422,6 +422,29 @@
         "trace_geo": null
       }
     ],
+    "setup_baseline": {
+      "data": {
+        "camber": {
+          "f": -3.2,
+          "r": -2.1
+        },
+        "caster": {
+          "f": 7.5
+        },
+        "sway": {
+          "f": 2,
+          "r": 1
+        },
+        "tp_cold": {
+          "fl": 27,
+          "fr": 27,
+          "rl": 25,
+          "rr": 25
+        }
+      },
+      "effective_on": "2020-03-02",
+      "note": "Alignment"
+    },
     "setups": [
       {
         "data": {
@@ -429,9 +452,16 @@
             "f": -3.2,
             "r": -2.1
           },
+          "caster": {
+            "f": 7.5
+          },
           "rebound": {
             "f": 8,
             "r": 6
+          },
+          "sway": {
+            "f": 2,
+            "r": 1
           },
           "tp_cold": {
             "fl": 26,
@@ -440,7 +470,8 @@
             "rr": 24
           }
         },
-        "day": 1
+        "day": 1,
+        "inherited": false
       },
       {
         "data": {
@@ -486,7 +517,8 @@
             "rr": 31.5
           }
         },
-        "day": 2
+        "day": 2,
+        "inherited": false
       }
     ],
     "start_date": "2026-04-10",

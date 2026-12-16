@@ -189,6 +189,122 @@ export function fmtSetupValue(key, v, units) {
   return `${setupToDisplay(f, v, units)}${unit ? `${unit === "°" ? "" : " "}${unit}` : ""}`;
 }
 
+// ---------- the car's setup and what a day inherits (NS-61) -------------------
+//
+// A day's sheet is the car's baseline active on the event's date, plus each
+// day's own override, carried forward day to day. The server resolves it
+// (src/lib/setups.ts, which these mirror name for name) and sends complete
+// sheets; the web needs the same arithmetic for its offline cache, and the
+// phones port it. contracts/logic/setups.json pins it from this copy.
+
+// What lives on the car: the things set in the garage and left alone.
+export const BASELINE_KEYS = ["tp_cold", "camber", "toe", "caster", "rebound", "compression", "sway"];
+// What a day hands to the next: the baseline keys plus what is bolted on. Hot
+// pressures, fuel and notes are that day's readings and never carry.
+export const CARRY_KEYS = [...BASELINE_KEYS, "tires_id", "tires_f_id", "tires_r_id", "pads_f_id", "pads_r_id"];
+// The form fields a car's baseline offers — SETUP_FIELDS narrowed to its keys.
+export const BASELINE_FIELDS = SETUP_FIELDS.filter((f) => BASELINE_KEYS.includes(f.key));
+
+const isGroup = (v) => v != null && typeof v === "object";
+
+function pickKeys(sheet, keys) {
+  if (!sheet) return null;
+  const out = {};
+  for (const k of keys) if (sheet[k] != null) out[k] = sheet[k];
+  return Object.keys(out).length ? out : null;
+}
+
+// The part of a sheet a car's baseline keeps, or null when nothing is left.
+export const baselineSheet = (sheet) => pickKeys(sheet, BASELINE_KEYS);
+// The part of a day's sheet the next day starts from.
+export const carrySetup = (sheet) => pickKeys(sheet, CARRY_KEYS);
+
+// The baseline in force on a date: the latest entry at or before it.
+export function activeBaseline(baselines, date) {
+  let best = null;
+  for (const b of baselines ?? []) {
+    if (b.effective_on <= date && (best == null || b.effective_on > best.effective_on)) best = b;
+  }
+  return best;
+}
+
+// `over` laid on `base`, value by value: a group merges per corner / axle, so
+// overriding the front camber keeps the inherited rear.
+export function mergeSetup(base, over) {
+  const out = {};
+  for (const [k, v] of Object.entries(base ?? {})) if (v != null) out[k] = isGroup(v) ? { ...v } : v;
+  for (const [k, v] of Object.entries(over ?? {})) {
+    if (v == null) continue;
+    out[k] = isGroup(v) ? { ...(isGroup(out[k]) ? out[k] : {}), ...v } : v;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+// What `sheet` says that `carried` does not already: the stored override. A
+// value equal to the inherited one is dropped, so it keeps following the car.
+// A value the sheet leaves out is inherited too — a blank cannot override.
+export function overrideOf(sheet, carried) {
+  const out = {};
+  const base = carried ?? {};
+  for (const [k, v] of Object.entries(sheet ?? {})) {
+    if (v == null) continue;
+    if (!isGroup(v)) {
+      if (base[k] !== v) out[k] = v;
+      continue;
+    }
+    const from = isGroup(base[k]) ? base[k] : {};
+    const group = {};
+    for (const [sub, val] of Object.entries(v)) if (val != null && from[sub] !== val) group[sub] = val;
+    if (Object.keys(group).length) out[k] = group;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+// Every day's complete sheet: [{ day, data, inherited }]. `baseline` is the
+// car's sheet active on the event's date (or null), `rows` the stored
+// overrides, `days` the event's length. A day with no override of its own is
+// `inherited`; a day with nothing to show is left out.
+export function resolveSetups(baseline, rows, days) {
+  const own = new Map((rows ?? []).map((r) => [r.day, r.data]));
+  const span = Math.min(14, Math.max(1, Math.ceil(Number.isFinite(days) ? days : 1), ...own.keys()));
+  const out = [];
+  let carried = baselineSheet(baseline);
+  for (let day = 1; day <= span; day++) {
+    const data = mergeSetup(carried, own.get(day));
+    if (!data) continue;
+    out.push({ day, data, inherited: !own.has(day) });
+    carried = carrySetup(data);
+  }
+  return out;
+}
+
+// What a day starts from before its own override: the day before's carry, or
+// the baseline on day 1.
+export function carriedInto(baseline, rows, day) {
+  if (day <= 1) return baselineSheet(baseline);
+  const earlier = (rows ?? []).filter((r) => r.day < day);
+  const prev = resolveSetups(baseline, earlier, day - 1).pop();
+  return prev ? carrySetup(prev.data) : baselineSheet(baseline);
+}
+
+// The offline mirror of a setup write on a cached event detail: `setups` is
+// the detail's resolved list, `sheet` the PUT body (the complete sheet), or
+// null for a DELETE. The cache holds resolved sheets, not the stored
+// overrides, so a day with its own sheet stands in for its override in full —
+// exact for what the driver sees, and the next online read replaces it.
+export function mirrorSetupWrite(setups, baseline, days, day, sheet) {
+  const own = (setups ?? []).filter((s) => !s.inherited && s.day !== day).map((s) => ({ day: s.day, data: s.data }));
+  if (sheet) own.push({ day, data: sheet });
+  return resolveSetups(baseline, own, days);
+}
+
+// What a day's sheet is marked against on the event page: the day before, or
+// on day 1 the car's baseline — so the marks read "what I changed at the
+// track".
+export function comparisonSheet(setups, baseline, day) {
+  return previousSheet(setups, day) ?? baseline ?? null;
+}
+
 // The sheet a day's setup is compared against (NS-40): the latest sheet on an
 // earlier day of the same event, or null. `setups` is the event detail's
 // `[{ day, data }]`, in any order and with gaps. The changed-value marks on the

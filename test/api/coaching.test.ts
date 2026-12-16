@@ -268,7 +268,8 @@ describe("a coach reading a student's logbook", () => {
 
     const eventHidden = ["notes", "checklist", "cost_entry_cents", "cost_fuel_cents", "cost_travel_cents", "cost_misc_cents", "cost_cents"];
     for (const e of list.body) expect(keysOk(e, COACH_EVENT_FIELDS, eventHidden)).toEqual([]);
-    expect(keysOk(detail.body, COACH_EVENT_FIELDS, [...eventHidden, "sessions", "setups"])).toEqual([]);
+    expect(keysOk(detail.body, COACH_EVENT_FIELDS, [...eventHidden, "sessions", "setups", "setup_baseline"])).toEqual([]);
+    expect(detail.body.setup_baseline).toBeNull();
     for (const k of eventHidden) expect(detail.body[k]).toBeNull();
     expect(detail.body.setups).toEqual([]);
     for (const s of detail.body.sessions) {

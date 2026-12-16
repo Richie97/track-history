@@ -7,6 +7,8 @@
 // them with db.batch() into one round trip instead of awaiting each in turn.
 
 import type { EventCosts } from "./lib/costs";
+import type { SetupSheet } from "./lib/validate";
+import { type SetupRow, carrySetup, resolveSetups } from "./lib/setups";
 import { CLEAN_FACTOR, type ComputedEvent, type EventRow, withComputed } from "./lib/stats";
 
 // The session-conditions aggregates (#191) are MIN/MAX rather than an average
@@ -358,3 +360,67 @@ export const trackPlacesStmt = (db: D1Database, userId: number) =>
     .bind(userId);
 export const traceDonorForTrackStmt = (db: D1Database, userId: number, trackId: number | string) =>
   db.prepare(`${TRACE_DONOR}?2${TRACE_DONOR_ORDER}`).bind(userId, trackId);
+
+// ---------- setup sheets (NS-61) ----------------------------------------------
+
+export type BaselineRow = { effective_on: string; note: string | null; data: string };
+export type Baseline = { effective_on: string; note: string | null; data: SetupSheet };
+
+// The car baseline an event's sheets resolve against: the latest entry on the
+// event's vehicle dated on or before the event starts. No row for an event
+// with no garage car, or one that isn't this user's.
+export const eventBaselineStmt = (db: D1Database, userId: number, eventId: number | string) =>
+  db
+    .prepare(
+      `SELECT vs.effective_on, vs.note, vs.data FROM vehicle_setups vs
+       JOIN events e ON e.vehicle_id = vs.vehicle_id
+       WHERE e.id = ? AND e.user_id = ? AND vs.effective_on <= e.start_date
+       ORDER BY vs.effective_on DESC LIMIT 1`
+    )
+    .bind(eventId, userId);
+
+export const parseBaseline = (row: BaselineRow | undefined | null): Baseline | null =>
+  row ? { effective_on: row.effective_on, note: row.note, data: JSON.parse(row.data) } : null;
+
+export const parseSetupRows = (rows: unknown[]): SetupRow[] =>
+  (rows as { day: number; data: string }[]).map((r) => ({ day: r.day, data: JSON.parse(r.data) }));
+
+// Every baseline entry on the user's cars, newest first within a car.
+export const vehicleSetupsStmt = (db: D1Database, userId: number) =>
+  db
+    .prepare(
+      `SELECT vs.vehicle_id, vs.effective_on, vs.note, vs.data FROM vehicle_setups vs
+       JOIN vehicles v ON v.id = vs.vehicle_id
+       WHERE v.user_id = ? ORDER BY vs.effective_on DESC`
+    )
+    .bind(userId);
+
+// What a car last ran: the carry of the final day of its most recent event
+// with a sheet, resolved against the baseline that event had. `before` /
+// `except` narrow it to events up to a date, other than one event. This seeds
+// a blank form — an event's on a car with no baseline, and a car's first
+// baseline — so nobody starts from nothing.
+export async function lastEventSetup(
+  db: D1Database,
+  userId: number,
+  vehicleId: number,
+  opts: { before?: string; except?: number } = {}
+): Promise<SetupSheet | null> {
+  const event = await db
+    .prepare(
+      `SELECT e.id, e.days FROM events e
+       WHERE e.user_id = ?1 AND e.vehicle_id = ?2 AND e.id != ?3 AND e.start_date <= ?4
+         AND EXISTS (SELECT 1 FROM setups s WHERE s.event_id = e.id)
+       ORDER BY e.start_date DESC, e.id DESC LIMIT 1`
+    )
+    .bind(userId, vehicleId, opts.except ?? -1, opts.before ?? "9999-12-31")
+    .first<{ id: number; days: number }>();
+  if (!event) return null;
+  const [rowsRes, baselineRes] = await db.batch([
+    db.prepare("SELECT day, data FROM setups WHERE event_id = ? ORDER BY day").bind(event.id),
+    eventBaselineStmt(db, userId, event.id),
+  ]);
+  const baseline = parseBaseline(baselineRes.results[0] as BaselineRow | undefined);
+  const last = resolveSetups(baseline?.data, parseSetupRows(rowsRes.results), event.days).pop();
+  return last ? carrySetup(last.data) : null;
+}

@@ -120,6 +120,7 @@ export const coachEventDetail: CoachView = (body) => {
   const sessions = (body as Json | null)?.sessions;
   out.sessions = Array.isArray(sessions) ? sessions.map(coachSession) : [];
   out.setups = [];
+  out.setup_baseline = null;
   return out;
 };
 const coachTrack = (row: unknown) => pick(row, COACH_TRACK_FIELDS, { notes: null });

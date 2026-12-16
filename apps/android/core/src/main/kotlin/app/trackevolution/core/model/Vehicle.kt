@@ -97,6 +97,11 @@ public data class GarageVehicle(
      */
     val odometer: VehicleOdometer? = null,
     val parts: List<Part>,
+    /**
+     * The car's dated baseline setups (NS-61), newest first. Decoded so the
+     * contract stays pinned; nothing on this platform shows them yet.
+     */
+    val setups: List<VehicleSetup> = emptyList(),
     /** See [Vehicle.catalogId] / [Vehicle.wheelbaseMm] / [Vehicle.steeringRatio]. */
     @SerialName("catalog_id") val catalogId: Int? = null,
     @SerialName("wheelbase_mm") val wheelbaseMm: Int? = null,

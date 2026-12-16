@@ -143,6 +143,11 @@ public data class EventDetail(
     val event: Event,
     val sessions: List<Session>,
     val setups: List<Setup>,
+    /**
+     * The car baseline the days were resolved against (NS-61), or null — no
+     * garage car, none dated on or before the event, or a coach's view.
+     */
+    val setupBaseline: VehicleSetup? = null,
 )
 
 /**
@@ -161,13 +166,14 @@ public object EventDetailSerializer : KSerializer<EventDetail> {
         element("event", Event.serializer().descriptor)
         element("sessions", sessionsSerializer.descriptor)
         element("setups", setupsSerializer.descriptor)
+        element("setup_baseline", VehicleSetup.serializer().descriptor, isOptional = true)
     }
 
     override fun deserialize(decoder: Decoder): EventDetail {
         val input = decoder as? JsonDecoder
             ?: throw IllegalStateException("EventDetail can only be decoded from JSON")
         val root = input.decodeJsonElement().jsonObject
-        val eventFields = JsonObject(root.filterKeys { it != "sessions" && it != "setups" })
+        val eventFields = JsonObject(root.filterKeys { it != "sessions" && it != "setups" && it != "setup_baseline" })
         return EventDetail(
             event = input.json.decodeFromJsonElement(Event.serializer(), eventFields),
             sessions = input.json.decodeFromJsonElement(
@@ -178,6 +184,9 @@ public object EventDetailSerializer : KSerializer<EventDetail> {
                 setupsSerializer,
                 root["setups"] ?: error("event detail has no setups"),
             ),
+            setupBaseline = root["setup_baseline"]
+                ?.takeUnless { it is kotlinx.serialization.json.JsonNull }
+                ?.let { input.json.decodeFromJsonElement(VehicleSetup.serializer(), it) },
         )
     }
 
@@ -189,6 +198,9 @@ public object EventDetailSerializer : KSerializer<EventDetail> {
         )
         fields["sessions"] = output.json.encodeToJsonElement(sessionsSerializer, value.sessions)
         fields["setups"] = output.json.encodeToJsonElement(setupsSerializer, value.setups)
+        fields["setup_baseline"] = value.setupBaseline
+            ?.let { output.json.encodeToJsonElement(VehicleSetup.serializer(), it) }
+            ?: kotlinx.serialization.json.JsonNull
         output.encodeJsonElement(JsonObject(fields))
     }
 }

@@ -27,6 +27,7 @@
     "run_group": null,
     "session_count": 0,
     "sessions": [],
+    "setup_baseline": null,
     "setups": [],
     "start_date": "2026-06-01",
     "temp_f": null,
