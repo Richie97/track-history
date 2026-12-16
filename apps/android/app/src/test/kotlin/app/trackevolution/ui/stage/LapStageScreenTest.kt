@@ -200,7 +200,7 @@ class LapStageScreenTest {
 
     private val detailJson: String by lazy {
         val event = Json.parseToJsonElement(goldenBody).jsonObject.let { body ->
-            JsonObject(body.filterKeys { it != "sessions" && it != "setups" })
+            JsonObject(body.filterKeys { it != "sessions" && it != "setups" && it != "setup_baseline" })
         }
         val detail = EventDetail(
             event = json.decodeFromJsonElement(Event.serializer(), event),

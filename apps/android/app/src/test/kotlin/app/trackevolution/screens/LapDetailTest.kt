@@ -213,7 +213,7 @@ class LapDetailTest {
 
         /** The event half of the golden detail, for the pure tests' `EventDetail`. */
         private val goldenEvent = Json.parseToJsonElement(detailJson).jsonObject.let { body ->
-            kotlinx.serialization.json.JsonObject(body.filterKeys { it != "sessions" && it != "setups" })
+            kotlinx.serialization.json.JsonObject(body.filterKeys { it != "sessions" && it != "setups" && it != "setup_baseline" })
         }
 
         private val firstLapMs: Int = 128_400
