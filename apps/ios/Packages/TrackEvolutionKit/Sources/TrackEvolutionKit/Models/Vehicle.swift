@@ -106,13 +106,16 @@ public struct GarageVehicle: Codable, Hashable, Sendable, Identifiable {
     /// `Garage.vehicleOdometerLine`.
     public var odometer: VehicleOdometer?
     public var parts: [Part]
+    /// The car's dated baseline setups (NS-61), newest first. Decoded so the
+    /// contract stays pinned; nothing on this platform shows them yet.
+    public var setups: [VehicleSetup]
     /// See `Vehicle.catalogId` / `wheelbaseMm` / `steeringRatio`.
     public var catalogId: Int?
     public var wheelbaseMm: Int?
     public var steeringRatio: Double?
 
     public enum CodingKeys: String, CodingKey {
-        case id, name, notes, hours, parts, odometer
+        case id, name, notes, hours, parts, odometer, setups
         case isDefault = "is_default"
         case targetHotPsi = "target_hot_psi"
         case updatedAt = "updated_at"
@@ -141,6 +144,7 @@ public struct GarageVehicle: Codable, Hashable, Sendable, Identifiable {
         partsCostCents: Int = 0,
         odometer: VehicleOdometer? = nil,
         parts: [Part] = [],
+        setups: [VehicleSetup] = [],
         catalogId: Int? = nil,
         wheelbaseMm: Int? = nil,
         steeringRatio: Double? = nil
@@ -158,6 +162,7 @@ public struct GarageVehicle: Codable, Hashable, Sendable, Identifiable {
         self.partsCostCents = partsCostCents
         self.odometer = odometer
         self.parts = parts
+        self.setups = setups
         self.catalogId = catalogId
         self.wheelbaseMm = wheelbaseMm
         self.steeringRatio = steeringRatio
@@ -178,6 +183,7 @@ public struct GarageVehicle: Codable, Hashable, Sendable, Identifiable {
         partsCostCents = try c.decodeIfPresent(Int.self, forKey: .partsCostCents) ?? 0
         odometer = try c.decodeIfPresent(VehicleOdometer.self, forKey: .odometer)
         parts = try c.decode([Part].self, forKey: .parts)
+        setups = try c.decodeIfPresent([VehicleSetup].self, forKey: .setups) ?? []
         catalogId = try c.decodeIfPresent(Int.self, forKey: .catalogId)
         wheelbaseMm = try c.decodeIfPresent(Int.self, forKey: .wheelbaseMm)
         steeringRatio = try c.decodeIfPresent(Double.self, forKey: .steeringRatio)
@@ -198,6 +204,7 @@ public struct GarageVehicle: Codable, Hashable, Sendable, Identifiable {
         try c.encode(partsCostCents, forKey: .partsCostCents)
         try c.encode(odometer, forKey: .odometer)
         try c.encode(parts, forKey: .parts)
+        try c.encode(setups, forKey: .setups)
         try c.encode(catalogId, forKey: .catalogId)
         try c.encode(wheelbaseMm, forKey: .wheelbaseMm)
         try c.encode(steeringRatio, forKey: .steeringRatio)

@@ -8,9 +8,13 @@ import {
   vehicleHoursEventsStmt,
   vehicleHoursSessionsStmt,
   vehicleOdometerStmt,
+  vehicleSetupsStmt,
+  lastEventSetup,
+  type BaselineRow,
   withHoursSessions,
 } from "../db";
-import { isValidDate, isValidPartKind, isValidSteeringRatio, isValidWheelbaseMm } from "../lib/validate";
+import { isValidDate, isValidPartKind, isValidSteeringRatio, isValidWheelbaseMm, sanitizeSetup } from "../lib/validate";
+import { baselineSheet } from "../lib/setups";
 import { MAX_FIT_SESSIONS, steeringFit } from "../lib/steering";
 import { type Mount, equipSwapKinds, wearEstimate } from "../lib/wear";
 import { partOdometer, vehicleOdometer } from "../lib/odometer";
@@ -315,8 +319,8 @@ vehicles.get("/garage", requireEntitlement, async (c) => {
   const userId = c.get("userId");
   const db = c.env.DB;
   const today = todayISO();
-  // Six independent reads, one batched round trip.
-  const [vehicleRes, partRes, measurementRes, mountRes, hoursRes, sessionRes, odometerRes] = await db.batch([
+  // Independent reads, one batched round trip.
+  const [vehicleRes, partRes, measurementRes, mountRes, hoursRes, sessionRes, odometerRes, setupRes] = await db.batch([
     db
       .prepare(
         `SELECT ${VEHICLE_COLUMNS}, updated_at FROM vehicles WHERE user_id = ? ORDER BY is_default DESC, name COLLATE NOCASE`
@@ -342,7 +346,9 @@ vehicles.get("/garage", requireEntitlement, async (c) => {
     vehicleHoursEventsStmt(db, userId),
     vehicleHoursSessionsStmt(db, userId),
     vehicleOdometerStmt(db, userId),
+    vehicleSetupsStmt(db, userId),
   ]);
+  const setupRows = setupRes.results as (BaselineRow & { vehicle_id: number })[];
   const vehicleRows = {
     results: vehicleRes.results as {
       id: number;
@@ -406,6 +412,11 @@ vehicles.get("/garage", requireEntitlement, async (c) => {
     const totals = wearEstimate(noPart, events, [], today); // whole-vehicle hours/days
     return {
       ...v,
+      // The car's own setup (NS-61): its dated baselines, newest first. The
+      // first is what a new event on this car starts from.
+      setups: setupRows
+        .filter((r) => r.vehicle_id === v.id)
+        .map((r) => ({ effective_on: r.effective_on, note: r.note, data: JSON.parse(r.data) })),
       hours: totals.hours,
       event_days: totals.cycles,
       event_count: totals.events,
@@ -946,6 +957,60 @@ vehicles.put("/parts/:id/mount", requireEntitlement, async (c) => {
     );
   await db.batch(writes);
   return c.json({ ok: true, moved: linked.map((m) => m.part_id) });
+});
+
+// ---------- the car's setup: dated baselines (NS-61) ---------------------------
+
+// One entry per car per date, keyed by the date in the path — so a write is
+// idempotent and queues offline like an event day's sheet does. Body:
+// { data: <sheet>, note?: string }. The sheet is narrowed to what lives on a
+// car (BASELINE_KEYS); hot pressures, fuel and part refs are dropped.
+vehicles.put("/vehicles/:id/setups/:date", requireEntitlement, async (c) => {
+  const date = c.req.param("date");
+  if (!isValidDate(date)) return c.json({ error: "invalid date" }, 400);
+  const body = await c.req.json<{ data?: unknown; note?: unknown }>().catch(() => null);
+  if (!body || typeof body !== "object") return c.json({ error: "invalid setup" }, 400);
+  const sheet = sanitizeSetup(body.data);
+  if (sheet === undefined) return c.json({ error: "invalid setup" }, 400);
+  const data = baselineSheet(sheet);
+  if (data == null) return c.json({ error: "empty setup — delete it instead" }, 400);
+  if (body.note != null && (typeof body.note !== "string" || body.note.length > 200))
+    return c.json({ error: "invalid note" }, 400);
+  const note = typeof body.note === "string" && body.note.trim() ? body.note.trim() : null;
+  // Ownership is folded into the upsert, as on the event's sheets: no row for
+  // a car that isn't this user's, so nothing is written and we 404.
+  const res = await c.env.DB.prepare(
+    `INSERT INTO vehicle_setups (vehicle_id, effective_on, note, data)
+     SELECT id, ?2, ?3, ?4 FROM vehicles WHERE id = ?1 AND user_id = ?5
+     ON CONFLICT(vehicle_id, effective_on) DO UPDATE SET note = excluded.note, data = excluded.data`
+  )
+    .bind(c.req.param("id"), date, note, JSON.stringify(data), c.get("userId"))
+    .run();
+  if (!res.meta.changes) return c.json({ error: "not found" }, 404);
+  return c.json({ ok: true });
+});
+
+vehicles.delete("/vehicles/:id/setups/:date", requireEntitlement, async (c) => {
+  const res = await c.env.DB.prepare(
+    `DELETE FROM vehicle_setups WHERE vehicle_id = ?1 AND effective_on = ?2
+       AND vehicle_id IN (SELECT id FROM vehicles WHERE user_id = ?3)`
+  )
+    .bind(c.req.param("id"), c.req.param("date"), c.get("userId"))
+    .run();
+  if (!res.meta.changes) return c.json({ error: "not found" }, 404);
+  return c.json({ ok: true });
+});
+
+// What a car's first baseline form starts from: what it ran at its last event
+// with a sheet, narrowed to the baseline's keys. Later entries copy the entry
+// before them, which the client already holds from GET /garage.
+vehicles.get("/vehicles/:id/setups/prefill", requireEntitlement, async (c) => {
+  const userId = c.get("userId");
+  const owned = await c.env.DB.prepare("SELECT id FROM vehicles WHERE id = ? AND user_id = ?")
+    .bind(c.req.param("id"), userId)
+    .first<{ id: number }>();
+  if (!owned) return c.json({ error: "not found" }, 404);
+  return c.json({ data: baselineSheet(await lastEventSetup(c.env.DB, userId, owned.id)) });
 });
 
 vehicles.delete("/parts/:id", requireEntitlement, async (c) => {

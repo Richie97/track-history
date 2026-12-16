@@ -1,10 +1,23 @@
 import { Hono } from "hono";
 import { clipYouTube } from "../lib/youtube";
 import type { AppContext } from "../types";
-import { eventSelect, listEvents, ownedEvent, resolveTrack, traceDonorForEventStmt, vehicleIdForCar } from "../db";
+import {
+  type BaselineRow,
+  eventBaselineStmt,
+  eventSelect,
+  lastEventSetup,
+  listEvents,
+  ownedEvent,
+  parseBaseline,
+  parseSetupRows,
+  resolveTrack,
+  traceDonorForEventStmt,
+  vehicleIdForCar,
+} from "../db";
 import { type DonorRow, resolveTraceGeo } from "../lib/geo";
 import { type EventRow, withComputed } from "../lib/stats";
 import { isValidConditions, isValidTemp, sanitizeChecklist, sanitizeSetup } from "../lib/validate";
+import { carriedInto, overrideOf, resolveSetups } from "../lib/setups";
 import { COST_FIELDS, isValidCostCents } from "../lib/costs";
 import { requireEntitlement } from "../middleware";
 import { isEntitled, stripProFields } from "../lib/entitlement";
@@ -95,7 +108,7 @@ events.get("/events/:id", async (c) => {
   const db = c.env.DB;
   // One round trip for the whole page; child rows are discarded on the 404
   // path, so nothing leaks when the event isn't this user's.
-  const [eventRes, sessionRes, lapRes, setupRes, donorRes] = await db.batch([
+  const [eventRes, sessionRes, lapRes, setupRes, donorRes, baselineRes] = await db.batch([
     db.prepare(eventSelect("WHERE e.user_id = ? AND e.id = ?")).bind(userId, id),
     db
       .prepare(
@@ -115,6 +128,7 @@ events.get("/events/:id", async (c) => {
       .bind(id),
     db.prepare("SELECT day, data FROM setups WHERE event_id = ? ORDER BY day").bind(id),
     traceDonorForEventStmt(db, userId, id),
+    eventBaselineStmt(db, userId, id),
   ]);
   const event = eventRes.results[0] as EventRow | undefined;
   if (!event) return c.json({ error: "not found" }, 404);
@@ -191,11 +205,13 @@ events.get("/events/:id", async (c) => {
     ...s,
     laps: laps.filter((l) => l.session_id === s.id),
   }));
-  const setups = (setupRes.results as { day: number; data: string }[]).map((s) => ({
-    day: s.day,
-    data: JSON.parse(s.data),
-  }));
-  return c.json({ ...withComputed(event), sessions: sessionsWithLaps, setups });
+  // Setup sheets arrive resolved (NS-61): the car's baseline active on the
+  // event's date, each day's stored override laid on it and carried forward.
+  // `inherited` marks a day with no override of its own; `setup_baseline` is
+  // what the days were resolved against, so a client can mark what differs.
+  const baseline = parseBaseline(baselineRes.results[0] as BaselineRow | undefined);
+  const setups = resolveSetups(baseline?.data, parseSetupRows(setupRes.results), event.days);
+  return c.json({ ...withComputed(event), sessions: sessionsWithLaps, setups, setup_baseline: baseline });
 });
 
 events.put("/events/:id", async (c) => {
@@ -249,76 +265,97 @@ const parseDay = (raw: string): number | null => {
   return Number.isInteger(day) && day >= 1 && day <= 14 ? day : null;
 };
 
+// The body is the complete sheet the driver saw and edited. What is stored is
+// only its difference from what the day inherits (NS-61) — the car's baseline
+// and the days before — so a value left as inherited keeps following the car,
+// and every client, old or new, sends the same thing.
 events.put("/events/:id/setups/:day", requireEntitlement, async (c) => {
   const id = c.req.param("id");
+  const userId = c.get("userId");
   const day = parseDay(c.req.param("day"));
   if (day == null) return c.json({ error: "invalid day" }, 400);
   const setup = sanitizeSetup(await c.req.json());
   if (setup === undefined) return c.json({ error: "invalid setup" }, 400);
   if (setup === null) return c.json({ error: "empty setup — delete it instead" }, 400);
-  // Ownership is folded into the upsert: the SELECT yields no row for an
-  // event that isn't this user's, so nothing is written and we 404.
-  const res = await c.env.DB.prepare(
-    `INSERT INTO setups (event_id, day, data)
-     SELECT id, ?2, ?3 FROM events WHERE id = ?1 AND user_id = ?4
-     ON CONFLICT(event_id, day) DO UPDATE SET data = excluded.data`
-  )
-    .bind(id, day, JSON.stringify(setup), c.get("userId"))
+  const db = c.env.DB;
+  const [eventRes, earlierRes, baselineRes] = await db.batch([
+    db.prepare("SELECT id FROM events WHERE id = ? AND user_id = ?").bind(id, userId),
+    db.prepare("SELECT day, data FROM setups WHERE event_id = ? AND day < ? ORDER BY day").bind(id, day),
+    eventBaselineStmt(db, userId, id),
+  ]);
+  if (!eventRes.results.length) return c.json({ error: "not found" }, 404);
+  const baseline = parseBaseline(baselineRes.results[0] as BaselineRow | undefined);
+  const override = overrideOf(setup, carriedInto(baseline?.data, parseSetupRows(earlierRes.results), day));
+  // Ownership rides in the write as well as the read above: the SELECT yields
+  // no row for an event that isn't this user's. A sheet that says nothing the
+  // day doesn't already inherit stores no row at all.
+  if (override == null) {
+    await db
+      .prepare("DELETE FROM setups WHERE event_id = ?1 AND day = ?2 AND EXISTS (SELECT 1 FROM events WHERE id = ?1 AND user_id = ?3)")
+      .bind(id, day, userId)
+      .run();
+    return c.json({ ok: true });
+  }
+  const res = await db
+    .prepare(
+      `INSERT INTO setups (event_id, day, data)
+       SELECT id, ?2, ?3 FROM events WHERE id = ?1 AND user_id = ?4
+       ON CONFLICT(event_id, day) DO UPDATE SET data = excluded.data`
+    )
+    .bind(id, day, JSON.stringify(override), userId)
     .run();
   if (!res.meta.changes) return c.json({ error: "not found" }, 404);
   return c.json({ ok: true });
 });
 
+// Removes a day's own sheet, which puts the day back on what it inherits.
+// A day with nothing of its own is already there, so that is a success, not a
+// 404 — a client showing an inherited sheet cannot tell the two apart, and a
+// replayed offline delete must not fail. Only an event that isn't this user's
+// is not found.
 events.delete("/events/:id/setups/:day", requireEntitlement, async (c) => {
   const id = c.req.param("id");
+  const userId = c.get("userId");
   const day = parseDay(c.req.param("day"));
   if (day == null) return c.json({ error: "invalid day" }, 400);
-  // Ownership-scoped like the upsert above; a foreign event and a missing
-  // sheet both leave changes at 0 and 404, same as before.
-  const res = await c.env.DB.prepare(
-    "DELETE FROM setups WHERE event_id = ?1 AND day = ?2 AND EXISTS (SELECT 1 FROM events WHERE id = ?1 AND user_id = ?3)"
-  )
-    .bind(id, day, c.get("userId"))
-    .run();
-  if (!res.meta.changes) return c.json({ error: "not found" }, 404);
+  const [eventRes] = await c.env.DB.batch([
+    c.env.DB.prepare("SELECT id FROM events WHERE id = ? AND user_id = ?").bind(id, userId),
+    c.env.DB.prepare(
+      "DELETE FROM setups WHERE event_id = ?1 AND day = ?2 AND EXISTS (SELECT 1 FROM events WHERE id = ?1 AND user_id = ?3)"
+    ).bind(id, day, userId),
+  ]);
+  if (!eventRes.results.length) return c.json({ error: "not found" }, 404);
   return c.json({ ok: true });
 });
 
-// Copy-forward prefill for a day's blank setup form: the previous day of the
-// same event, else the most recent sheet from an earlier event on the same
-// vehicle. Nobody re-types an alignment every session — the form starts from
-// the last known state and the user edits what changed.
+// Copy-forward prefill for a day's blank setup form. Since NS-61 a day with
+// anything to inherit already has a resolved sheet in the event detail, so
+// this answers the case that is left: no baseline on the car and no earlier
+// day — where the form still starts from the car's last event. It returns the
+// day's inherited sheet when there is one, so a client that asks anyway gets
+// the same answer as the event page.
 events.get("/events/:id/setups/prefill", requireEntitlement, async (c) => {
   const id = c.req.param("id");
   const userId = c.get("userId");
   const day = parseDay(c.req.query("day") ?? "1") ?? 1;
-  // The event row and the same-event lookup are independent — one round trip.
-  const [eventRes, sameRes] = await c.env.DB.batch([
-    c.env.DB.prepare("SELECT id, vehicle_id, start_date FROM events WHERE id = ? AND user_id = ?").bind(
-      id,
-      userId
-    ),
-    c.env.DB.prepare(
-      "SELECT data FROM setups WHERE event_id = ? AND day < ? ORDER BY day DESC LIMIT 1"
-    ).bind(id, day),
+  const db = c.env.DB;
+  const [eventRes, earlierRes, baselineRes] = await db.batch([
+    db.prepare("SELECT id, vehicle_id, start_date FROM events WHERE id = ? AND user_id = ?").bind(id, userId),
+    db.prepare("SELECT day, data FROM setups WHERE event_id = ? AND day < ? ORDER BY day").bind(id, day),
+    eventBaselineStmt(db, userId, id),
   ]);
   const event = eventRes.results[0] as
     | { id: number; vehicle_id: number | null; start_date: string }
     | undefined;
   if (!event) return c.json({ error: "not found" }, 404);
 
-  const sameEvent = sameRes.results[0] as { data: string } | undefined;
-  if (sameEvent) return c.json({ data: JSON.parse(sameEvent.data) });
+  const baseline = parseBaseline(baselineRes.results[0] as BaselineRow | undefined);
+  const carried = carriedInto(baseline?.data, parseSetupRows(earlierRes.results), day);
+  if (carried) return c.json({ data: carried });
 
   if (event.vehicle_id != null) {
-    const prior = await c.env.DB.prepare(
-      `SELECT s.data FROM setups s JOIN events e ON e.id = s.event_id
-       WHERE e.user_id = ? AND e.vehicle_id = ? AND e.id != ? AND e.start_date <= ?
-       ORDER BY e.start_date DESC, s.day DESC LIMIT 1`
-    )
-      .bind(userId, event.vehicle_id, id, event.start_date)
-      .first<{ data: string }>();
-    if (prior) return c.json({ data: JSON.parse(prior.data) });
+    const prior = await lastEventSetup(db, userId, event.vehicle_id, { before: event.start_date, except: event.id });
+    if (prior) return c.json({ data: prior });
   }
   return c.json({ data: null });
 });

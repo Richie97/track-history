@@ -58,11 +58,34 @@ public data class AxleValues(
     val r: Double? = null,
 )
 
-/** One day's setup sheet as returned inside an event's detail. */
+/**
+ * One day's setup sheet as returned inside an event's detail. Since NS-61 it
+ * arrives resolved: the car's baseline on the event's date with the day's own
+ * changes laid on it.
+ */
 @Serializable
 public data class Setup(
     /** 1-based day within the event. */
     val day: Int,
+    val data: SetupSheet,
+    /**
+     * True when the day has no sheet of its own and only inherits (NS-61).
+     * Absent from a body cached before the server sent it, which reads false.
+     */
+    val inherited: Boolean = false,
+)
+
+/**
+ * A car's dated baseline setup (NS-61): one entry of [GarageVehicle.setups],
+ * and an event detail's `setup_baseline` — the entry its days were resolved
+ * against. [data] holds only what lives on a car (`BASELINE_KEYS` in
+ * `src/lib/setups.ts`): cold pressures, alignment, dampers, sway bars.
+ */
+@Serializable
+public data class VehicleSetup(
+    /** ISO `yyyy-mm-dd`; applies to events starting on or after it. */
+    @SerialName("effective_on") val effectiveOn: String,
+    val note: String? = null,
     val data: SetupSheet,
 )
 

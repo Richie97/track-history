@@ -445,6 +445,22 @@ async function build(api) {
   // (events.vehicle_id), which is what gives the garage golden its hours and
   // `GET /vehicles/:id/steering-fit` a session to fit.
   await api("PUT", `/events/${rich.body.id}`, { car: "Corvette C7" });
+  // The car's own setup (NS-61): two dated baselines, the newer one in force
+  // for the rich event, so its detail carries a non-null `setup_baseline` and
+  // the garage a list. The day sheets above were stored before either
+  // existed, and resolve over it.
+  await api("PUT", `/vehicles/${vehicle.body.id}/setups/2020-01-10`, {
+    data: { tp_cold: { fl: 27, fr: 27, rl: 25, rr: 25 }, camber: { f: -2.8, r: -1.8 }, sway: { f: 2, r: 1 } },
+  });
+  await api("PUT", `/vehicles/${vehicle.body.id}/setups/2020-03-02`, {
+    note: "Alignment",
+    data: {
+      tp_cold: { fl: 27, fr: 27, rl: 25, rr: 25 },
+      camber: { f: -3.2, r: -2.1 },
+      caster: { f: 7.5 },
+      sway: { f: 2, r: 1 },
+    },
+  });
   // A bare vehicle with no parts — the empty branch of the garage response.
   await api("POST", "/vehicles", { name: "Miata", is_default: false });
 
@@ -670,6 +686,10 @@ async function captureAll(api, anon, f) {
     "Copy-forward prefill for a blank setup form.",
     "src/routes/events.ts", await api("GET", `/events/${ev}/setups/prefill`));
 
+  record("vehicle-setups-prefill", "GET", "/vehicles/:id/setups/prefill",
+    "What a car's first baseline form starts from (NS-61): what it ran at its last event with a sheet, narrowed to the baseline's keys.",
+    "src/routes/vehicles.ts", await api("GET", `/vehicles/${veh}/setups/prefill`));
+
   record("tracks-list", "GET", "/tracks",
     "Tracks with per-track aggregates, plus the best-per-event series no client "
       + "renders any more (kept so shipped app builds keep decoding — see src/db.ts).",
@@ -829,12 +849,20 @@ async function captureAll(api, anon, f) {
     "src/routes/events.ts",
     await api("PUT", `/events/${ev}/setups/3`, { tp_cold: { fl: 25, fr: 25 } }));
 
+  record("vehicle-setup-upsert", "PUT", "/vehicles/:id/setups/:date",
+    "Upsert a car's dated baseline setup (NS-61).", "src/routes/vehicles.ts",
+    await api("PUT", `/vehicles/${veh}/setups/2031-01-05`, { note: "Winter rebuild", data: { camber: { f: -3.4 } } }));
+
   record("share-set", "PUT", "/share", "Claim a share slug.", "src/routes/share.ts",
     await api("PUT", "/share", { slug: "contract-fixture" }));
 
   // --- deletes (last, so they don't disturb the reads above) --------------
   record("setup-delete", "DELETE", "/events/:id/setups/:day", "Delete a setup sheet.",
     "src/routes/events.ts", await api("DELETE", `/events/${ev}/setups/3`));
+
+  record("vehicle-setup-delete", "DELETE", "/vehicles/:id/setups/:date",
+    "Delete a car's dated baseline setup (NS-61).", "src/routes/vehicles.ts",
+    await api("DELETE", `/vehicles/${veh}/setups/2031-01-05`));
 
   const lapsNow = (await api("GET", `/events/${ev}`)).body?.sessions?.[0]?.laps ?? [];
   if (lapsNow.length) {
@@ -1178,6 +1206,7 @@ const EXPECTED_ROUTES = [
   "GET /tracks/:id/leaderboard/laps/:lapId", "GET /catalog", "GET /car-catalog",
   "GET /vehicles", "POST /vehicles", "PUT /vehicles/:id", "DELETE /vehicles/:id",
   "GET /garage",
+  "PUT /vehicles/:id/setups/:date", "DELETE /vehicles/:id/setups/:date", "GET /vehicles/:id/setups/prefill",
   "GET /vehicles/:id/steering-fit",
   "POST /vehicles/:id/parts", "PUT /parts/:id", "DELETE /parts/:id", "POST /parts/:id/refresh",
   "POST /parts/:id/equip", "POST /parts/:id/unequip", "PUT /parts/:id/mount",

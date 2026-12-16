@@ -483,3 +483,62 @@ describe("previousSheet", () => {
     expect(previousSheet(undefined, 2)).toBeNull();
   });
 });
+
+// ---------- what a day inherits (NS-61) -----------------------------------------
+import {
+  activeBaseline as activeBaselineJs,
+  comparisonSheet,
+  mirrorSetupWrite,
+  overrideOf as overrideOfJs,
+  resolveSetups as resolveSetupsJs,
+} from "../../public/js/garage.js";
+
+describe("setup inheritance", () => {
+  const car = { tp_cold: { fl: 30, fr: 30, rl: 28, rr: 28 }, camber: { f: -3.2, r: -2.1 } };
+
+  it("gives every day the car's setup when nothing was changed", () => {
+    expect(resolveSetupsJs(car, [], 2)).toEqual([
+      { day: 1, data: car, inherited: true },
+      { day: 2, data: car, inherited: true },
+    ]);
+    expect(resolveSetupsJs(null, [], 2)).toEqual([]);
+  });
+
+  it("carries a trackside change to the next day, but not the day's readings", () => {
+    const rows = [{ day: 1, data: { tp_cold: { rl: 27 }, tp_hot: { fl: 35 }, fuel: 8, notes: "n" } }];
+    const [one, two] = resolveSetupsJs(car, rows, 2);
+    expect(one.data).toEqual({ ...car, tp_cold: { ...car.tp_cold, rl: 27 }, tp_hot: { fl: 35 }, fuel: 8, notes: "n" });
+    expect(two).toEqual({ day: 2, data: { ...car, tp_cold: { ...car.tp_cold, rl: 27 } }, inherited: true });
+  });
+
+  it("stores only the difference from what is inherited", () => {
+    expect(overrideOfJs({ ...car, camber: { f: -3.5, r: -2.1 }, fuel: 9 }, car)).toEqual({ camber: { f: -3.5 }, fuel: 9 });
+    expect(overrideOfJs(car, car)).toBeNull();
+  });
+
+  it("picks the entry in force on a date", () => {
+    const entries = [{ effective_on: "2026-04-12" }, { effective_on: "2026-01-10" }];
+    expect(activeBaselineJs(entries, "2026-04-11").effective_on).toBe("2026-01-10");
+    expect(activeBaselineJs(entries, "2026-04-12").effective_on).toBe("2026-04-12");
+    expect(activeBaselineJs(entries, "2025-01-01")).toBeNull();
+  });
+
+  it("mirrors a write on the cached detail the way the server resolves it", () => {
+    const cached = resolveSetupsJs(car, [], 2);
+    const edited = { ...car, camber: { f: -3.5, r: -2.1 }, notes: "more front camber" };
+    const afterPut = mirrorSetupWrite(cached, car, 2, 1, edited);
+    expect(afterPut[0]).toEqual({ day: 1, data: edited, inherited: false });
+    expect(afterPut[1]).toEqual({ day: 2, data: { ...car, camber: { f: -3.5, r: -2.1 } }, inherited: true });
+    // Deleting the day's own sheet puts both days back on the car's.
+    expect(mirrorSetupWrite(afterPut, car, 2, 1, null)).toEqual(cached);
+    // With nothing to inherit, a deleted sheet is simply gone.
+    expect(mirrorSetupWrite([{ day: 1, data: edited }], null, 1, 1, null)).toEqual([]);
+  });
+
+  it("marks day 1 against the car and later days against the day before", () => {
+    const setups = resolveSetupsJs(car, [{ day: 1, data: { camber: { f: -3.5 } } }], 2);
+    expect(comparisonSheet(setups, car, 1)).toEqual(car);
+    expect(comparisonSheet(setups, car, 2)).toEqual(setups[0].data);
+    expect(comparisonSheet([], null, 1)).toBeNull();
+  });
+});

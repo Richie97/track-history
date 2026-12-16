@@ -1,0 +1,39 @@
+{
+  "method": "GET",
+  "path": "/vehicles/:id/setups/prefill",
+  "status": 200,
+  "body": {
+    "data": {
+      "camber": {
+        "f": -3.5,
+        "r": -2.1
+      },
+      "caster": {
+        "f": 7.5,
+        "r": 0
+      },
+      "compression": {
+        "f": 4,
+        "r": 3
+      },
+      "rebound": {
+        "f": 10,
+        "r": 6
+      },
+      "sway": {
+        "f": 2,
+        "r": 1
+      },
+      "toe": {
+        "f": -0.05,
+        "r": 0.1
+      },
+      "tp_cold": {
+        "fl": 25,
+        "fr": 25,
+        "rl": 24,
+        "rr": 24
+      }
+    }
+  }
+}

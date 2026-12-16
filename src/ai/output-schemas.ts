@@ -149,7 +149,7 @@ export const OUTPUT_SCHEMAS = {
     ...eventProperties, notes: textOrNull,
     checklist: nullable(array(object({ text: string, done: boolean }))),
     costs_cents: object({ entry: centsOrNull, fuel: centsOrNull, travel: centsOrNull, misc: centsOrNull, total: centsOrNull }),
-    setups: array(object({ day: integer, data: setup })), setup_units: string,
+    setups: array(object({ day: integer, data: setup, inherited: described(boolean, "True when the day has no change of its own: the sheet is the car's baseline and the days before it.") })), setup_units: string,
     sessions: array(object({
       session_id: integer, label: textOrNull, notes: textOrNull, ambient_c: numberOrNull, elevation_m: numberOrNull,
       telemetry_channels: array(string), lap_stats: lapStats, laps: array(lap),

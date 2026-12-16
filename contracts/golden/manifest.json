@@ -146,6 +146,15 @@
       "source": "src/routes/events.ts"
     },
     {
+      "name": "vehicle-setups-prefill",
+      "file": "vehicle-setups-prefill.json",
+      "method": "GET",
+      "path": "/vehicles/:id/setups/prefill",
+      "status": 200,
+      "description": "What a car's first baseline form starts from (NS-61): what it ran at its last event with a sheet, narrowed to the baseline's keys.",
+      "source": "src/routes/vehicles.ts"
+    },
+    {
       "name": "tracks-list",
       "file": "tracks-list.json",
       "method": "GET",
@@ -497,6 +506,15 @@
       "source": "src/routes/events.ts"
     },
     {
+      "name": "vehicle-setup-upsert",
+      "file": "vehicle-setup-upsert.json",
+      "method": "PUT",
+      "path": "/vehicles/:id/setups/:date",
+      "status": 200,
+      "description": "Upsert a car's dated baseline setup (NS-61).",
+      "source": "src/routes/vehicles.ts"
+    },
+    {
       "name": "share-set",
       "file": "share-set.json",
       "method": "PUT",
@@ -513,6 +531,15 @@
       "status": 200,
       "description": "Delete a setup sheet.",
       "source": "src/routes/events.ts"
+    },
+    {
+      "name": "vehicle-setup-delete",
+      "file": "vehicle-setup-delete.json",
+      "method": "DELETE",
+      "path": "/vehicles/:id/setups/:date",
+      "status": 200,
+      "description": "Delete a car's dated baseline setup (NS-61).",
+      "source": "src/routes/vehicles.ts"
     },
     {
       "name": "lap-delete",

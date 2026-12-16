@@ -48,6 +48,9 @@ const EXPECTED_GATES = [
   // …and the measured steering ratio behind the vehicle form (#223), which
   // reads the car's session blobs.
   "GET /vehicles/:id/steering-fit",
+  "PUT /vehicles/:id/setups/:date",
+  "DELETE /vehicles/:id/setups/:date",
+  "GET /vehicles/:id/setups/prefill",
   "POST /vehicles/:id/parts",
   "PUT /parts/:id",
   "POST /parts/:id/refresh",
@@ -140,6 +143,9 @@ describe("a free account meeting the gates", () => {
     const calls: [string, string, unknown?][] = [
       ["GET", "/garage"],
       ["GET", `/vehicles/${vehicle.body.id}/steering-fit`],
+      ["PUT", `/vehicles/${vehicle.body.id}/setups/2026-04-12`, { data: { camber: { f: -3 } } }],
+      ["DELETE", `/vehicles/${vehicle.body.id}/setups/2026-04-12`],
+      ["GET", `/vehicles/${vehicle.body.id}/setups/prefill`],
       ["POST", `/vehicles/${vehicle.body.id}/parts`, { kind: "pads_front", name: "Fronts", installed_on: "2026-01-01" }],
       ["PUT", "/parts/1", { name: "x" }],
       ["POST", "/parts/1/refresh", { installed_on: "2026-01-01" }],

@@ -56,6 +56,7 @@ describe("coachRoute", () => {
       checklist: null,
       cost_cents: null,
       setups: [],
+      setup_baseline: null,
       sessions: [{ id: 2, notes: null, channels: null, laps: [{ id: 3, session_id: 2, lap_num: 1, time_ms: 90_000 }] }],
     });
   });

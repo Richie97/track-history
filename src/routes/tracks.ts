@@ -1,9 +1,13 @@
 import { Hono } from "hono";
 import type { AppContext } from "../types";
 import {
+  type BaselineRow,
   type TrackRow,
   catalogIdForName,
   eventListStmt,
+  parseBaseline,
+  parseSetupRows,
+  vehicleSetupsStmt,
   pastEventsAscStmt,
   summarizeTracks,
   traceDonorForTrackStmt,
@@ -16,19 +20,24 @@ import { isValidGoal } from "../lib/validate";
 import { isEntitled, stripProFields } from "../lib/entitlement";
 import { parseStoredChannels, publicLapChannels } from "../lib/leaderboard";
 import { requireEntitlement } from "../middleware";
+import { activeBaseline, resolveSetups } from "../lib/setups";
 import { buildCornerTrends } from "../../public/js/corner-trends.js";
 
 export const tracks = new Hono<AppContext>();
 
 // Setup sheets across all events at a track, joined with each event's
 // outcome stats — the raw material for the track page's "setup vs. lap
-// times" table. One row per event-day sheet; outcome columns repeat per
-// event since laps aren't attributed to days.
+// times" table. Sheets are resolved (NS-61), so a row is the complete setup
+// the car ran. One row per event day that has its own override, and one for
+// an event that only inherited the car's baseline — a visit on an unchanged
+// car still belongs in the table. Outcome columns repeat per event since laps
+// aren't attributed to days.
 tracks.get("/tracks/:id/setups", requireEntitlement, async (c) => {
   const userId = c.get("userId");
   const trackId = c.req.param("id");
-  // The event list and the setup sheets are independent — one round trip.
-  const [eventsRes, setupsRes] = await c.env.DB.batch([
+  // The event list, the stored overrides and the cars' baselines are
+  // independent — one round trip.
+  const [eventsRes, setupsRes, baselinesRes] = await c.env.DB.batch([
     eventListStmt(c.env.DB, userId, trackId),
     c.env.DB.prepare(
       `SELECT s.event_id, s.day, s.data FROM setups s
@@ -36,16 +45,23 @@ tracks.get("/tracks/:id/setups", requireEntitlement, async (c) => {
        WHERE e.user_id = ? AND e.track_id = ?
        ORDER BY e.start_date ASC, s.day ASC`
     ).bind(userId, trackId),
+    vehicleSetupsStmt(c.env.DB, userId),
   ]);
   const events = (eventsRes.results as EventRow[]).map(withComputed);
   const rows = setupsRes.results as { event_id: number; day: number; data: string }[];
+  const baselines = baselinesRes.results as (BaselineRow & { vehicle_id: number })[];
   return c.json(
-    rows.flatMap((r) => {
-      const e = events.find((ev) => ev.id === r.event_id);
-      if (!e) return [];
-      return [
-        {
-          event_id: r.event_id,
+    [...events]
+      .sort((a, b) => a.start_date.localeCompare(b.start_date) || a.id - b.id)
+      .flatMap((e) => {
+        const own = parseSetupRows(rows.filter((r) => r.event_id === e.id));
+        const baseline = parseBaseline(
+          e.vehicle_id == null ? null : activeBaseline(baselines.filter((b) => b.vehicle_id === e.vehicle_id), e.start_date)
+        );
+        const resolved = resolveSetups(baseline?.data, own, e.days);
+        const shown = own.length ? resolved.filter((r) => !r.inherited) : resolved.slice(0, 1);
+        return shown.map((r) => ({
+          event_id: e.id,
           day: r.day,
           start_date: e.start_date,
           car: e.car,
@@ -53,10 +69,9 @@ tracks.get("/tracks/:id/setups", requireEntitlement, async (c) => {
           temp_f: e.temp_f,
           best_ms: e.best_ms,
           consistency: e.consistency,
-          data: JSON.parse(r.data),
-        },
-      ];
-    })
+          data: r.data,
+        }));
+      })
   );
 });
 

@@ -136,17 +136,22 @@ public struct EventDetail: Codable, Hashable, Sendable, Identifiable {
     public var event: Event
     public var sessions: [Session]
     public var setups: [Setup]
+    /// The car baseline the days were resolved against (NS-61), or nil — no
+    /// garage car, none dated on or before the event, or a coach's view.
+    public var setupBaseline: VehicleSetup?
 
     public var id: Int { event.id }
 
-    public init(event: Event, sessions: [Session], setups: [Setup]) {
+    public init(event: Event, sessions: [Session], setups: [Setup], setupBaseline: VehicleSetup? = nil) {
         self.event = event
         self.sessions = sessions
         self.setups = setups
+        self.setupBaseline = setupBaseline
     }
 
     public enum CodingKeys: String, CodingKey {
         case sessions, setups
+        case setupBaseline = "setup_baseline"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -154,6 +159,7 @@ public struct EventDetail: Codable, Hashable, Sendable, Identifiable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         sessions = try c.decode([Session].self, forKey: .sessions)
         setups = try c.decode([Setup].self, forKey: .setups)
+        setupBaseline = try c.decodeIfPresent(VehicleSetup.self, forKey: .setupBaseline)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -161,5 +167,6 @@ public struct EventDetail: Codable, Hashable, Sendable, Identifiable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(sessions, forKey: .sessions)
         try c.encode(setups, forKey: .setups)
+        try c.encode(setupBaseline, forKey: .setupBaseline)
     }
 }

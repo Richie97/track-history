@@ -135,10 +135,16 @@ describe("export", () => {
     expect(past.sessions[0].trace).toHaveLength(300);
     expect(past.sessions[0].channels.laps).toHaveLength(4);
     expect(past.sessions[1].channels).toBeNull();
-    expect(past.setups).toEqual([{ day: 1, data: { tp_cold: { fl: 26 }, notes: "baseline" }, updated_at: expect.any(Number) }]);
+    // Resolved (NS-61): day 1 is the sheet as logged, day 2 inherits what
+    // carries and has no row of its own.
+    expect(past.setups).toEqual([
+      { day: 1, data: { tp_cold: { fl: 26 }, notes: "baseline" }, inherited: false, updated_at: expect.any(Number) },
+      { day: 2, data: { tp_cold: { fl: 26 } }, inherited: true, updated_at: null },
+    ]);
 
     const [car] = doc.garage.vehicles;
     expect(car.target_hot_psi).toBe(34);
+    expect(car.setups).toEqual([]);
     expect(car.parts[0].name).toBe("PFC 08");
     expect(car.parts[0].mounts[0].mounted_on).toBe("2026-04-01");
     expect(car.parts[0].measurements).toEqual([{ measured_on: "2026-05-02", value: 12, unit: "mm" }]);

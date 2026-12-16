@@ -405,6 +405,14 @@ tire-pressure loop under it — as are session notes and the track-day cost
 fields. The setup-vs-lap-times diff, year in review and the two-event overlay
 stay web-only by design; Season Wrapped is on all three.
 
+**A sheet starts from the car's setup** (NS-61): the Garage holds each car's
+dated baseline — cold pressures, alignment, dampers, sway bars — and an event
+resolves against the entry in force on its start date. A day's sheet stores
+only what was changed at the track, and that carries to the next day. The
+server does the resolving (`src/lib/setups.ts`), so every client reads a
+complete sheet; the baseline itself is edited on the web's vehicle page until
+the phones' tickets land.
+
 **One download link for both stores:** `https://trackevolution.app/get`
 (`src/routes/download.ts`) redirects an iPhone, iPod or iPad to the App Store
 and an Android device to Google Play, by User-Agent (`storeFor` in

@@ -3,6 +3,24 @@
   "path": "/events/:id/setups/prefill",
   "status": 200,
   "body": {
-    "data": null
+    "data": {
+      "camber": {
+        "f": -3.2,
+        "r": -2.1
+      },
+      "caster": {
+        "f": 7.5
+      },
+      "sway": {
+        "f": 2,
+        "r": 1
+      },
+      "tp_cold": {
+        "fl": 27,
+        "fr": 27,
+        "rl": 25,
+        "rr": 25
+      }
+    }
   }
 }

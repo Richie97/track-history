@@ -73,17 +73,58 @@ public struct AxleValues: Codable, Hashable, Sendable {
     }
 }
 
-/// One day's setup sheet as returned inside an event's detail.
+/// One day's setup sheet as returned inside an event's detail. Since NS-61 it
+/// arrives resolved: the car's baseline on the event's date with the day's own
+/// changes laid on it.
 public struct Setup: Codable, Hashable, Sendable, Identifiable {
     /// 1-based day within the event.
     public var day: Int
     public var data: SetupSheet
+    /// True when the day has no sheet of its own and only inherits (NS-61).
+    /// Absent from a body cached before the server sent it, which reads false.
+    public var inherited: Bool
 
     public var id: Int { day }
 
-    public init(day: Int, data: SetupSheet) {
+    public init(day: Int, data: SetupSheet, inherited: Bool = false) {
         self.day = day
         self.data = data
+        self.inherited = inherited
+    }
+
+    public enum CodingKeys: String, CodingKey {
+        case day, data, inherited
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        day = try c.decode(Int.self, forKey: .day)
+        data = try c.decode(SetupSheet.self, forKey: .data)
+        inherited = try c.decodeIfPresent(Bool.self, forKey: .inherited) ?? false
+    }
+}
+
+/// A car's dated baseline setup (NS-61): one entry of `GarageVehicle.setups`,
+/// and an event detail's `setup_baseline` — the entry its days were resolved
+/// against. `data` holds only what lives on a car (`BASELINE_KEYS` in
+/// `src/lib/setups.ts`): cold pressures, alignment, dampers, sway bars.
+public struct VehicleSetup: Codable, Hashable, Sendable, Identifiable {
+    /// ISO `yyyy-mm-dd`; applies to events starting on or after it.
+    public var effectiveOn: String
+    public var note: String?
+    public var data: SetupSheet
+
+    public var id: String { effectiveOn }
+
+    public init(effectiveOn: String, note: String? = nil, data: SetupSheet) {
+        self.effectiveOn = effectiveOn
+        self.note = note
+        self.data = data
+    }
+
+    public enum CodingKeys: String, CodingKey {
+        case note, data
+        case effectiveOn = "effective_on"
     }
 }
 

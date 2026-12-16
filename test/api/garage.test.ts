@@ -366,9 +366,13 @@ describe("setup sheets", () => {
     expect((await api("PUT", `/events/${id}/setups/1`, SHEET)).status).toBe(200);
     expect((await api("PUT", `/events/${id}/setups/1`, { ...SHEET, camber: { f: -3.2, r: -2 } })).status).toBe(200);
     const e = (await api("GET", `/events/${id}`)).body;
-    expect(e.setups).toHaveLength(1);
-    expect(e.setups[0].day).toBe(1);
+    // Day 1 is the sheet; day 2 has none of its own and inherits what carries
+    // (NS-61) — everything but the day's notes.
+    expect(e.setups).toHaveLength(2);
+    expect(e.setups[0]).toMatchObject({ day: 1, inherited: false });
     expect(e.setups[0].data.camber.f).toBe(-3.2);
+    expect(e.setups[1]).toEqual({ day: 2, inherited: true, data: { tp_cold: SHEET.tp_cold, camber: { f: -3.2, r: -2 } } });
+    expect(e.setup_baseline).toBeNull();
     expect((await api("DELETE", `/events/${id}/setups/1`)).status).toBe(200);
     expect((await api("GET", `/events/${id}`)).body.setups).toHaveLength(0);
   });
@@ -388,9 +392,10 @@ describe("setup sheets", () => {
     const { api } = await garageUser();
     const first = await createEvent(api, { start_date: "2026-04-18", days: 2, car: "Corvette Z06" });
     await api("PUT", `/events/${first}/setups/2`, SHEET);
-    // Same event, later day → previous day's sheet.
+    // Same event, later day → what the previous day carries: its values, not
+    // its notes.
     const sameEvent = (await api("GET", `/events/${first}/setups/prefill?day=3`)).body;
-    expect(sameEvent.data.notes).toBe("baseline");
+    expect(sameEvent.data).toEqual({ tp_cold: SHEET.tp_cold, camber: SHEET.camber });
     // Next event on the same vehicle → that event's latest sheet.
     const next = await createEvent(api, { start_date: "2026-06-13", days: 2, car: "Corvette Z06" });
     const crossEvent = (await api("GET", `/events/${next}/setups/prefill?day=1`)).body;

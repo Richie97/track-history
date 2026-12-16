@@ -97,7 +97,8 @@ class GoldenContractTest {
             "events-list" -> roundTrip(entry.name, ListSerializer(Event.serializer()))
             "event-detail", "event-detail-no-laps" ->
                 roundTrip(entry.name, EventDetail.serializer())
-            "event-setups-prefill" -> roundTrip(entry.name, SetupPrefill.serializer())
+            "event-setups-prefill", "vehicle-setups-prefill" ->
+                roundTrip(entry.name, SetupPrefill.serializer())
             "tracks-list" -> roundTrip(entry.name, ListSerializer(Track.serializer()))
             "track-setups" -> roundTrip(entry.name, ListSerializer(TrackSetupRow.serializer()))
             "track-corners" -> roundTrip(entry.name, CornerTrends.serializer())
@@ -149,7 +150,8 @@ class GoldenContractTest {
             "event-create", "session-create", "part-create", "measurement-create" ->
                 roundTrip(entry.name, CreatedId.serializer())
             "event-update", "session-update", "laps-append", "track-update", "vehicle-update",
-            "part-update", "setup-upsert", "setup-delete", "lap-delete", "session-delete",
+            "part-update", "setup-upsert", "setup-delete", "vehicle-setup-upsert", "vehicle-setup-delete",
+            "lap-delete", "session-delete",
             "measurement-delete", "part-delete", "vehicle-delete", "event-delete", "share-clear",
             "checklist-template-set", "leaderboard-opt-in", "units-set", "part-unequip",
             "coaching-invite-delete", "coaching-coach-delete", "coaching-student-delete",

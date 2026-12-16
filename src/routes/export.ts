@@ -2,6 +2,8 @@ import { Hono } from "hono";
 import type { AppContext, Ctx } from "../types";
 import { eventSelect } from "../db";
 import { type EventRow, withComputed } from "../lib/stats";
+import { activeBaseline, resolveSetups } from "../lib/setups";
+import type { SetupSheet } from "../lib/validate";
 import {
   EXPORT_PAGE_SESSIONS,
   JsonStream,
@@ -152,7 +154,7 @@ async function writeLogbook(db: D1Database, userId: number, telemetry: boolean, 
 
   // --- profile, tracks, and every row the events section needs but the
   //     channel blobs, in one round trip.
-  const [userRes, trackRes, eventRes, createdRes, sessionRes, lapRes, setupRes] = await db.batch([
+  const [userRes, trackRes, eventRes, createdRes, sessionRes, lapRes, setupRes, baselineRes] = await db.batch([
     db
       .prepare(
         `SELECT name, email, picture, created_at, units, checklist_template, share_slug,
@@ -194,6 +196,13 @@ async function writeLogbook(db: D1Database, userId: number, telemetry: boolean, 
          WHERE e.user_id = ? ORDER BY st.event_id, st.day`
       )
       .bind(userId),
+    db
+      .prepare(
+        `SELECT vs.vehicle_id, vs.effective_on, vs.note, vs.data, vs.updated_at
+         FROM vehicle_setups vs JOIN vehicles v ON v.id = vs.vehicle_id
+         WHERE v.user_id = ? ORDER BY vs.vehicle_id, vs.effective_on`
+      )
+      .bind(userId),
   ]);
 
   const user = userRes.results[0] as Record<string, unknown> | undefined;
@@ -225,6 +234,12 @@ async function writeLogbook(db: D1Database, userId: number, telemetry: boolean, 
   const setupsByEvent = groupBy(
     setupRes.results as { event_id: number; day: number; data: string; updated_at: number }[],
     (s) => s.event_id
+  );
+  // The cars' dated baselines (NS-61): the events' sheets are written resolved
+  // against them, and the garage section below carries the entries themselves.
+  const baselinesByVehicle = groupBy(
+    baselineRes.results as { vehicle_id: number; effective_on: string; note: string | null; data: string; updated_at: number }[],
+    (b) => b.vehicle_id
   );
   // The channel blobs, read EXPORT_PAGE_SESSIONS at a time in the order the
   // sessions are written, each page dropped once its sessions are out.
@@ -298,10 +313,20 @@ async function writeLogbook(db: D1Database, userId: number, telemetry: boolean, 
       await out.item(null, `${json.slice(0, -1)},"channels":${channels ?? "null"}}`);
     }
     await out.end();
+    // Each day's complete sheet, as the app shows it: the car's baseline on
+    // the event's date with the day's own changes laid on it. `inherited` is a
+    // day with no change of its own, which has no row and so no updated_at.
+    const ownSetups = setupsByEvent.get(event.id) ?? [];
+    const baseline =
+      event.vehicle_id == null ? null : activeBaseline(baselinesByVehicle.get(event.vehicle_id) ?? [], event.start_date);
     await out.item(
       "setups",
       JSON.stringify(
-        (setupsByEvent.get(event.id) ?? []).map((st) => ({ day: st.day, data: parseStored(st.data), updated_at: st.updated_at }))
+        resolveSetups(
+          baseline ? (parseStored(baseline.data) as SetupSheet) : null,
+          ownSetups.map((st) => ({ day: st.day, data: parseStored(st.data) as SetupSheet })),
+          event.days
+        ).map((r) => ({ ...r, updated_at: ownSetups.find((st) => st.day === r.day)?.updated_at ?? null }))
       )
     );
     await out.end();
@@ -349,6 +374,7 @@ async function writeLogbook(db: D1Database, userId: number, telemetry: boolean, 
   const vehicles = (vehicleRes.results as { id: number; is_default: number }[]).map((v) => ({
     ...v,
     is_default: !!v.is_default,
+    setups: (baselinesByVehicle.get(v.id) ?? []).map(({ vehicle_id, data, ...b }) => ({ ...b, data: parseStored(data) })),
     parts: (partsByVehicle.get(v.id) ?? []).map(({ vehicle_id, ...p }) => ({
       ...p,
       mounts: (mountsByPart.get(p.id) ?? []).map(({ part_id, ...m }) => m),

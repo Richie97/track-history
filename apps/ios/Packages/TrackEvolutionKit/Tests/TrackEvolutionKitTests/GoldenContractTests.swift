@@ -27,7 +27,7 @@ struct GoldenContractTests {
         case "billing-legacy-claim": try roundTrip(BillingResponse.self, entry.name)
         case "events-list": try roundTrip([Event].self, entry.name)
         case "event-detail", "event-detail-no-laps": try roundTrip(EventDetail.self, entry.name)
-        case "event-setups-prefill": try roundTrip(SetupPrefill.self, entry.name)
+        case "event-setups-prefill", "vehicle-setups-prefill": try roundTrip(SetupPrefill.self, entry.name)
         case "tracks-list": try roundTrip([Track].self, entry.name)
         case "track-setups": try roundTrip([TrackSetupRow].self, entry.name)
         case "track-corners": try roundTrip(CornerTrends.self, entry.name)
@@ -76,7 +76,8 @@ struct GoldenContractTests {
         case "event-create", "session-create", "part-create", "measurement-create":
             try roundTrip(CreatedID.self, entry.name)
         case "event-update", "session-update", "laps-append", "track-update", "vehicle-update",
-             "part-update", "setup-upsert", "setup-delete", "lap-delete", "session-delete",
+             "part-update", "setup-upsert", "setup-delete", "vehicle-setup-upsert", "vehicle-setup-delete",
+             "lap-delete", "session-delete",
              "measurement-delete", "part-delete", "vehicle-delete", "event-delete", "share-clear",
              "checklist-template-set", "leaderboard-opt-in", "units-set", "part-unequip",
              "coaching-invite-delete", "coaching-coach-delete", "coaching-student-delete",

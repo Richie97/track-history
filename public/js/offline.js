@@ -10,6 +10,7 @@
 // tests) an in-memory backend is used automatically.
 
 import { eventCostCents } from "./costs.js";
+import { mirrorSetupWrite } from "./garage.js";
 // Not cleanLaps: this file's own cleanLaps is the sanitizeLaps mirror below,
 // a different thing from lap-stats.js's 107% filter. eventConsistency applies
 // that filter itself.
@@ -523,6 +524,7 @@ async function applyLocal(m) {
       updated_at: 0,
       sessions: [],
       setups: [],
+      setup_baseline: null,
     });
     if (m.body?.track_id != null) {
       const tracks = await backend.respGet("/tracks");
@@ -573,10 +575,15 @@ async function applyLocal(m) {
     const path = `/events/${seg[1]}`;
     const d = await backend.respGet(path);
     if (!d) return;
-    const day = Number(seg[3]);
-    const setups = (d.setups ?? []).filter((s) => s.day !== day);
-    if (m.method === "PUT" && m.body) setups.push({ day, data: m.body });
-    d.setups = setups.sort((a, b) => a.day - b.day);
+    // The body is the day's complete sheet; the days after it that have no
+    // sheet of their own inherit from it, as the server resolves them (NS-61).
+    d.setups = mirrorSetupWrite(
+      d.setups,
+      d.setup_baseline?.data ?? null,
+      d.days,
+      Number(seg[3]),
+      m.method === "PUT" ? (m.body ?? null) : null
+    );
     await backend.respPut(path, d);
     return;
   }

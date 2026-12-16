@@ -303,6 +303,8 @@ import {
   flattenSetup,
   fmtSetupValue,
   previousSheet,
+  BASELINE_FIELDS, BASELINE_KEYS, CARRY_KEYS, activeBaseline, baselineSheet, carriedInto, carrySetup,
+  comparisonSheet, mergeSetup, mirrorSetupWrite, overrideOf, resolveSetups,
   setupFieldFor,
   setupStep,
   setupToDisplay,
@@ -2919,6 +2921,7 @@ const loopSheet = { tp_cold: { fl: 26, fr: 26, rl: 24, rr: 24 }, notes: "Day one
 const loop = pressureLoop(healthChannels, loopSheet, 34);
 const loopNoTarget = pressureLoop(healthChannels, loopSheet, null);
 const recordedOnce = recordHotSheet(loopSheet, loop);
+const baselineSheetOfFull = baselineSheet(fullSheet);
 const setupsFixture = {
   description:
     "The setup notebook's pure half (NS-40): garage.js's setup-sheet helpers (SETUP_FIELDS, " +
@@ -2985,6 +2988,70 @@ const setupsFixture = {
     ]),
     none: previousSheet([], 2),
   },
+  // What a day inherits (NS-61): the car's baseline, each day's override and
+  // the carry between days. `rows` are stored overrides; `resolved` is what
+  // the server sends and the phones' offline mirrors must reproduce.
+  inherit: (() => {
+    const baselines = [
+      { effective_on: "2026-01-10", note: null, data: { camber: { f: -2.8, r: -1.8 } } },
+      { effective_on: "2026-04-12", note: "Alignment", data: baselineSheetOfFull },
+    ];
+    const base = baselineSheetOfFull;
+    const rows = [
+      { day: 1, data: { tp_cold: { rl: 23 }, tp_hot: { fl: 34 }, fuel: 9, notes: "Rear down a psi." } },
+      { day: 3, data: { sway: { f: 3 }, tires_id: 11 } },
+    ];
+    const resolved = resolveSetups(base, rows, 2);
+    return {
+      BASELINE_KEYS,
+      CARRY_KEYS,
+      BASELINE_FIELDS: BASELINE_FIELDS.map((f) => f.key),
+      fullSheet,
+      baselineOfFull: baselineSheet(fullSheet),
+      baselineOfNothing: [baselineSheet(null), baselineSheet({ fuel: 4, notes: "x" })],
+      carryOfFull: carrySetup(fullSheet),
+      baselines,
+      active: ["2025-12-31", "2026-01-10", "2026-04-11", "2026-04-12", "2027-01-01"].map((date) => [
+        date,
+        activeBaseline(baselines, date)?.effective_on ?? null,
+      ]),
+      activeOfNone: activeBaseline(null, "2026-04-12"),
+      merge: [
+        [base, rows[0].data, mergeSetup(base, rows[0].data)],
+        [null, rows[1].data, mergeSetup(null, rows[1].data)],
+        [base, null, mergeSetup(base, null)],
+        [null, null, mergeSetup(null, null)],
+      ],
+      override: [
+        // Equal to what is inherited: nothing stored.
+        [base, base, overrideOf(base, base)],
+        // One corner and the day's readings differ.
+        [mergeSetup(base, rows[0].data), base, overrideOf(mergeSetup(base, rows[0].data), base)],
+        // Nothing inherited: the whole sheet is the override.
+        [fullSheet, null, overrideOf(fullSheet, null)],
+        // A value left out of the sheet is inherited, never an override.
+        [{ camber: { f: -3 } }, base, overrideOf({ camber: { f: -3 } }, base)],
+      ],
+      base,
+      rows,
+      resolved,
+      resolvedNoBaseline: resolveSetups(null, rows, 3),
+      resolvedBaselineOnly: resolveSetups(base, [], 2.5),
+      resolvedNothing: resolveSetups(null, [], 2),
+      carriedInto: [1, 2, 3, 4].map((day) => [day, carriedInto(base, rows, day)]),
+      carriedIntoNoBaseline: [1, 2].map((day) => [day, carriedInto(null, rows, day)]),
+      comparison: [1, 2, 3].map((day) => [day, comparisonSheet(resolved, base, day)]),
+      comparisonNoBaseline: comparisonSheet([], null, 1),
+      mirror: {
+        // An edit to an inherited day makes it the day's own; later inherited
+        // days follow it.
+        put: mirrorSetupWrite(resolved, base, 3, 2, { ...resolved[1].data, sway: { f: 4, r: 1 } }),
+        // Removing a day's own sheet puts back what it inherits.
+        del: mirrorSetupWrite(resolved, base, 3, 1, null),
+        delNoBaseline: mirrorSetupWrite(resolveSetups(null, [rows[0]], 1), null, 1, 1, null),
+      },
+    };
+  })(),
   loop: {
     channels: "health.json input.channels",
     sheet: loopSheet,
