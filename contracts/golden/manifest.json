@@ -434,6 +434,15 @@
       "source": "src/routes/vehicles.ts"
     },
     {
+      "name": "vehicle-claim",
+      "file": "vehicle-claim.json",
+      "method": "POST",
+      "path": "/vehicles/:id/claim",
+      "status": 200,
+      "description": "Hand a garage car the unlinked events that name it by another spelling: links them and rewrites their car text to the garage name.",
+      "source": "src/routes/vehicles.ts"
+    },
+    {
       "name": "part-create",
       "file": "part-create.json",
       "method": "POST",
