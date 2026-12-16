@@ -46,6 +46,8 @@ final class AnalyticsPathTests: XCTestCase {
         (.trackDaysGuide, "/guide/track-days"),
         (.setupForm(eventId: 12, day: 2, startFrom: nil), "/event/:id/setup/:day"),
         (.setupForm(eventId: 12, day: 3, startFrom: SetupSheet()), "/event/:id/setup/:day"),
+        (.vehicleSetup(vehicleId: 4, date: nil), "/vehicle/:id/setup"),
+        (.vehicleSetup(vehicleId: 4, date: "2026-04-12"), "/vehicle/:id/setup"),
         (.sessionComment(eventId: 12, sessionId: 40, coachId: 3), "/event/:id/session/:id/comment"),
         (.sessionComment(eventId: 12, sessionId: 40, coachId: nil), "/event/:id/session/:id/comment"),
         (

@@ -401,6 +401,8 @@ struct RootView: View {
             TrackDaysGuideScreen()
         case .setupForm(let eventId, let day, let startFrom):
             SetupFormScreen(eventId: eventId, day: day, startFrom: startFrom)
+        case .vehicleSetup(let vehicleId, let date):
+            VehicleSetupFormScreen(vehicleId: vehicleId, date: date)
         case .sessionComment(let eventId, let sessionId, let coachId):
             SessionCommentScreen(eventId: eventId, sessionId: sessionId, coachId: coachId)
         case .trackMap(let source):
@@ -449,8 +451,8 @@ struct RootView: View {
         case .trackMap(.session(let eventId, let sessionId)):
             [eventId, sessionId].first(where: OfflineStore.isTemp)
         case .trackMap(.leaderboardLap): nil
-        case .track, .leaderboard, .vehicle, .settings, .shared, .sharedItem, .eventForm(.new), .wrapped,
-             .coaching, .profile, .coachInvite, .student, .trackDaysGuide, .youtubeUpload: nil
+        case .track, .leaderboard, .vehicle, .vehicleSetup, .settings, .shared, .sharedItem, .eventForm(.new),
+             .wrapped, .coaching, .profile, .coachInvite, .student, .trackDaysGuide, .youtubeUpload: nil
         }
         guard let id, OfflineStore.isTemp(id) else { return nil }
         return id

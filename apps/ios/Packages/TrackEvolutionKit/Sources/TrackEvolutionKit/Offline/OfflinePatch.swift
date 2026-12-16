@@ -212,12 +212,17 @@ extension OfflineStore {
               var detail = try? JSONDecoder().decode(EventDetail.self, from: cached)
         else { return }
 
-        var setups = detail.setups.filter { $0.day != day }
-        if item.method == "PUT", let bodyData = item.body,
-           let sheet = try? JSONDecoder().decode(SetupSheet.self, from: bodyData) {
-            setups.append(Setup(day: day, data: sheet))
+        // The cache holds resolved sheets, so the write is mirrored through the
+        // resolver (NS-61): an edit to one day reaches the inherited days after
+        // it, and a delete puts the day back on what it inherits.
+        var sheet: SetupSheet?
+        if item.method == "PUT", let bodyData = item.body {
+            sheet = try? JSONDecoder().decode(SetupSheet.self, from: bodyData)
+            // A PUT body that does not decode is not a write this mirror can show.
+            if sheet == nil { return }
         }
-        detail.setups = setups.sorted { $0.day < $1.day }
+        detail.setups = Garage.mirrorSetupWrite(
+            detail.setups, detail.setupBaseline?.data, detail.event.days, day, sheet)
         try put(path, try JSONEncoder().encode(detail), db)
     }
 

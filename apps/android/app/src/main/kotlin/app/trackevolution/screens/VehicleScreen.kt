@@ -51,6 +51,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.trackevolution.core.EventDates
 import app.trackevolution.core.Garage
+import app.trackevolution.core.model.VehicleSetup
+import app.trackevolution.core.model.UnitSystem
 import app.trackevolution.core.label
 import app.trackevolution.core.Balance
 import app.trackevolution.core.model.CatalogCar
@@ -107,6 +109,8 @@ fun VehicleScreen(
     onAddEvent: ((String) -> Unit)? = null,
     /** The car is gone; leave its page. */
     onDeleted: () -> Unit = {},
+    /** Opens a car-setup entry's form (NS-61): its date, or null for a new one. */
+    onOpenSetup: (String?) -> Unit = {},
 ) {
     // A student's car (NS-38) is `model.readOnly`: the logbook half, the
     // modifications and the geometry — no *Edit car*, no delete, and no Pro
@@ -152,7 +156,10 @@ fun VehicleScreen(
     // dialogs above.
     var showingBests by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { if (model.state == LoadState.Loading) model.load() }
+    // Read on every arrival, not only the first: back from the car's setup form
+    // (NS-61) it shows what was saved. A refresh that fails over real content
+    // leaves the content.
+    LaunchedEffect(Unit) { model.load() }
     LaunchedEffect(model.deleted) { if (model.deleted) onDeleted() }
 
     TELoadable(state = model.state, onRetry = model::load, modifier = modifier) {
@@ -319,6 +326,45 @@ fun VehicleScreen(
                     }
                 }
             } else {
+                // The car's dated baseline (NS-61), above the consumables.
+                item("car-setup-header") { TESectionHeader("Setup") }
+                item("car-setup-hint") {
+                    Text(
+                        "The setup the car leaves the garage with. Update it when you change the car — an alignment, new damper settings — and every event from that date starts from it.",
+                        style = TrackTheme.typography.xs,
+                        color = colors.textMuted,
+                    )
+                }
+                item("car-setup-new") {
+                    TextButton(onClick = { onOpenSetup(null) }, modifier = Modifier.testTag("carSetupNew")) {
+                        Text(
+                            if (pro.setups.isEmpty()) "Add the car's setup" else "Update setup",
+                            style = TrackTheme.typography.bodyStrong,
+                            color = colors.accentInk,
+                        )
+                    }
+                }
+                if (pro.setups.isEmpty()) {
+                    item("car-setup-empty") {
+                        TEEmpty("No setup saved for this car yet — cold pressures, alignment, dampers and sway bars.")
+                    }
+                } else {
+                    if (pro.setups.size > 1) {
+                        item("car-setup-legend") {
+                            Text(
+                                "Values marked • changed from the entry before.",
+                                style = TrackTheme.typography.xs,
+                                color = colors.textFaint,
+                            )
+                        }
+                    }
+                    pro.setups.forEachIndexed { index, entry ->
+                        item("car-setup-${entry.effectiveOn}") {
+                            CarSetupEntry(entry, older = pro.setups.getOrNull(index + 1), units = units, onEdit = { onOpenSetup(entry.effectiveOn) })
+                        }
+                    }
+                }
+
                 item("parts-header") { TESectionHeader("On the car") }
                 item("parts-hint") {
                     Text(
@@ -502,6 +548,33 @@ fun VehicleScreen(
  * `viewStudentVehicle` *Modifications & notes* and *Specs*. Specs draw nothing
  * when none of it is set.
  */
+/**
+ * One entry of the car's setup: its date and note, and the sheet marked against
+ * the entry before it, so the list reads as the car's change log.
+ */
+@Composable
+private fun CarSetupEntry(entry: VehicleSetup, older: VehicleSetup?, units: UnitSystem, onEdit: () -> Unit) {
+    val colors = TrackTheme.colors
+    val changed = changedKeys(entry.data, older?.data)
+    TrackCard(Modifier.fillMaxWidth().testTag("carSetup-${entry.effectiveOn}")) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("From ${EventDates.fmtDate(entry.effectiveOn)}", style = TrackTheme.typography.bodyStrong, color = colors.textStrong)
+            entry.note?.takeIf { it.isNotBlank() }?.let {
+                Text(it, style = TrackTheme.typography.xs, color = colors.textMuted, modifier = Modifier.padding(start = 8.dp))
+            }
+            Text("", Modifier.weight(1f))
+            TextButton(onClick = onEdit, modifier = Modifier.testTag("carSetupEdit-${entry.effectiveOn}")) {
+                Text("Edit", style = TrackTheme.typography.sm, color = colors.accentInk)
+            }
+        }
+        for (field in Garage.BASELINE_FIELDS) {
+            val keys = Garage.flatKeys(field).filter { Garage.sheetValue(entry.data, it) != null }
+            if (keys.isEmpty()) continue
+            SetupValueLine(field.label, keys, entry.data, older?.data, changed, units)
+        }
+    }
+}
+
 @Composable
 private fun StudentCarSpecs(vehicle: Vehicle, model: VehicleModel) {
     val colors = TrackTheme.colors

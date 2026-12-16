@@ -31,6 +31,7 @@ public val Route.analyticsPath: String
         is Route.LeaderboardLap -> "/track/:id/leaderboard/:id"
         Route.Settings -> "/settings"
         is Route.Vehicle -> "/vehicle/:id"
+        is Route.VehicleSetup -> "/vehicle/:id/setup"
         Route.Garage -> "/garage"
         is Route.Record -> "/record"
         is Route.Import -> "/import"
@@ -79,6 +80,7 @@ internal fun NavBackStackEntry.analyticsRoute(): Route? {
         d.hasRoute(Route.LeaderboardLap::class) -> toRoute<Route.LeaderboardLap>()
         d.hasRoute(Route.Settings::class) -> Route.Settings
         d.hasRoute(Route.Vehicle::class) -> toRoute<Route.Vehicle>()
+        d.hasRoute(Route.VehicleSetup::class) -> toRoute<Route.VehicleSetup>()
         d.hasRoute(Route.Garage::class) -> Route.Garage
         d.hasRoute(Route.Record::class) -> toRoute<Route.Record>()
         d.hasRoute(Route.Import::class) -> toRoute<Route.Import>()

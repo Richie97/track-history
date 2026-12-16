@@ -55,8 +55,18 @@ class SetupFormModel(
     var source by mutableStateOf<String?>(null)
         private set
 
-    /** Whether the day already has a sheet — what offers *Delete*. */
+    /**
+     * Whether the day has a sheet **of its own** — what offers *Delete*. A day
+     * that only inherits (NS-61) arrives with a complete sheet it did not write.
+     */
     var existing by mutableStateOf(false)
+        private set
+
+    /**
+     * Whether there is something for the day to fall back to — the day before
+     * or the car's setup — which turns *Delete* into *Reset to inherited*.
+     */
+    var inherits by mutableStateOf(false)
         private set
 
     /** The event's car's parts, for the tire and pad pickers; empty hides them. */
@@ -91,15 +101,23 @@ class SetupFormModel(
         scope.launch {
             try {
                 val detail = api.event(eventId)
-                existing = detail.setups.any { it.day == day }
+                val resolved = detail.setups.firstOrNull { it.day == day }
+                existing = resolved != null && !resolved.inherited
+                inherits = Garage.comparisonSheet(detail.setups, detail.setupBaseline?.data, day) != null
                 parts = runCatching {
                     api.garage().firstOrNull { it.id == detail.event.vehicleId }?.parts.orEmpty()
                 }.getOrDefault(emptyList())
                 if (!hydrated) {
-                    val own = detail.setups.firstOrNull { it.day == day }?.data
                     val start = when {
                         startFrom != null -> startFrom.also { source = "Suggested cold pressures from the pressure loop" }
-                        own != null -> own
+                        // An inherited day starts from the sheet it resolves to — the
+                        // form holds the complete sheet and the server keeps only what
+                        // differs.
+                        resolved != null -> resolved.data.also {
+                            if (resolved.inherited) {
+                                source = "Starts from what the day inherits — change only what you adjusted at the track."
+                            }
+                        }
                         else -> prefill(detail.setups)
                     }
                     fill(start)

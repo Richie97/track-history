@@ -6,6 +6,8 @@ import app.trackevolution.core.model.SessionChannels
 import app.trackevolution.core.model.Setup
 import app.trackevolution.core.model.SetupSheet
 import app.trackevolution.core.model.UnitSystem
+import app.trackevolution.core.model.VehicleSetup
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -214,5 +216,103 @@ class SetupsTest {
         assertNull(s.tpCold, "a group with nothing left is dropped, as sanitizeSetup drops it")
         assertTrue(!Garage.isEmptySheet(s))
         assertTrue(Garage.isEmptySheet(Garage.withSheetValue(s, "tires_f_id", null)))
+    }
+
+    // ---- The car's setup and what a day inherits (NS-61) --------------------
+
+    private val inherit: JsonObject get() = fixture.getValue("inherit").jsonObject
+
+    private fun sheetOrNull(e: JsonElement): SetupSheet? = if (e is JsonNull) null else sheet(e)
+
+    /** Resolved days from fixture JSON, through the real decoder (so `inherited` is read). */
+    private fun days(e: JsonElement): List<Setup> =
+        lenient.decodeFromJsonElement(ListSerializer(Setup.serializer()), e)
+
+    private fun rows(e: JsonElement): List<Setup> =
+        e.jsonArray.map { Setup(it.jsonObject.getValue("day").jsonPrimitive.int, sheet(it.jsonObject.getValue("data"))) }
+
+    @Test
+    fun `the baseline and carry keys match the web's`() {
+        assertEquals(inherit.getValue("BASELINE_KEYS").jsonArray.map { it.jsonPrimitive.content }, Garage.BASELINE_KEYS)
+        assertEquals(inherit.getValue("CARRY_KEYS").jsonArray.map { it.jsonPrimitive.content }, Garage.CARRY_KEYS)
+        assertEquals(
+            inherit.getValue("BASELINE_FIELDS").jsonArray.map { it.jsonPrimitive.content },
+            Garage.BASELINE_FIELDS.map { it.key },
+        )
+        val full = sheet(inherit.getValue("fullSheet"))
+        assertSameJson(inherit.getValue("baselineOfFull"), encode(Garage.baselineSheet(full)!!), "baselineOfFull")
+        assertSameJson(inherit.getValue("carryOfFull"), encode(Garage.carrySetup(full)!!), "carryOfFull")
+        assertNull(Garage.baselineSheet(null))
+        assertNull(Garage.baselineSheet(SetupSheet(fuel = 4.0, notes = "x")), "readings never live on the car")
+    }
+
+    @Test
+    fun `the active baseline is the latest entry at or before the date`() {
+        val baselines = lenient.decodeFromJsonElement(
+            ListSerializer(VehicleSetup.serializer()),
+            inherit.getValue("baselines"),
+        )
+        for (pair in inherit.getValue("active").jsonArray) {
+            val (date, want) = pair.jsonArray
+            val got = Garage.activeBaseline(baselines, date.jsonPrimitive.content)?.effectiveOn
+            assertEquals(if (want is JsonNull) null else want.jsonPrimitive.content, got, "$date")
+        }
+        assertNull(Garage.activeBaseline(null, "2026-04-12"))
+        assertNull(Garage.activeBaseline(emptyList(), "2026-04-12"))
+    }
+
+    @Test
+    fun `merge and override match value by value`() {
+        for (c in inherit.getValue("merge").jsonArray) {
+            val (base, over, want) = c.jsonArray
+            assertEquals(sheetOrNull(want), Garage.mergeSetup(sheetOrNull(base), sheetOrNull(over)))
+        }
+        for (c in inherit.getValue("override").jsonArray) {
+            val (sheet, carried, want) = c.jsonArray
+            assertEquals(sheetOrNull(want), Garage.overrideOf(sheetOrNull(sheet), sheetOrNull(carried)))
+        }
+    }
+
+    @Test
+    fun `resolving days matches`() {
+        val base = sheet(inherit.getValue("base"))
+        val stored = rows(inherit.getValue("rows"))
+        assertEquals(days(inherit.getValue("resolved")), Garage.resolveSetups(base, stored, 2.0))
+        assertEquals(days(inherit.getValue("resolvedNoBaseline")), Garage.resolveSetups(null, stored, 3.0))
+        assertEquals(days(inherit.getValue("resolvedBaselineOnly")), Garage.resolveSetups(base, emptyList(), 2.5))
+        assertTrue(Garage.resolveSetups(null, emptyList(), 2.0).isEmpty())
+        assertTrue(days(inherit.getValue("resolvedNothing")).isEmpty())
+    }
+
+    @Test
+    fun `what a day starts from and is marked against matches`() {
+        val base = sheet(inherit.getValue("base"))
+        val stored = rows(inherit.getValue("rows"))
+        for (c in inherit.getValue("carriedInto").jsonArray) {
+            val (day, want) = c.jsonArray
+            assertEquals(sheetOrNull(want), Garage.carriedInto(base, stored, day.jsonPrimitive.int), "day $day")
+        }
+        for (c in inherit.getValue("carriedIntoNoBaseline").jsonArray) {
+            val (day, want) = c.jsonArray
+            assertEquals(sheetOrNull(want), Garage.carriedInto(null, stored, day.jsonPrimitive.int), "day $day")
+        }
+        val resolved = days(inherit.getValue("resolved"))
+        for (c in inherit.getValue("comparison").jsonArray) {
+            val (day, want) = c.jsonArray
+            assertEquals(sheetOrNull(want), Garage.comparisonSheet(resolved, base, day.jsonPrimitive.int), "day $day")
+        }
+        assertNull(Garage.comparisonSheet(emptyList(), null, 1))
+    }
+
+    @Test
+    fun `the offline mirror of a setup write matches`() {
+        val base = sheet(inherit.getValue("base"))
+        val resolved = days(inherit.getValue("resolved"))
+        val mirror = inherit.getValue("mirror").jsonObject
+        val edited = Garage.withSheetValue(resolved[1].data, "sway.f", 4.0)
+        assertEquals(days(mirror.getValue("put")), Garage.mirrorSetupWrite(resolved, base, 3.0, 2, edited))
+        assertEquals(days(mirror.getValue("del")), Garage.mirrorSetupWrite(resolved, base, 3.0, 1, null))
+        val lone = Garage.resolveSetups(null, listOf(rows(inherit.getValue("rows"))[0]), 1.0)
+        assertEquals(days(mirror.getValue("delNoBaseline")), Garage.mirrorSetupWrite(lone, null, 1.0, 1, null))
     }
 }

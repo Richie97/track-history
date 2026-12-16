@@ -25,6 +25,8 @@ class AnalyticsPathTest {
         Route.LeaderboardLap(3, 991) to "/track/:id/leaderboard/:id",
         Route.Settings to "/settings",
         Route.Vehicle(4) to "/vehicle/:id",
+        Route.VehicleSetup(4) to "/vehicle/:id/setup",
+        Route.VehicleSetup(4, "2026-04-12") to "/vehicle/:id/setup",
         Route.Garage to "/garage",
         Route.Record() to "/record",
         Route.Record(12) to "/record",

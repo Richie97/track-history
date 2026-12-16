@@ -252,6 +252,35 @@ public actor APIClient {
         _ = try await send("DELETE", "/events/\(eventId)/setups/\(day)", body: NoBody?.none, as: OKResponse.self)
     }
 
+    // MARK: - The car's setup (NS-61)
+
+    /// `PUT /vehicles/:id/setups/:date` body.
+    private struct VehicleSetupBody: Encodable {
+        var data: SetupSheet
+        var note: String?
+    }
+
+    /// What a car's first baseline form starts from: its last event's sheet
+    /// narrowed to the baseline keys — nil when it has none. Later entries copy
+    /// the entry before them, which `garage()` already carries. Pro.
+    public func vehicleSetupPrefill(vehicleId: Int) async throws -> SetupSheet? {
+        try await get("/vehicles/\(vehicleId)/setups/prefill", as: SetupPrefill.self).data
+    }
+
+    /// Upserts the car's entry for a date (idempotent: keyed by `effective_on`).
+    /// Live only, like every garage write — a baseline is set at home, and the
+    /// server refuses a sheet with no baseline key. Pro.
+    public func putVehicleSetup(vehicleId: Int, date: String, _ sheet: SetupSheet, note: String?) async throws {
+        _ = try await send(
+            "PUT", "/vehicles/\(vehicleId)/setups/\(date)",
+            body: VehicleSetupBody(data: sheet, note: note), as: OKResponse.self)
+    }
+
+    public func deleteVehicleSetup(vehicleId: Int, date: String) async throws {
+        _ = try await send(
+            "DELETE", "/vehicles/\(vehicleId)/setups/\(date)", body: NoBody?.none, as: OKResponse.self)
+    }
+
     /// Stand-in body type for requests that don't have one.
     private struct NoBody: Encodable {}
 

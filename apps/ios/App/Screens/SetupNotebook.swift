@@ -27,6 +27,8 @@ import TrackEvolutionKit
 struct SetupNotebookCard: View {
     let event: Event
     let setups: [Setup]
+    /// The car's setup the days were resolved against (NS-61), or nil.
+    let baseline: VehicleSetup?
     let sessions: [Session]
     let parts: [Part]
     let targetHotPsi: Double?
@@ -34,6 +36,8 @@ struct SetupNotebookCard: View {
     let pro: Bool
     @Binding var expanded: Bool
     let onOpenDay: (Int) -> Void
+    /// Opens the event's car, where the baseline is kept. Nil without a car.
+    let onOpenCar: (() -> Void)?
     let onRecordHots: (Int, SetupSheet) -> Void
     let onSetNextCold: (Int, SetupSheet) -> Void
 
@@ -56,7 +60,8 @@ struct SetupNotebookCard: View {
     /// row and a default-styled button there would take the whole row as its
     /// hit area — the day buttons' trap (#391).
     private var toggle: some View {
-        let summary = SetupNotebook.summary(pro: pro, sheetCount: setups.count)
+        let summary = SetupNotebook.summary(
+            pro: pro, sheetCount: SetupNotebook.ownSheetCount(setups), hasBaseline: baseline != nil)
         return Button {
             withAnimation(.snappy) { expanded.toggle() }
         } label: {
@@ -103,14 +108,46 @@ struct SetupNotebookCard: View {
         _ nextDay: Int?, _ byDay: [Int: SetupSheet], _ sheet: SetupSheet?, _ loop: Health.PressureLoop
     ) -> (() -> Void)? {
         guard let nextDay else { return nil }
-        let next = Health.nextDaySheet(byDay[nextDay], sheet, loop)
+        // An inherited day has no notes of its own, and the *next time* line
+        // rides in today's — so it is passed as no sheet at all (NS-61).
+        let next = Health.nextDaySheet(
+            SetupNotebook.inheritedDays(setups).contains(nextDay) ? nil : byDay[nextDay], sheet, loop)
         return { onSetNextCold(nextDay, next) }
+    }
+
+    /// "Starts from the car's setup of 12 Apr 2026 — Alignment." with its door.
+    private func baselineLine(_ baseline: VehicleSetup) -> some View {
+        let tail = baseline.note.map { " — \($0)" } ?? ""
+        let said = "Starts from the car's setup of \(EventDates.fmtDate(baseline.effectiveOn))\(tail). Adjust a day for what you changed at the track."
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(said)
+                .teStyle(.xs)
+                .foregroundStyle(Color(.textMuted))
+            if let onOpenCar {
+                Button(action: onOpenCar) { Text("Open the car's setup").padded() }
+                    .buttonStyle(.plain)
+                    .teStyle(.xs)
+                    .foregroundStyle(Color(.accentInk))
+                    .accessibilityIdentifier("setupBaselineCar")
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("setupBaseline")
     }
 
     private var notebook: some View {
         let days = SetupNotebook.setupDays(event, setups)
         let byDay = Dictionary(setups.map { ($0.day, $0.data) }, uniquingKeysWith: { _, last in last })
+        let inherited = SetupNotebook.inheritedDays(setups)
         return VStack(alignment: .leading, spacing: 12) {
+            if let baseline { baselineLine(baseline) }
+            if baseline != nil || setups.contains(where: { !$0.inherited }), days.count > 1 {
+                Text(baseline != nil
+                    ? "Values marked • changed from the car's setup or the day before."
+                    : "Values marked • changed from the previous day.")
+                    .teStyle(.xs)
+                    .foregroundStyle(Color(.textFaint))
+            }
             ForEach(Array(days.enumerated()), id: \.element) { index, day in
                 if index > 0 { Divider().overlay(Color(.borderHairline)) }
                 SetupDayRow(
@@ -119,7 +156,10 @@ struct SetupNotebookCard: View {
                         ? EventDates.eventDayISO(event.startDate, day: day).map { EventDates.fmtDate($0) }
                         : nil,
                     sheet: byDay[day],
-                    previous: Garage.previousSheet(setups, day),
+                    inheritedFrom: inherited.contains(day)
+                        ? (Garage.previousSheet(setups, day) != nil ? "same as the day before" : "the car's setup")
+                        : nil,
+                    previous: Garage.comparisonSheet(setups, baseline?.data, day),
                     parts: parts,
                     units: units,
                     onOpen: { onOpenDay(day) }
@@ -153,6 +193,9 @@ private struct SetupDayRow: View {
     let day: Int
     let date: String?
     let sheet: SetupSheet?
+    /// "same as the day before" / "the car's setup" for a day with no sheet of
+    /// its own (NS-61); nil for a day that has one.
+    let inheritedFrom: String?
     let previous: SetupSheet?
     let parts: [Part]
     let units: UnitSystem
@@ -170,12 +213,17 @@ private struct SetupDayRow: View {
                         .teStyle(.xs)
                         .foregroundStyle(Color(.textMuted))
                 }
+                if sheet != nil, let inheritedFrom {
+                    Text(inheritedFrom)
+                        .teStyle(.xs)
+                        .foregroundStyle(Color(.textFaint))
+                }
                 Spacer()
                 // `.plain` is what keeps this tap to this button: the notebook is
                 // one `List` row, and a default-styled button there makes the whole
                 // row its hit area — one tap fired every day's button and pushed
                 // the form once per day, last day on top.
-                Button(action: onOpen) { Text(sheet == nil ? "Log day \(day) setup" : "Edit").padded() }
+                Button(action: onOpen) { Text(sheet == nil ? "Log day \(day) setup" : inheritedFrom != nil ? "Adjust" : "Edit").padded() }
                     .buttonStyle(.plain)
                     .teStyle(.sm)
                     .foregroundStyle(Color(.accentInk))
@@ -224,7 +272,7 @@ private struct SetupDayRow: View {
 /// One field of a sheet on one line — "Cold  FL 26 psi · FR 26 psi …" — with a
 /// changed value set in the accent **and** said as "changed from …", so the mark
 /// is never colour alone.
-private struct SetupValueLine: View {
+struct SetupValueLine: View {
     let label: String
     let keys: [String]
     let sheet: SetupSheet
@@ -366,10 +414,22 @@ enum SetupNotebook {
 
     /// What the collapsed card says it holds — the web's `<summary>` line:
     /// "Pro" for a free account, else the sheet count, else what a sheet is for.
-    static func summary(pro: Bool, sheetCount: Int) -> String {
+    static func summary(pro: Bool, sheetCount: Int, hasBaseline: Bool = false) -> String {
         if !pro { return "Pro" }
         if sheetCount > 0 { return "\(sheetCount) day sheet\(sheetCount == 1 ? "" : "s")" }
-        return "pressures, alignment, dampers…"
+        return hasBaseline ? "the car's setup" : "pressures, alignment, dampers…"
+    }
+
+    /// The days that arrived with no sheet of their own (NS-61): resolved by the
+    /// server from the car's setup or the day before.
+    static func inheritedDays(_ setups: [Setup]) -> Set<Int> {
+        Set(setups.filter(\.inherited).map(\.day))
+    }
+
+    /// How many days have a sheet of their own — what the summary counts, so a
+    /// weekend that only inherits does not read as two logged sheets.
+    static func ownSheetCount(_ setups: [Setup]) -> Int {
+        setups.filter { !$0.inherited }.count
     }
 
     /// The keys a day's sheet marks as changed: what differs from the previous

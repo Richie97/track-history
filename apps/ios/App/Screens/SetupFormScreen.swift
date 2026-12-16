@@ -58,16 +58,18 @@ struct SetupFormScreen: View {
             }
         }
         .confirmationDialog(
-            "Delete the day \(day) setup sheet?",
+            model?.inherits == true
+                ? "Reset day \(day) to the setup it inherits?"
+                : "Delete the day \(day) setup sheet?",
             isPresented: $confirmingDelete,
             titleVisibility: .visible
         ) {
-            Button("Delete", role: .destructive) {
+            Button(model?.inherits == true ? "Reset" : "Delete", role: .destructive) {
                 Task {
                     if await model?.delete() == true { dismiss() }
                 }
             }
-            Button("Keep", role: .cancel) {}
+            Button(model?.inherits == true ? "Keep my changes" : "Keep", role: .cancel) {}
         }
     }
 
@@ -133,7 +135,7 @@ struct SetupFormScreen: View {
             .accessibilityIdentifier("saveSetup")
 
             if model.existing {
-                Button("Delete this sheet") { confirmingDelete = true }
+                Button(model.inherits ? "Reset to inherited" : "Delete this sheet") { confirmingDelete = true }
                     .buttonStyle(TEButtonStyle(kind: .quiet))
                     .disabled(model.isSaving)
             }
@@ -208,8 +210,12 @@ final class SetupFormModel {
     private(set) var state: LoadState = .loading
     /// Where the draft came from, said above the form: "Copied from day 1".
     private(set) var source: String?
-    /// Whether the day already has a sheet — what offers *Delete*.
+    /// Whether the day has a sheet **of its own** — what offers *Delete*. A day
+    /// that only inherits (NS-61) arrives with a complete sheet it did not write.
     private(set) var existing = false
+    /// Whether there is something for the day to fall back to — the day before
+    /// or the car's setup — which turns *Delete* into *Reset to inherited*.
+    private(set) var inherits = false
     /// The event's car's parts, for the tire and pad pickers; empty hides them.
     private(set) var parts: [Part] = []
     var error: String?
@@ -233,7 +239,9 @@ final class SetupFormModel {
     func load(needsStart: Bool) async -> Start? {
         do {
             let detail = try await api.event(id: eventId)
-            existing = detail.setups.contains { $0.day == day }
+            let resolved = detail.setups.first { $0.day == day }
+            existing = resolved.map { !$0.inherited } ?? false
+            inherits = Garage.comparisonSheet(detail.setups, detail.setupBaseline?.data, day) != nil
             if let vehicleId = detail.event.vehicleId, let garage = try? await api.garage() {
                 parts = garage.first { $0.id == vehicleId }?.parts ?? []
             }
@@ -242,8 +250,14 @@ final class SetupFormModel {
                 if let startFrom {
                     source = "Suggested cold pressures from the pressure loop"
                     start = Start(sheet: startFrom)
-                } else if let own = detail.setups.first(where: { $0.day == day })?.data {
-                    start = Start(sheet: own)
+                } else if let resolved {
+                    // An inherited day starts from the sheet it resolves to — the
+                    // form holds the complete sheet and the server keeps only
+                    // what differs.
+                    if resolved.inherited {
+                        source = "Starts from what the day inherits — change only what you adjusted at the track."
+                    }
+                    start = Start(sheet: resolved.data)
                 } else {
                     start = Start(sheet: await prefill(detail.setups))
                 }

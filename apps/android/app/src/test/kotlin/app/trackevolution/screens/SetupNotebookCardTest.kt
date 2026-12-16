@@ -5,14 +5,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import app.trackevolution.core.model.AxleValues
 import app.trackevolution.core.model.CornerValues
 import app.trackevolution.core.model.EventDetail
+import app.trackevolution.core.model.Setup
 import app.trackevolution.core.model.SetupSheet
 import app.trackevolution.core.model.UnitSystem
 import app.trackevolution.ui.theme.TrackTheme
@@ -46,6 +49,32 @@ class SetupNotebookCardTest {
     }
 
     @Test
+    fun `a card with only the car's setup says so, and only own sheets are counted`() {
+        assertEquals("the car's setup", setupNotebookSummary(pro = true, sheetCount = 0, hasBaseline = true))
+        assertEquals("2 day sheets", setupNotebookSummary(pro = true, sheetCount = 2, hasBaseline = true))
+        assertEquals("Pro", setupNotebookSummary(pro = false, sheetCount = 0, hasBaseline = true))
+        val own = SetupSheet(camber = AxleValues(f = -3.0))
+        val setups = listOf(Setup(1, own), Setup(2, own, inherited = true), Setup(3, own, inherited = true))
+        assertEquals(1, ownSheetCount(setups))
+        assertEquals(setOf(2, 3), inheritedDays(setups))
+    }
+
+    @Test
+    fun `an inherited day is named, offers Adjust, and the card names the car's setup`() {
+        var openedCar = 0
+        val setups = detail.setups.map { if (it.day == 2) it.copy(inherited = true) else it }
+        show(pro = true, setups = setups, onOpenCar = { openedCar++ })
+        compose.onNodeWithTag("setupNotebookToggle").performClick()
+        compose.onNodeWithTag("setupBaseline").assertIsDisplayed()
+        compose.onNodeWithText("Starts from the car's setup of", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("same as the day before").assertExists()
+        compose.onNodeWithTag("setupOpen-2").assertTextContains("Adjust")
+        compose.onNodeWithTag("setupOpen-1").assertTextContains("Edit")
+        compose.onNodeWithTag("setupBaselineCar").performClick()
+        assertEquals(1, openedCar)
+    }
+
+    @Test
     fun `a first sheet marks nothing and a later one marks only what changed`() {
         val first = SetupSheet(tpCold = CornerValues(fl = 26.0, fr = 26.0), fuel = 12.0)
         val second = SetupSheet(tpCold = CornerValues(fl = 26.0, fr = 25.5), fuel = 12.0)
@@ -57,7 +86,7 @@ class SetupNotebookCardTest {
     @Test
     fun `the notebook opens collapsed and a tap shows and hides the days`() {
         show(pro = true)
-        compose.onNodeWithText(setupNotebookSummary(true, detail.setups.size)).assertIsDisplayed()
+        compose.onNodeWithText(setupNotebookSummary(true, ownSheetCount(detail.setups), hasBaseline = true)).assertIsDisplayed()
         assertTrue(compose.onAllNodesWithTag("setupDay-1").fetchSemanticsNodes().isEmpty())
 
         compose.onNodeWithTag("setupNotebookToggle").performClick()
@@ -80,13 +109,19 @@ class SetupNotebookCardTest {
         assertTrue(compose.onAllNodesWithTag("setupDay-1").fetchSemanticsNodes().isEmpty())
     }
 
-    private fun show(pro: Boolean, onSubscribe: () -> Unit = {}) {
+    private fun show(
+        pro: Boolean,
+        onSubscribe: () -> Unit = {},
+        setups: List<Setup> = detail.setups,
+        onOpenCar: (() -> Unit)? = null,
+    ) {
         compose.setContent {
             TrackTheme {
                 var open by remember { mutableStateOf(false) }
                 SetupNotebookCard(
                     event = detail.event,
-                    setups = detail.setups,
+                    setups = setups,
+                    baseline = detail.setupBaseline,
                     sessions = detail.sessions,
                     parts = emptyList(),
                     targetHotPsi = null,
@@ -96,6 +131,7 @@ class SetupNotebookCardTest {
                     onToggle = { open = !open },
                     onSubscribe = onSubscribe,
                     onOpenDay = {},
+                    onOpenCar = onOpenCar,
                     onRecordHots = { _, _ -> },
                     onSetNextCold = { _, _ -> },
                 )

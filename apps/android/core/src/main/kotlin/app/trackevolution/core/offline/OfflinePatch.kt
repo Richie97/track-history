@@ -1,5 +1,6 @@
 package app.trackevolution.core.offline
 
+import app.trackevolution.core.Garage
 import app.trackevolution.core.model.ChecklistItem
 import app.trackevolution.core.model.Conditions
 import app.trackevolution.core.model.Event
@@ -7,7 +8,6 @@ import app.trackevolution.core.model.EventDetail
 import app.trackevolution.core.model.Lap
 import app.trackevolution.core.model.Session
 import app.trackevolution.core.model.SessionChannels
-import app.trackevolution.core.model.Setup
 import app.trackevolution.core.model.SetupSheet
 import app.trackevolution.core.model.Track
 import app.trackevolution.core.model.TraceGeo
@@ -200,14 +200,19 @@ private suspend fun patchSetup(
     val path = "/events/$eventId"
     val detail = txn.detail(path) ?: return
 
-    val setups = detail.setups.filterNot { it.day == dayNumber }.toMutableList()
-    if (item.method == "PUT") {
-        val sheet = item.body?.let {
+    // The cache holds resolved sheets, so the write is mirrored through the
+    // resolver (NS-61): an edit to one day reaches the inherited days after it,
+    // and a delete puts the day back on what it inherits.
+    val sheet = if (item.method == "PUT") {
+        // A PUT body that does not decode is not a write this mirror can show.
+        item.body?.let {
             runCatching { OfflineJson.decode.decodeFromString(SetupSheet.serializer(), it) }.getOrNull()
-        }
-        if (sheet != null) setups.add(Setup(day = dayNumber, data = sheet))
+        } ?: return
+    } else {
+        null
     }
-    txn.putDetail(path, detail.copy(setups = setups.sortedBy { it.day }))
+    val setups = Garage.mirrorSetupWrite(detail.setups, detail.setupBaseline?.data, detail.event.days, dayNumber, sheet)
+    txn.putDetail(path, detail.copy(setups = setups))
 }
 
 // ---- Sessions and laps ----------------------------------------------------

@@ -95,6 +95,8 @@ import app.trackevolution.screens.TrackModel
 import app.trackevolution.screens.TrackScreen
 import app.trackevolution.screens.VehicleModel
 import app.trackevolution.screens.VehicleScreen
+import app.trackevolution.screens.VehicleSetupFormModel
+import app.trackevolution.screens.VehicleSetupFormScreen
 import app.trackevolution.ui.LocalLayoutMetrics
 import app.trackevolution.ui.PageColumn
 import app.trackevolution.ui.PaneWidth
@@ -315,6 +317,7 @@ fun AppNavHost(
                     canUseSetups = !owner.readOnly && Entitlement.canUseSetups(entitlement),
                     aiCoach = aiCoachFor(owner),
                     offline = offline,
+                    onOpenCar = { id -> nav.navigate(Route.Vehicle(id)) },
                     onOpenSetup = { day, startFrom ->
                         nav.navigate(
                             Route.SetupForm(
@@ -864,7 +867,27 @@ fun AppNavHost(
                     // A new event lives in the Events tab too.
                     onAddEvent = { car -> nav.go(Route.EventForm(presetCar = car)) },
                     onDeleted = { nav.popBackStack(Route.Garage, inclusive = false) },
+                    // The car's setup (NS-61): a destination in this graph, never a dialog.
+                    onOpenSetup = { date -> nav.navigate(Route.VehicleSetup(route.id, date)) },
                 )
+            }
+
+            // One entry of the car's dated setup. The units are read once, at
+            // construction: the draft holds typed text.
+            pageComposable<Route.VehicleSetup> { entry ->
+                val route = entry.toRoute<Route.VehicleSetup>()
+                val units = LocalUnitSystem.current
+                val model = rememberScreenModel { scope, handle ->
+                    VehicleSetupFormModel(
+                        scope = scope,
+                        api = api,
+                        vehicleId = route.vehicleId,
+                        date = route.date,
+                        units = units,
+                        saved = handle,
+                    )
+                }
+                VehicleSetupFormScreen(model = model, onDone = { nav.popBackStack() })
             }
         }
     }

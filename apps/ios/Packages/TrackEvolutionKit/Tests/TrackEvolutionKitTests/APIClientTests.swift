@@ -378,6 +378,36 @@ struct APIClientTests {
         #expect(seen.last?.url?.absoluteString == "https://example.test/api/events/4/setups/2")
     }
 
+    @Test func theCarsSetupIsPrefilledPutAndDeletedByDate() async throws {
+        let seen = Recorder()
+        let api = client { request in
+            seen.record(request)
+            let golden = switch request.httpMethod {
+            case "GET": "vehicle-setups-prefill"
+            case "DELETE": "vehicle-setup-delete"
+            default: "vehicle-setup-upsert"
+            }
+            return (200, try Goldens.body(golden))
+        }
+        let prefill = try await api.vehicleSetupPrefill(vehicleId: 3)
+        #expect(seen.last?.url?.absoluteString == "https://example.test/api/vehicles/3/setups/prefill")
+        #expect(prefill?.camber == AxleValues(f: -3.5, r: -2.1))
+
+        var sheet = SetupSheet()
+        sheet.camber = AxleValues(f: -3.2, r: -2.1)
+        try await api.putVehicleSetup(vehicleId: 3, date: "2026-04-12", sheet, note: "Alignment")
+        #expect(seen.last?.httpMethod == "PUT")
+        #expect(seen.last?.url?.absoluteString == "https://example.test/api/vehicles/3/setups/2026-04-12")
+        let body = try #require(seen.lastBody)
+        let json = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(json["note"] as? String == "Alignment")
+        #expect((json["data"] as? [String: Any])?.keys.sorted() == ["camber"])
+
+        try await api.deleteVehicleSetup(vehicleId: 3, date: "2026-04-12")
+        #expect(seen.last?.httpMethod == "DELETE")
+        #expect(seen.last?.url?.absoluteString == "https://example.test/api/vehicles/3/setups/2026-04-12")
+    }
+
     @Test func recordedLapsAreSentAsMilliseconds() async throws {
         let seen = Recorder()
         let api = client { request in

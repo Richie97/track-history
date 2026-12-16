@@ -97,3 +97,13 @@ public data class VehicleSetup(
 public data class SetupPrefill(
     val data: SetupSheet? = null,
 )
+
+/**
+ * `PUT /api/vehicles/:id/setups/:date` body (NS-61): the sheet and its optional
+ * note. The server keeps only the baseline keys of [data].
+ */
+@Serializable
+internal data class VehicleSetupBody(
+    val data: SetupSheet,
+    val note: String? = null,
+)

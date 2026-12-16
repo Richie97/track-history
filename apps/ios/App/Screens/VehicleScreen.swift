@@ -106,6 +106,11 @@ struct VehicleScreen: View {
         }
         .navigationTitle(model?.vehicle?.name ?? "Garage")
         .navigationBarTitleDisplayMode(.inline)
+        // Back from the car's setup form (NS-61), which wrote to this car: read
+        // it again. The first appearance has no model yet and is `.task`'s.
+        .onAppear {
+            if let model, model.state == .ready, !owner.isReadOnly { Task { await model.load() } }
+        }
         .task {
             if model == nil {
                 let model = VehicleModel(
@@ -479,6 +484,8 @@ struct VehicleScreen: View {
     /// The consumables — everything the Pro `GET /api/garage` carries.
     @ViewBuilder
     private func proSection(_ model: VehicleModel) -> some View {
+            carSetupSection(model)
+
             TESectionHeader("On the car")
             Text("Wear accrues from this car's events while a part is equipped. Log a measurement and the projection goes from estimated to measured.")
                 .teStyle(.xs)
@@ -514,6 +521,75 @@ struct VehicleScreen: View {
                     retiredCard(part)
                 }
             }
+    }
+
+    // MARK: - The car's setup (NS-61)
+
+    /// The car's dated baseline, newest first: what a new event on this car
+    /// starts from, each entry marked against the one before so the list reads
+    /// as the car's change log. Edited on a pushed page, never a sheet.
+    @ViewBuilder
+    private func carSetupSection(_ model: VehicleModel) -> some View {
+        let entries = model.garageVehicle?.setups ?? []
+        TESectionHeader("Setup")
+        Text("The setup the car leaves the garage with. Update it when you change the car — an alignment, new damper settings — and every event from that date starts from it.")
+            .teStyle(.xs)
+            .foregroundStyle(Color(.textFaint))
+        Button(entries.isEmpty ? "Add the car's setup" : "Update setup") {
+            router.push(.vehicleSetup(vehicleId: vehicleId, date: nil))
+        }
+        .buttonStyle(TEButtonStyle(kind: .accent))
+        .accessibilityIdentifier("carSetupNew")
+        if entries.isEmpty {
+            TEEmpty("No setup saved for this car yet — cold pressures, alignment, dampers and sway bars.")
+        } else {
+            if entries.count > 1 {
+                Text("Values marked • changed from the entry before.")
+                    .teStyle(.xs)
+                    .foregroundStyle(Color(.textFaint))
+            }
+            ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                carSetupEntry(entry, older: index + 1 < entries.count ? entries[index + 1] : nil)
+            }
+        }
+    }
+
+    private func carSetupEntry(_ entry: VehicleSetup, older: VehicleSetup?) -> some View {
+        let changed = SetupNotebook.changedKeys(entry.data, previous: older?.data)
+        return TECard {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("From \(EventDates.fmtDate(entry.effectiveOn))")
+                        .teStyle(.bodyStrong)
+                        .foregroundStyle(Color(.textStrong))
+                    if let note = entry.note, !note.isEmpty {
+                        Text(note)
+                            .teStyle(.xs)
+                            .foregroundStyle(Color(.textMuted))
+                    }
+                    Spacer()
+                    // `.plain`: the page is one scroll of cards, and a default
+                    // button takes its whole row as its hit area.
+                    Button { router.push(.vehicleSetup(vehicleId: vehicleId, date: entry.effectiveOn)) } label: {
+                        Text("Edit").contentShape(Rectangle().inset(by: -10))
+                    }
+                    .buttonStyle(.plain)
+                    .teStyle(.sm)
+                    .foregroundStyle(Color(.accentInk))
+                    .accessibilityIdentifier("carSetupEdit-\(entry.effectiveOn)")
+                }
+                ForEach(Garage.BASELINE_FIELDS) { field in
+                    let keys = Garage.flatKeys(field).filter { Garage.sheetValue(entry.data, $0) != nil }
+                    if !keys.isEmpty {
+                        SetupValueLine(
+                            label: field.label, keys: keys, sheet: entry.data, previous: older?.data,
+                            changed: changed, units: units
+                        )
+                    }
+                }
+            }
+        }
+        .accessibilityIdentifier("carSetup-\(entry.effectiveOn)")
     }
 
     // MARK: - A part in service

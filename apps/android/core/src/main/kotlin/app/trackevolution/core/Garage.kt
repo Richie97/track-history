@@ -11,6 +11,7 @@ import app.trackevolution.core.model.Setup
 import app.trackevolution.core.model.SetupSheet
 import app.trackevolution.core.model.UnitSystem
 import app.trackevolution.core.model.VehicleOdometer
+import app.trackevolution.core.model.VehicleSetup
 import app.trackevolution.core.model.WearEstimate
 
 /**
@@ -919,6 +920,151 @@ public object Garage {
      */
     public fun previousSheet(setups: List<Setup>?, day: Int): SetupSheet? =
         setups.orEmpty().filter { it.day < day }.maxByOrNull { it.day }?.data
+
+    // ---- The car's setup and what a day inherits (NS-61) --------------------
+    //
+    // A day's sheet is the car's baseline active on the event's date, plus the
+    // day's own override, carried forward day to day. The server resolves it and
+    // sends complete sheets; a phone needs the arithmetic for its offline
+    // mirrors. Names are the JS's (`public/js/garage.js`), pinned by the
+    // `inherit` block of `contracts/logic/setups.json`. Sheets are typed here
+    // where the JS indexes a plain object, so every walk goes through the flat
+    // keys of `SETUP_FIELDS`.
+
+    /** What lives on the car: the things set in the garage and left alone. */
+    public val BASELINE_KEYS: List<String> =
+        listOf("tp_cold", "camber", "toe", "caster", "rebound", "compression", "sway")
+
+    /**
+     * What a day hands to the next: the baseline keys plus what is bolted on.
+     * Hot pressures, fuel and notes are that day's readings and never carry.
+     */
+    public val CARRY_KEYS: List<String> =
+        BASELINE_KEYS + listOf("tires_id", "tires_f_id", "tires_r_id", "pads_f_id", "pads_r_id")
+
+    /** The form fields a car's baseline offers — [SETUP_FIELDS] narrowed to its keys. */
+    public val BASELINE_FIELDS: List<SetupField> = SETUP_FIELDS.filter { it.key in BASELINE_KEYS }
+
+    /** Every flat key a sheet can hold, in spec order: numbers, then part refs. */
+    private val allFlatKeys: List<String> by lazy {
+        SETUP_FIELDS.flatMap { flatKeys(it) } + PART_REFS.map { it.key }
+    }
+
+    /** A sheet with nothing in it reads as null, as the JS's empty object does. */
+    private fun SetupSheet.orNull(): SetupSheet? = if (this == SetupSheet()) null else this
+
+    private fun pickKeys(sheet: SetupSheet?, keys: List<String>): SetupSheet? {
+        if (sheet == null) return null
+        var out = SetupSheet()
+        for (key in allFlatKeys) {
+            if (key.substringBefore('.') !in keys) continue
+            sheetValue(sheet, key)?.let { out = withSheetValue(out, key, it) }
+        }
+        return out.orNull()
+    }
+
+    /** The part of a sheet a car's baseline keeps, or null when nothing is left. */
+    public fun baselineSheet(sheet: SetupSheet?): SetupSheet? = pickKeys(sheet, BASELINE_KEYS)
+
+    /** The part of a day's sheet the next day starts from. */
+    public fun carrySetup(sheet: SetupSheet?): SetupSheet? = pickKeys(sheet, CARRY_KEYS)
+
+    /** The baseline in force on a date: the latest entry at or before it. */
+    public fun activeBaseline(baselines: List<VehicleSetup>?, date: String): VehicleSetup? {
+        var best: VehicleSetup? = null
+        for (b in baselines.orEmpty()) {
+            if (b.effectiveOn <= date && (best == null || b.effectiveOn > best.effectiveOn)) best = b
+        }
+        return best
+    }
+
+    /**
+     * [over] laid on [base], value by value: a group merges per corner / axle,
+     * so overriding the front camber keeps the inherited rear.
+     */
+    public fun mergeSetup(base: SetupSheet?, over: SetupSheet?): SetupSheet? {
+        var out = base ?: SetupSheet()
+        if (over != null) {
+            for (key in allFlatKeys) sheetValue(over, key)?.let { out = withSheetValue(out, key, it) }
+            over.notes?.let { out = out.copy(notes = it) }
+        }
+        return out.orNull()
+    }
+
+    /**
+     * What [sheet] says that [carried] does not already: the stored override. A
+     * value equal to the inherited one is dropped, so it keeps following the car.
+     * A value the sheet leaves out is inherited too — a blank cannot override.
+     */
+    public fun overrideOf(sheet: SetupSheet?, carried: SetupSheet?): SetupSheet? {
+        if (sheet == null) return null
+        var out = SetupSheet()
+        for (key in allFlatKeys) {
+            val v = sheetValue(sheet, key) ?: continue
+            if (sheetValue(carried, key) != v) out = withSheetValue(out, key, v)
+        }
+        sheet.notes?.let { if (it != carried?.notes) out = out.copy(notes = it) }
+        return out.orNull()
+    }
+
+    /**
+     * Every day's complete sheet. [baseline] is the car's sheet active on the
+     * event's date (or null), [rows] the stored overrides (`Setup.data` is the
+     * override; `inherited` is ignored), [days] the event's length. A day with
+     * no override of its own is `inherited`; a day with nothing to show is left
+     * out.
+     */
+    public fun resolveSetups(baseline: SetupSheet?, rows: List<Setup>?, days: Double): List<Setup> {
+        val own = rows.orEmpty().associate { it.day to it.data }
+        val want = if (days.isFinite()) kotlin.math.ceil(days).toInt() else 1
+        val span = minOf(14, maxOf(1, want, own.keys.maxOrNull() ?: 1))
+        val out = mutableListOf<Setup>()
+        var carried = baselineSheet(baseline)
+        for (day in 1..span) {
+            val data = mergeSetup(carried, own[day]) ?: continue
+            out += Setup(day = day, data = data, inherited = day !in own)
+            carried = carrySetup(data)
+        }
+        return out
+    }
+
+    /**
+     * What a day starts from before its own override: the day before's carry,
+     * or the baseline on day 1.
+     */
+    public fun carriedInto(baseline: SetupSheet?, rows: List<Setup>?, day: Int): SetupSheet? {
+        if (day <= 1) return baselineSheet(baseline)
+        val earlier = rows.orEmpty().filter { it.day < day }
+        val prev = resolveSetups(baseline, earlier, (day - 1).toDouble()).lastOrNull()
+        return if (prev != null) carrySetup(prev.data) else baselineSheet(baseline)
+    }
+
+    /**
+     * The offline mirror of a setup write on a cached event detail: [setups] is
+     * the detail's resolved list, [sheet] the PUT body (the complete sheet), or
+     * null for a DELETE. The cache holds resolved sheets, not the stored
+     * overrides, so a day with its own sheet stands in for its override in full
+     * — exact for what the driver sees, and the next online read replaces it.
+     */
+    public fun mirrorSetupWrite(
+        setups: List<Setup>?,
+        baseline: SetupSheet?,
+        days: Double,
+        day: Int,
+        sheet: SetupSheet?,
+    ): List<Setup> {
+        val own = setups.orEmpty().filter { !it.inherited && it.day != day }.toMutableList()
+        if (sheet != null) own += Setup(day = day, data = sheet)
+        return resolveSetups(baseline, own, days)
+    }
+
+    /**
+     * What a day's sheet is marked against on the event page: the day before, or
+     * on day 1 the car's baseline — so the marks read "what I changed at the
+     * track".
+     */
+    public fun comparisonSheet(setups: List<Setup>?, baseline: SetupSheet?, day: Int): SetupSheet? =
+        previousSheet(setups, day) ?: baseline
 }
 
 /**

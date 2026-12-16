@@ -102,12 +102,11 @@ cache holds resolved sheets, so a day's own sheet stands in for its override).
   response is resolved, a phone already shows inherited sheets as ordinary
   ones and saves them correctly.
 
-### 2. iOS and 3. Android (not built)
+### 2. iOS and 3. Android (built)
 
-- Port the resolver to the Kit and `:core` under the same names, against the
-  fixture's `inherit` block, and use `mirrorSetupWrite`'s rule in both
-  `OfflinePatch`es. Until then a phone's offline edit patches only the edited
-  day; the next online read corrects the days after it.
+- The resolver is ported to the Kit and `:core` under the same names, against
+  the fixture's `inherit` block, and `mirrorSetupWrite`'s rule is used in both
+  `OfflinePatch`es, so an offline edit reaches the inherited days after it.
 - The car's setup on the vehicle screen: the entries, and a pushed form
   (NS-40's rule: never a sheet or dialog).
 - The notebook card: mark an inherited day, name the baseline, and word the
@@ -115,6 +114,22 @@ cache holds resolved sheets, so a day's own sheet stands in for its override).
 - The pressure loop's *next day* button: pass `nextDaySheet` a null next
   sheet when the next day is inherited, as the web does. An inherited day has
   no notes of its own, and the *next time* line rides in today's.
+
+### As built — tickets 2 and 3
+
+- **Where the entry form lives.** A pushed page on both phones (iOS
+  `Route.vehicleSetup`, Android `Route.VehicleSetup` in the Garage graph), as
+  NS-40's rule has it. Its draft is the typed text, held like the day form's.
+- **Dates.** iOS uses a date picker; Android a `yyyy-mm-dd` text field, as its
+  other forms do, validated before the write.
+- **Offline.** Baseline writes are live-only on both phones, like every garage
+  write. The Setup section is inside the Pro half of the car page, so a free
+  account sees the garage's locked panel and not a second one.
+- **Return from a pushed form.** Both phones' event and car pages re-read on
+  arrival. Android's event page previously loaded only once.
+- **Not run.** The UI tests (`CoreScreensUITests`, `GarageUITests`) and a
+  device pass were not run for this change; the Kit, `:core`, the iOS app
+  target and the Android app target's unit tests were.
 
 ## Docs owed
 
@@ -136,5 +151,5 @@ cache holds resolved sheets, so a day's own sheet stands in for its override).
 - [x] A free account gets a 402 from the three new routes; another user's car
       is a 404.
 - [x] A coach sees no sheet and no baseline.
-- [ ] iOS: the car's setup on the vehicle screen, inherited days on the card.
-- [ ] Android: the same.
+- [x] iOS: the car's setup on the vehicle screen, inherited days on the card.
+- [x] Android: the same.
