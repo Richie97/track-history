@@ -161,7 +161,13 @@ describe("what a token can't reach", () => {
       ["POST", "/me/tokens"],
       ["GET", "/export/json"],
       ["GET", "/coaching"],
-      ["GET", "/vehicles"],
+      ["PUT", "/vehicles/1"],
+      ["DELETE", "/vehicles/1"],
+      ["GET", "/garage"],
+      ["POST", "/vehicles/1/parts"],
+      ["GET", "/clips/1/url"],
+      ["GET", "/clips/1/download"],
+      ["DELETE", "/clips/1"],
       ["POST", "/billing/stripe/checkout"],
       ["POST", "/ai/coach"],
     ]) {
@@ -193,6 +199,91 @@ describe("what a token can't reach", () => {
     expect(mcp.status).toBe(401);
     const { token: mcpToken } = await mcpTokenFor(id);
     expect((await withToken(mcpToken, "POST", "/events", { track_name: "X", start_date: "2026-01-01" })).status).toBe(401);
+  });
+});
+
+// A clip part is raw bytes, not JSON.
+async function putPartWithToken(token: string, clipId: number, n: number, size: number) {
+  const res = await SELF.fetch(`https://example.com/api/clips/${clipId}/parts/${n}`, {
+    method: "PUT",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/octet-stream" },
+    body: Uint8Array.from({ length: size }, (_, i) => i & 0xff),
+  });
+  return { status: res.status, body: (await res.json().catch(() => null)) as any };
+}
+
+describe("a paired device's garage cars", () => {
+  it("lists the garage, adds a car, and claims the events sent under another spelling", async () => {
+    const { api } = await signedInUser();
+    const { token } = await mintToken(api, "Garmin Catalyst");
+    const created = await api("POST", "/vehicles", { name: "Corvette Z06" });
+    expect(created.status).toBe(201);
+
+    const list = await withToken(token, "GET", "/vehicles");
+    expect(list.status).toBe(200);
+    expect(list.body.map((v: any) => v.name)).toEqual(["Corvette Z06"]);
+
+    // An event sent under the device's own spelling isn't linked…
+    const ev = await withToken(token, "POST", "/events", {
+      track_name: "Road Atlanta", start_date: "2026-05-02", car: "2018 Chevrolet Corvette Z06",
+    });
+    expect(ev.status).toBe(201);
+    const link = () => env.DB.prepare("SELECT vehicle_id, car FROM events WHERE id = ?").bind(ev.body.id)
+      .first<{ vehicle_id: number | null; car: string }>();
+    expect((await link())!.vehicle_id).toBeNull();
+    // …until the device claims it for the garage car.
+    const claim = await withToken(token, "POST", `/vehicles/${created.body.id}/claim`, { car: "2018 Chevrolet Corvette Z06" });
+    expect(claim.status).toBe(200);
+    expect(await link()).toEqual({ vehicle_id: created.body.id, car: "Corvette Z06" });
+
+    // Adding a car by the events' name links them too.
+    const ev2 = await withToken(token, "POST", "/events", { track_name: "Road Atlanta", start_date: "2026-05-03", car: "2019 Mazda MX-5 Miata" });
+    const added = await withToken(token, "POST", "/vehicles", { name: "2019 Mazda MX-5 Miata" });
+    expect(added.status).toBe(201);
+    const row = await env.DB.prepare("SELECT vehicle_id FROM events WHERE id = ?").bind(ev2.body.id).first<{ vehicle_id: number }>();
+    expect(row!.vehicle_id).toBe(added.body.id);
+  });
+
+  it("can't claim for another user's car", async () => {
+    const owner = await signedInUser();
+    const car = await owner.api("POST", "/vehicles", { name: "Theirs" });
+    const { api } = await signedInUser();
+    const { token } = await mintToken(api);
+    expect((await withToken(token, "POST", `/vehicles/${car.body.id}/claim`, { car: "x" })).status).toBe(404);
+  });
+});
+
+describe("a paired device's lap videos", () => {
+  it("creates, uploads and completes a best-lap clip", async () => {
+    const { api } = await signedInProUser();
+    const { token } = await mintToken(api, "Garmin Catalyst");
+    const eventId = await createEvent(api);
+    const s = await withToken(token, "POST", `/events/${eventId}/sessions`, { laps: [104_500, 101_234, 102_000] });
+    // Over the mount's 1 MiB cap for any other body, so this also proves the part cap.
+    const size = 1024 * 1024 + 4096;
+    const created = await withToken(token, "POST", `/sessions/${s.body.id}/clip`, {
+      time_ms: 101_234, lap_num: 2, size_bytes: size, duration_ms: 108_234, lap_offset_ms: 3_000,
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.parts).toBe(1);
+    expect((await putPartWithToken(token, created.body.clip_id, 1, size)).status).toBe(200);
+    const done = await withToken(token, "POST", `/clips/${created.body.clip_id}/complete`);
+    expect(done.status).toBe(200);
+    expect(done.body).toEqual({ id: created.body.clip_id, duration_ms: 108_234, lap_offset_ms: 3_000, size_bytes: size });
+    const laps = (await api("GET", `/events/${eventId}`)).body.sessions[0].laps;
+    expect(laps.map((l: any) => l.clip?.id ?? null)).toEqual([null, created.body.clip_id, null]);
+  });
+
+  it("is Pro, as in the app: a free account's create is a 402", async () => {
+    const { api } = await signedInUser();
+    const { token } = await mintToken(api);
+    const eventId = await createEvent(api);
+    const s = await withToken(token, "POST", `/events/${eventId}/sessions`, { laps: [101_234] });
+    const res = await withToken(token, "POST", `/sessions/${s.body.id}/clip`, {
+      time_ms: 101_234, size_bytes: 100, duration_ms: 108_234, lap_offset_ms: 3_000,
+    });
+    expect(res.status).toBe(402);
+    expect(res.body.error).toBe("pro required");
   });
 });
 

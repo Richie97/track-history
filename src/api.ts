@@ -22,8 +22,10 @@ import { requireApiToken } from "./middleware";
 import { bodyLimit } from "hono/body-limit";
 import { API_TOKEN_SCOPE, MAX_TOKEN_BODY_BYTES, MAX_TOKEN_LAPS } from "./lib/apiTokens";
 import { MAX_SAMPLES_BODY_BYTES } from "./lib/samples";
+import { CLIP_PART_BYTES } from "./lib/clips";
 
 const SAMPLES_PATH = /^\/api\/events\/[^/]+\/sessions\/telemetry$/;
+const CLIP_PART_PATH = /^\/api\/clips\/[^/]+\/parts\/[^/]+$/;
 
 // The authed /api surface, built around whichever middleware says who the
 // caller is. index.ts mounts it behind requireSession; the MCP tools
@@ -44,6 +46,22 @@ export function apiApp(auth: MiddlewareHandler<AppContext>) {
 // same handlers the web calls, so a script writes exactly what the app would.
 export const TOKEN_ROUTERS = [tracks, events, sessions];
 
+// …and these few routes of two other routers, picked by method and path: what
+// a paired device (an in-car logger like the Garmin Catalyst) needs to put its
+// events on a garage car and to save a best-lap video. The rest of those
+// routers — the Pro garage (parts, setups, wear), editing or deleting a car,
+// playing, downloading or deleting a clip — stays a 403 to a token. The
+// handlers are taken from the routers' own route table, so each keeps its
+// middleware: the clip create is Pro (402) exactly as it is in the app.
+export const TOKEN_EXTRA_ROUTES: readonly { router: Hono<AppContext>; method: string; path: string }[] = [
+  { router: vehicles, method: "GET", path: "/vehicles" },
+  { router: vehicles, method: "POST", path: "/vehicles" },
+  { router: vehicles, method: "POST", path: "/vehicles/:id/claim" },
+  { router: clips, method: "POST", path: "/sessions/:id/clip" },
+  { router: clips, method: "PUT", path: "/clips/:id/parts/:n" },
+  { router: clips, method: "POST", path: "/clips/:id/complete" },
+];
+
 // The token mount: /api again, but behind requireApiToken and holding only
 // TOKEN_ROUTERS. index.ts hands it every /api request whose bearer is a `te_pat_`
 // token, so a token never meets requireSession and a session never meets this.
@@ -52,15 +70,18 @@ export const TOKEN_ROUTERS = [tracks, events, sessions];
 export function tokenApiApp() {
   const api = new Hono<AppContext>().basePath("/api");
   api.use("*", requireApiToken);
-  // 1 MiB a request, except raw telemetry samples (lib/samples.ts), which are
-  // the one body that is big by nature.
+  // 1 MiB a request, except raw telemetry samples (lib/samples.ts) and clip
+  // parts (CLIP_PART_BYTES), the bodies that are big by nature.
   const limit = (maxSize: number) =>
     bodyLimit({ maxSize, onError: (c) => c.json({ error: `request body over ${maxSize / 1024 / 1024} MiB` }, 413) });
   const bodyCap = limit(MAX_TOKEN_BODY_BYTES);
   const samplesCap = limit(MAX_SAMPLES_BODY_BYTES);
-  api.use("*", (c, next) =>
-    (c.req.method === "POST" && SAMPLES_PATH.test(c.req.path) ? samplesCap : bodyCap)(c, next)
-  );
+  const partCap = limit(CLIP_PART_BYTES);
+  api.use("*", (c, next) => {
+    if (c.req.method === "POST" && SAMPLES_PATH.test(c.req.path)) return samplesCap(c, next);
+    if (c.req.method === "PUT" && CLIP_PART_PATH.test(c.req.path)) return partCap(c, next);
+    return bodyCap(c, next);
+  });
   // At most MAX_TOKEN_LAPS laps a request, so one call can't add tens of
   // thousands of rows. Hono caches the parsed body, so the route reads it again
   // for free; a body that isn't JSON falls through to the route's own 400.
@@ -73,6 +94,13 @@ export function tokenApiApp() {
   api.post("/events/:id/sessions", capLaps);
   api.post("/sessions/:id/laps", capLaps);
   for (const routes of TOKEN_ROUTERS) api.route("/", routes);
+  for (const extra of TOKEN_EXTRA_ROUTES) {
+    const handlers = extra.router.routes
+      .filter((r) => r.method === extra.method && r.path === extra.path)
+      .map((r) => r.handler);
+    if (!handlers.length) throw new Error(`token route ${extra.method} ${extra.path} isn't on its router`);
+    api.on(extra.method, extra.path, ...(handlers as [MiddlewareHandler<AppContext>]));
+  }
   api.notFound((c) => c.json({ error: `API tokens reach only ${API_TOKEN_SCOPE}` }, 403));
   // A script's malformed body is its mistake, not a server error: the routes
   // read JSON without a catch, which would otherwise surface as a bare 500.
