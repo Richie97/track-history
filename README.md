@@ -2403,6 +2403,12 @@ configure on deploy beyond applying migration `0044`.
   `laps`), `POST /api/sessions/:id/laps`, `PUT`/`DELETE` on events and sessions,
   `DELETE /api/laps/:id`, and the `GET`s on tracks and events. Same handlers,
   ownership scoping and Pro rules as the web; a malformed JSON body is a `400`.
+  For a paired device that also owns the car and the video (an in-car logger
+  such as the Garmin Catalyst), six routes of two other routers too
+  (`TOKEN_EXTRA_ROUTES`): `GET` / `POST /api/vehicles` and `POST
+  /api/vehicles/:id/claim`, to put its events on a garage car, and the clip
+  upload (`POST /api/sessions/:id/clip`, `PUT /api/clips/:id/parts/:n`, `POST
+  /api/clips/:id/complete`), whose create stays Pro.
 
   ```sh
   curl https://trackevolution.app/api/events \
@@ -2411,8 +2417,10 @@ configure on deploy beyond applying migration `0044`.
   ```
 - **What it can't reach**: a `te_pat_` bearer is routed in `src/index.ts` to
   its own mount (`tokenApiApp` in `src/api.ts`) holding only `TOKEN_ROUTERS`
-  (tracks, events, sessions) behind `requireApiToken`. Every other `/api` path —
-  `/me`, the token routes themselves, billing, coaching, exports, the AI Coach —
+  (tracks, events, sessions) and `TOKEN_EXTRA_ROUTES` behind `requireApiToken`.
+  Every other `/api` path — `/me`, the token routes themselves, billing,
+  coaching, exports, the AI Coach, the Pro garage (parts, setups, wear),
+  editing or deleting a car, and playing, downloading or deleting a clip —
   answers `403`. Tokens live in `api_tokens`, not `auth_sessions`, stored
   SHA-256-hashed, so `requireSession` never accepts one and a session is never a
   token. `last_used_at` is refreshed at most hourly.
@@ -2420,7 +2428,8 @@ configure on deploy beyond applying migration `0044`.
   requests a minute per account across its tokens (the `API_TOKEN` rate-limit
   binding in `wrangler.jsonc`, `429` with `Retry-After: 60`; a fork without the
   binding runs unlimited), bodies up to 1 MiB (`413`), and at most 1,000 laps
-  in one `POST` (`400`). The one exception is raw telemetry, below: 16 MiB.
+  in one `POST` (`400`). The exceptions are raw telemetry, below: 16 MiB, and a
+  clip part: `CLIP_PART_BYTES`, 50 MiB.
 
 - **Raw telemetry** (`POST /api/events/:id/sessions/telemetry`,
   `src/lib/samples.ts`): a session from what a logger recorded — columns of

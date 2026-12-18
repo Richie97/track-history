@@ -22,8 +22,11 @@ export const TOKEN_TOUCH_MS = 60 * 60 * 1000;
 export const MAX_TOKEN_BODY_BYTES = 1024 * 1024;
 export const MAX_TOKEN_LAPS = 1000;
 
-// What the token mount reaches. Everything else answers 403 to a token.
-export const API_TOKEN_SCOPE = "tracks, events, sessions and laps";
+// What the token mount reaches: the logbook (TOKEN_ROUTERS in api.ts) in full,
+// plus listing and adding garage cars and uploading lap videos
+// (TOKEN_EXTRA_ROUTES). Everything else answers 403 to a token.
+export const API_TOKEN_LOGBOOK = "tracks, events, sessions and laps";
+export const API_TOKEN_SCOPE = `${API_TOKEN_LOGBOOK}, plus listing and adding garage cars and uploading lap videos`;
 
 export function isApiToken(token: string | null | undefined): token is string {
   return typeof token === "string" && token.startsWith(API_TOKEN_PREFIX);

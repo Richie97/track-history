@@ -30,7 +30,7 @@ import {
   sanitizeDeviceClientId,
 } from "../lib/device";
 import { MAX_API_TOKENS, mintApiToken } from "../lib/apiTokens";
-import { API_TOKEN_SCOPE } from "../lib/apiTokens";
+import { API_TOKEN_LOGBOOK } from "../lib/apiTokens";
 import { RATE_LIMIT_RETRY_AFTER_S, withinLimit } from "../lib/ratelimit";
 import { esc, page } from "../lib/oauthPage";
 import { appleConfig } from "./auth";
@@ -234,10 +234,12 @@ ${apple}
 <p><strong>Only continue if this code is on a device in front of you.</strong> If someone sent you this code or this link, cancel.</p>
 <p><strong>${name}</strong> will be able to:</p>
 <ul class="consent-list">
-<li>add, change and delete ${esc(API_TOKEN_SCOPE)}</li>
-<li>read your ${esc(API_TOKEN_SCOPE)}</li>
+<li>add, change and delete ${esc(API_TOKEN_LOGBOOK)}</li>
+<li>read your ${esc(API_TOKEN_LOGBOOK)}</li>
+<li>see the cars in your garage, add one, and put events on it</li>
+<li>save a lap's video (with Pro)</li>
 </ul>
-<p>Nothing else: not your account, garage, coaches, share links or exports.</p>
+<p>Nothing else: not your account, your garage's parts and setups, coaches, share links or exports, and it can't play or delete your videos.</p>
 <form method="post" action="/device" class="consent-form">
 <input type="hidden" name="code" value="${shown}" />
 <input type="hidden" name="csrf" value="${csrf}" />

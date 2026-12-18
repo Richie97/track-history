@@ -244,11 +244,11 @@
       <tbody>
         <tr><td><code>400</code></td><td>Something in the body is missing or out of range, or the body isn't JSON.</td></tr>
         <tr><td><code>401</code></td><td>No token, a mistyped one, or one that was revoked.</td></tr>
-        <tr><td><code>402</code></td><td>That read needs Pro (<code>{ "error": "pro required" }</code>). Adding and editing never does.</td></tr>
+        <tr><td><code>402</code></td><td>That needs Pro (<code>{ "error": "pro required" }</code>). Adding and editing never does, except <a href="#videos">saving a lap video</a>.</td></tr>
         <tr><td><code>403</code></td><td>A token can't reach that path. See <a href="#scope">what a token reaches</a>.</td></tr>
         <tr><td><code>404</code></td><td>No such event, session, lap or track in your logbook.</td></tr>
-        <tr><td><code>409</code></td><td>A conflict: a track name you already use, or a track that still has events.</td></tr>
-        <tr><td><code>413</code></td><td>The request body is over 1 MiB (16 MiB for <a href="#sessions-telemetry">telemetry</a>).</td></tr>
+        <tr><td><code>409</code></td><td>A conflict: a track or garage car name you already use, a track that still has events, or a lap that already has a video.</td></tr>
+        <tr><td><code>413</code></td><td>The request body is over 1 MiB (16 MiB for <a href="#sessions-telemetry">telemetry</a>, 50 MiB for a <a href="#videos">video part</a>).</td></tr>
         <tr><td><code>422</code></td><td>Telemetry whose laps couldn't be timed. The message says why.</td></tr>
         <tr><td><code>429</code></td><td>Too many requests. Wait for the <code>Retry-After</code> header's seconds (60), then carry on.</td></tr>
       </tbody>
@@ -262,7 +262,8 @@
       <li>At most 1,000 laps in one request. Split a longer list across
         <a href="#laps-create">more requests</a>.</li>
       <li>Request bodies up to 1 MiB, or 16 MiB and 100,000 samples when
-        <a href="#sessions-telemetry">sending telemetry</a>.</li>
+        <a href="#sessions-telemetry">sending telemetry</a>, or 50 MiB for one
+        part of a <a href="#videos">lap video</a>.</li>
     </ul>
 
     <h2 id="quickstart">A track day in three requests</h2>
@@ -513,13 +514,65 @@ session = requests.post(f"{API}/events/41/sessions/telemetry", headers=auth, jso
         otherwise <code>409</code>.</li>
     </ul>
 
+    <h2 id="garage">Garage cars</h2>
+    <p>
+      An event is linked to a car in your <a href="./garage.html">garage</a>
+      when its <code>car</code> is that car's name (any capitalization), and
+      that's what counts the day toward the car's tires, pads and fluids. A
+      device that knows the car by another name, like
+      <code>2018 Chevrolet Corvette Z06</code> for a garage's
+      <code>Corvette Z06</code>, can list the garage and send the garage's
+      name, or add its own.
+    </p>
+    <ul>
+      <li><code>GET /api/vehicles</code>: your cars, each with <code>id</code>,
+        <code>name</code>, <code>is_default</code> and <code>notes</code>.</li>
+      <li><code>POST /api/vehicles</code> with <code>name</code>: adds a car,
+        and links the events already named exactly that. <code>409</code> when
+        you already have a car by that name.</li>
+      <li><code>POST /api/vehicles/{id}/claim</code> with <code>car</code>:
+        links the events named <code>car</code> that aren't linked to a car yet
+        to this one, and renames them to it, so
+        <code>{ "car": "2018 Chevrolet Corvette Z06" }</code> moves those
+        events onto <code>Corvette Z06</code>.</li>
+    </ul>
+
+    <h2 id="videos">Lap videos</h2>
+    <p>
+      With Pro, a session's lap can carry a video clip, which the app plays in
+      step with the lap's charts. A device that recorded the video can save it:
+      the lap plus a few seconds either side, as an MP4 (H.264 plays
+      everywhere). Uploads go in parts, so a dropped connection resumes rather
+      than starting over.
+    </p>
+    <ol>
+      <li><code>POST /api/sessions/{id}/clip</code> with <code>time_ms</code>
+        (the lap's time), optionally <code>lap_num</code> (its position in the
+        session, for two laps on the same time), <code>size_bytes</code>,
+        <code>duration_ms</code> (the clip's length) and
+        <code>lap_offset_ms</code> (where the lap starts in the clip). Answers
+        <code>{ clip_id, part_bytes, parts, uploaded }</code>. Asking again with
+        the same size answers the same clip and the parts it already has.
+        <code>402</code> without Pro, <code>409</code> when the lap already has a
+        video or your video storage is full.</li>
+      <li><code>PUT /api/clips/{clip_id}/parts/{n}</code> for each part from 1
+        to <code>parts</code>: the file's raw bytes, exactly
+        <code>part_bytes</code> (50 MiB) for every part but the last.</li>
+      <li><code>POST /api/clips/{clip_id}/complete</code>: the video is saved
+        and answers <code>{ id, duration_ms, lap_offset_ms, size_bytes }</code>.
+        <code>409</code> with <code>missing</code> lists parts still to send.</li>
+    </ol>
+
     <h2 id="scope">What a token reaches</h2>
     <p>
-      Your tracks, events, sessions and laps, and nothing else. It can't read or
-      change your account, your subscription, your garage, your coaches, your
-      share links or your exports, and it can't make more tokens. Any other
-      path answers <code>403</code>. A token reads what your account can: a
-      Pro-only read answers <code>402</code> on a free account.
+      Your tracks, events, sessions and laps; listing and adding
+      <a href="#garage">garage cars</a>; and saving
+      <a href="#videos">lap videos</a>. Nothing else. It can't read or change
+      your account, your subscription, your garage's parts and setups, your
+      coaches, your share links or your exports, can't play or delete your
+      videos, and can't make more tokens. Any other path answers
+      <code>403</code>. A token can do what your account can: a Pro-only
+      request answers <code>402</code> on a free account.
     </p>
     <p>
       Writes from a token are written straight away and show up in the app on
