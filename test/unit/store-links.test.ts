@@ -16,6 +16,10 @@ const UA = {
   windows:
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
   facebook: "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+  googlebotSmartphone:
+    "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+  bingbotMobile:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 7_0 like Mac OS X) AppleWebKit/537.51.1 (KHTML, like Gecko) Version/7.0 Mobile/11A465 Safari/9537.53 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)",
 };
 
 describe("storeFor", () => {
@@ -30,6 +34,10 @@ describe("storeFor", () => {
   it("offers both to desktops, scrapers and a missing header", () => {
     // A modern iPad reads as the Mac here; the page's script handles it.
     for (const ua of [UA.mac, UA.windows, UA.facebook, "", null, undefined]) expect(storeFor(ua)).toBeNull();
+  });
+
+  it("never redirects a search crawler, even one with a phone UA", () => {
+    for (const ua of [UA.googlebotSmartphone, UA.bingbotMobile]) expect(storeFor(ua), ua).toBeNull();
   });
 });
 

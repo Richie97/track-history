@@ -131,13 +131,16 @@ describe("GET /share/:slug (the HTML share page)", () => {
     expect(html).toContain('property="og:url" content="https://example.com/share/og-driver"');
     // …and its own canonical, not the shell's, which names the app's home.
     expect(html).toContain('<link rel="canonical" href="https://example.com/share/og-driver"');
+    // A live public page is the one shell response search may index.
+    expect(html).not.toContain('<meta name="robots" content="noindex"');
     // Still the real app shell — human visitors boot the SPA as before.
     expect(html).toContain('<script type="module" src="/app.js"></script>');
   });
 
-  it("serves the stock shell for unknown slugs (the SPA renders not-found)", async () => {
-    const { status, html } = await sharePage("no-such-driver");
-    expect(status).toBe(200);
+  it("serves the stock shell as a noindex 404 for unknown slugs (the SPA renders not-found)", async () => {
+    const { status, html, headers } = await sharePage("no-such-driver");
+    expect(status).toBe(404);
+    expect(headers.get("x-robots-tag")).toBe("noindex");
     expect(html).toContain("<title>Track Evolution — track-day logbook &amp; lap timer</title>");
     expect(html).toContain('content="Track Evolution"');
   });
@@ -254,11 +257,13 @@ describe("a shared Season Wrapped (NS-36)", () => {
     expect(html).toContain('<script type="module" src="/app.js"></script>');
   });
 
-  it("serves the stock shell for a year with nothing in it", async () => {
+  it("serves the stock shell as a 404 for a year with nothing in it", async () => {
     const { api } = await signedInUser();
     await createEvent(api, { start_date: past });
     await api("PUT", "/share", { slug: "wrapped-og-empty" });
-    const html = await (await SELF.fetch("https://example.com/share/wrapped-og-empty/wrapped/1999")).text();
+    const res = await SELF.fetch("https://example.com/share/wrapped-og-empty/wrapped/1999");
+    expect(res.status).toBe(404);
+    const html = await res.text();
     expect(html).toContain("<title>Track Evolution — track-day logbook &amp; lap timer</title>");
   });
 
