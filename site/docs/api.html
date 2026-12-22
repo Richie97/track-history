@@ -226,6 +226,11 @@
       when the device calls the car something your garage doesn't. You can
       change it later beside the device in Settings.
     </p>
+    <p>
+      A paired device's sessions also go into the event you already logged for
+      that track and weekend, rather than a new event of the device's own
+      (see <a href="#events-create"><code>POST /api/events</code></a>).
+    </p>
 
     <h2 id="basics">The basics</h2>
     <ul>
@@ -306,6 +311,15 @@ session = requests.post(f"{API}/events/{event['id']}/sessions", headers=auth, js
 
     <h3 id="events-create"><code>POST /api/events</code></h3>
     <p>Adds an event. Answers <code>201</code> with <code>{ "id": … }</code>.</p>
+    <p>
+      From a <a href="#pairing">paired device</a>, it first looks for an event
+      you already have at that track whose days cover <code>start_date</code>,
+      give or take a day. When there is one, nothing is added or changed: the
+      answer is <code>200</code> with <code>{ "id": …, "existing": true }</code>,
+      that event's id, so the device's sessions go into it. Several match: the
+      one on the device's car, then the one starting nearest the date. A token
+      made in Settings always adds a new event.
+    </p>
     <table>
       <thead><tr><th>Field</th><th>Type</th><th>Notes</th></tr></thead>
       <tbody>

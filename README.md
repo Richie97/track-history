@@ -2465,7 +2465,11 @@ configure on deploy beyond applying migration `0044`.
   only, paired tokens only). An event a paired device adds or edits whose `car`
   names no garage car is linked to that car and its `car` rewritten to the
   garage name; a matching `car` still wins, and a Settings token never falls
-  back. Both codes are stored hashed and live ten minutes; the daily sweep
+  back. A paired device's `POST /api/events` is also answered with the
+  driver's own event when one at that track covers `start_date` (± one day,
+  the importer's `DATE_SLACK_DAYS`): `200 { id, existing: true }`, nothing
+  written, preferring the event on the device's car, then the nearest start;
+  a Settings token always inserts. Both codes are stored hashed and live ten minutes; the daily sweep
   clears leftovers. Limits: `DEVICE_FLOW` (60 a minute per IP, starting and
   polling) and `DEVICE_VERIFY` (10 code lookups a minute per account), both in
   `wrangler.jsonc`. Discovery advertises `device_authorization_endpoint`.

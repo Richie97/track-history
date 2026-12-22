@@ -22,6 +22,7 @@ import { COST_FIELDS, isValidCostCents } from "../lib/costs";
 import { requireEntitlement } from "../middleware";
 import { isEntitled, stripProFields } from "../lib/entitlement";
 import { deviceVehicle } from "../lib/apiTokens";
+import { findEventForDevice } from "../lib/devicePlacement";
 
 export const events = new Hono<AppContext>();
 
@@ -94,6 +95,14 @@ events.post("/events", async (c) => {
     eventCar(c, c.get("userId"), body.car),
   ]);
   if (!trackId) return c.json({ error: "track required" }, 400);
+  // A paired device (NS-62) makes an event per day and track of its own; when
+  // the driver already has one there that covers the date, the device is
+  // answered that event and nothing is written, so the driver's club, notes,
+  // costs and car stay as they are. 200, not 201: nothing was created.
+  if (c.get("apiClientId")) {
+    const existing = await findEventForDevice(c.env.DB, c.get("userId"), trackId, body.start_date, vehicleId);
+    if (existing != null) return c.json({ id: existing, existing: true }, 200);
+  }
   const row = await c.env.DB.prepare(
     `INSERT INTO events (user_id, track_id, start_date, days, club, run_group, car, vehicle_id, notes,
                          conditions, temp_f, checklist, best_time_ms, track_hours,
