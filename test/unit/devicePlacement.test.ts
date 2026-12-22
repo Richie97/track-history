@@ -1,11 +1,16 @@
-// NS-62 ticket 2: the pure half of placing a paired device's event.
+// NS-62 tickets 2 and 3: the pure half of placing a paired device's event
+// and of recognising a session it has already sent.
 import { describe, expect, it } from "vitest";
 import {
   DATE_SLACK_DAYS,
   addDays,
   deviceDay,
   eventCoversDate,
+  lapList,
+  pickDuplicate,
   pickEventForDevice,
+  sameLaps,
+  type DuplicateCandidate,
   type PlacementCandidate,
 } from "../../src/lib/devicePlacement";
 import { DATE_SLACK_DAYS as IMPORT_SLACK, addDays as importAddDays } from "../../public/js/import/locate.js";
@@ -71,5 +76,45 @@ describe("pickEventForDevice", () => {
   });
   it("then the lowest id", () => {
     expect(pickEventForDevice([ev(5, "2026-03-20"), ev(3, "2026-03-20"), ev(4, "2026-03-20")], "2026-03-20", 1)?.id).toBe(3);
+  });
+});
+
+describe("sameLaps", () => {
+  it("matches equal lists of two or more laps", () => {
+    expect(sameLaps([120800, 121400], [120800, 121400])).toBe(true);
+    expect(sameLaps([120800, 121400, 122000], [120800, 121400, 122000])).toBe(true);
+  });
+  it("misses an extra lap, a different time or another order", () => {
+    expect(sameLaps([120800, 121400], [120800, 121400, 122000])).toBe(false);
+    expect(sameLaps([120800, 121400], [120800, 121401])).toBe(false);
+    expect(sameLaps([120800, 121400], [121400, 120800])).toBe(false);
+  });
+  it("never matches a one-lap or empty list", () => {
+    expect(sameLaps([120800], [120800])).toBe(false);
+    expect(sameLaps([], [])).toBe(false);
+  });
+});
+
+describe("lapList", () => {
+  it("orders the query's lap_num:time_ms pairs by lap number", () => {
+    expect(lapList("3:122000,1:120800,2:121400")).toEqual([120800, 121400, 122000]);
+    expect(lapList("10:5,2:3,1:4")).toEqual([4, 3, 5]);
+  });
+  it("is empty for a session with no laps", () => {
+    expect(lapList(null)).toEqual([]);
+  });
+});
+
+describe("pickDuplicate", () => {
+  const laps = [120800, 121400];
+  const s = (id: number, event_id: number, list: string | null, bare = 1): DuplicateCandidate => ({ id, event_id, bare, laps: list });
+  it("is null when no candidate has the same laps", () => {
+    expect(pickDuplicate([s(1, 9, "1:120800,2:121401"), s(2, 9, null)], laps, 9)).toBeNull();
+    expect(pickDuplicate([], laps, 9)).toBeNull();
+  });
+  it("prefers a match in the target event, then the lowest id", () => {
+    const list = "2:121400,1:120800";
+    expect(pickDuplicate([s(3, 8, list), s(5, 9, list), s(4, 9, list)], laps, 9)).toEqual({ id: 4, bare: true });
+    expect(pickDuplicate([s(7, 8, list, 0), s(6, 7, list, 0)], laps, 9)).toEqual({ id: 6, bare: false });
   });
 });

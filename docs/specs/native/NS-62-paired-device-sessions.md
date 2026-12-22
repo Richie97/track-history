@@ -1,6 +1,6 @@
 # NS-62 — Sessions from a paired device land where they belong
 
-**Phase:** post-rewrite · **Platform:** Server + web (the pairing page and Settings' token list; no phone change) · **Depends on:** device pairing (migration 0045), the token mount (`TOKEN_ROUTERS`, `TOKEN_EXTRA_ROUTES`), raw telemetry over the API (`lib/samples.ts`), NS-57's date slack · **Estimate:** 4–5 days across three PRs · **Issue:** not opened yet · **Status:** tickets 0, 1 and 2 built (the device's car, placement); duplicates not built
+**Phase:** post-rewrite · **Platform:** Server + web (the pairing page and Settings' token list; no phone change) · **Depends on:** device pairing (migration 0045), the token mount (`TOKEN_ROUTERS`, `TOKEN_EXTRA_ROUTES`), raw telemetry over the API (`lib/samples.ts`), NS-57's date slack · **Estimate:** 4–5 days across three PRs · **Issue:** not opened yet · **Status:** built (tickets 0–3: the device's car, placement, duplicates and fill-in)
 
 ## Goal
 
@@ -176,8 +176,16 @@ explicit (`ORDER BY lap_num` inside a subquery before `group_concat`).
    is the event's resolved car (`eventCar`), so a car text the garage knows
    picks that car's event. A `start_date` that isn't a day skips placement.
    ~1 day.
-3. **Duplicates and fill-in.** `findDuplicateSession`, both session routes,
-   the docs. ~1.5–2 days.
+3. **Duplicates and fill-in.** *Built.* `findDuplicateSession`, both session
+   routes, the docs. The pure half is `sameLaps`, `lapList` (orders the
+   query's `lap_num:time_ms` pairs, so nothing rests on `group_concat`'s
+   order) and `pickDuplicate` (prefers a match in the target event, then the
+   lowest id). "Dated within `DATE_SLACK_DAYS`" is read as the placement
+   window: the stored session's event days, widened by the slack, meet the
+   target event's days, so a multi-day weekend matches the day after it. The
+   fill-in's `UPDATE of channels` fires the existing triggers, so the filled
+   laps become device-timed (leaderboard-eligible), as an import's are.
+   ~1.5–2 days.
 
 ## Acceptance criteria
 

@@ -229,7 +229,10 @@
     <p>
       A paired device's sessions also go into the event you already logged for
       that track and weekend, rather than a new event of the device's own
-      (see <a href="#events-create"><code>POST /api/events</code></a>).
+      (see <a href="#events-create"><code>POST /api/events</code></a>). A
+      session it sends twice is kept once, and one that first came with lap
+      times only gets its racing line and graphs when the device sends it again
+      with telemetry (see <a href="#sessions-create">adding a session</a>).
     </p>
 
     <h2 id="basics">The basics</h2>
@@ -402,6 +405,15 @@ session = requests.post(f"{API}/events/{event['id']}/sessions", headers=auth, js
       logger recorded <a href="#sessions-telemetry">to the telemetry
       endpoint</a> instead.
     </p>
+    <p>
+      From a <a href="#pairing">paired device</a>, a session you already have
+      isn't added again. When one of your sessions at the same track, in an
+      event that weekend (give or take a day), has exactly the same lap times
+      in the same order, nothing is added: the answer is <code>200</code> with
+      <code>{ "id": …, "duplicate": true }</code>, that session's id. It takes
+      at least two laps to match, so a one-lap session is always added. A
+      token made in Settings always adds a new session.
+    </p>
 
     <h3 id="sessions-telemetry"><code>POST /api/events/{id}/sessions/telemetry</code></h3>
     <p>
@@ -467,6 +479,17 @@ session = requests.post(f"{API}/events/{event['id']}/sessions", headers=auth, js
     </p>
     <pre><code>{ "id": 188, "laps": [93102, 92814, 93377], "timing": "start_finish",
   "channels": ["speed", "rpm", "throttle", "brake"], "trace": true }</code></pre>
+    <p>
+      From a <a href="#pairing">paired device</a>, a session you already have
+      (the same rule as <a href="#sessions-create">adding a session</a>) isn't
+      added again. If that session came with lap times only, with no racing
+      line and no graphs, this request's line and graphs are added to it and
+      its laps stay as they were, comments and clips included. The answer is
+      then <code>200</code> with <code>"duplicate": true</code> and
+      <code>"upgraded": true</code> beside the fields above. If it already
+      has either, nothing changes and the answer is <code>200</code> with
+      <code>{ "id": …, "duplicate": true }</code>.
+    </p>
     <p>
       Up to 100,000 samples and 16 MiB a request. Ten samples a second is
       plenty: the graphs keep one point every 20 metres. These laps count as
