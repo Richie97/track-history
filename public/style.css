@@ -1344,6 +1344,14 @@ button.ch-chip.on { background: var(--surface-raised); }
   font-family: var(--font-mono); font-size: 22px; letter-spacing: 0.12em;
   text-align: center; text-transform: uppercase;
 }
+/* "Which car is this device in?" (NS-62), the approval page's one question. */
+.device-car { display: block; margin: 18px 0 6px; color: var(--text-strong); font-size: 15px; }
+.device-car select {
+  display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 10px 12px;
+  border: 1px solid var(--border-hairline); border-radius: var(--radius-sm);
+  background: var(--surface-input); color: var(--text-strong); font-size: 15px;
+}
+.consent-card .device-car + .consent-fine { margin-top: 0; }
 
 /* The empty state (#342, `emptyHtml` in js/empty.js): an optional title, the
    sentence, and an optional next step. Compact is the same thing inside a

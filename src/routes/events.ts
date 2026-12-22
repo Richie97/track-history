@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { clipYouTube } from "../lib/youtube";
-import type { AppContext } from "../types";
+import type { AppContext, Ctx } from "../types";
 import {
   type BaselineRow,
   eventBaselineStmt,
@@ -21,6 +21,7 @@ import { carriedInto, overrideOf, resolveSetups } from "../lib/setups";
 import { COST_FIELDS, isValidCostCents } from "../lib/costs";
 import { requireEntitlement } from "../middleware";
 import { isEntitled, stripProFields } from "../lib/entitlement";
+import { deviceVehicle } from "../lib/apiTokens";
 
 export const events = new Hono<AppContext>();
 
@@ -58,6 +59,24 @@ function validateExtras(body: any): { error: string } | { values: Record<string,
   return { values };
 }
 
+// The garage link for an event's car text, and the text to store with it.
+// The usual rule first: the garage car the text names (vehicleIdForCar).
+// A paired device (NS-62) spells the car its own way, so when the text names
+// no garage car its request falls back to the car the driver chose for the
+// device, and the text is rewritten to that car's name — the link is
+// re-derived from the text on every save, so the text must back it (the rule
+// POST /vehicles/:id/claim follows). A Settings token or a session never
+// falls back, and gets `car` back unchanged.
+async function eventCar(c: Ctx, userId: number, car: unknown): Promise<{ vehicleId: number | null; car: unknown }> {
+  const db = c.env.DB;
+  const text = typeof car === "string" ? car : null;
+  if (!c.get("apiClientId")) return { vehicleId: await vehicleIdForCar(db, userId, text), car };
+  const [named, device] = await Promise.all([vehicleIdForCar(db, userId, text), deviceVehicle(db, userId, c.get("apiTokenId"))]);
+  if (named != null) return { vehicleId: named, car };
+  if (device) return { vehicleId: device.id, car: device.name };
+  return { vehicleId: null, car };
+}
+
 events.get("/events", async (c) => {
   return c.json(await listEvents(c.env.DB, c.get("userId"), c.req.query("track_id")));
 });
@@ -70,9 +89,9 @@ events.post("/events", async (c) => {
   // car is free text; the garage link is matched by name so parts and setups
   // can hang off a real vehicle row. Independent of the track lookup, so the
   // two queries run concurrently.
-  const [trackId, vehicleId] = await Promise.all([
+  const [trackId, { vehicleId, car }] = await Promise.all([
     resolveTrack(c.env.DB, c.get("userId"), body),
-    vehicleIdForCar(c.env.DB, c.get("userId"), body.car),
+    eventCar(c, c.get("userId"), body.car),
   ]);
   if (!trackId) return c.json({ error: "track required" }, 400);
   const row = await c.env.DB.prepare(
@@ -88,7 +107,7 @@ events.post("/events", async (c) => {
       body.days ?? 1,
       body.club ?? null,
       body.run_group ?? null,
-      body.car ?? null,
+      car ?? null,
       vehicleId,
       body.notes ?? null,
       extras.values.conditions ?? null,
@@ -221,10 +240,11 @@ events.put("/events/:id", async (c) => {
   const body = await c.req.json<any>();
   // The track lookup and the garage-link re-match are independent — run them
   // concurrently. A car change re-matches the garage link (clearing it when
-  // the name no longer names a garage vehicle).
-  const [trackId, vehicleId] = await Promise.all([
+  // the name no longer names a garage vehicle; a paired device falls back to
+  // its own car, see eventCar).
+  const [trackId, carLink] = await Promise.all([
     body.track_id || body.track_name ? resolveTrack(c.env.DB, userId, body) : undefined,
-    "car" in body ? vehicleIdForCar(c.env.DB, userId, body.car) : undefined,
+    "car" in body ? eventCar(c, userId, body.car) : undefined,
   ]);
   if (trackId === null) return c.json({ error: "invalid track" }, 400);
 
@@ -235,10 +255,13 @@ events.put("/events/:id", async (c) => {
     values.push(val);
   };
   if (trackId !== undefined) set("track_id", trackId);
-  for (const col of ["start_date", "days", "club", "run_group", "car", "notes", "best_time_ms"]) {
+  for (const col of ["start_date", "days", "club", "run_group", "notes", "best_time_ms"]) {
     if (col in body) set(col, body[col]);
   }
-  if ("car" in body) set("vehicle_id", vehicleId ?? null);
+  if (carLink) {
+    set("car", carLink.car);
+    set("vehicle_id", carLink.vehicleId);
+  }
   const extras = validateExtras(body);
   if ("error" in extras) return c.json({ error: extras.error }, 400);
   for (const [col, val] of Object.entries(extras.values)) set(col, val);

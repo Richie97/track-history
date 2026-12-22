@@ -12,6 +12,11 @@
 // logbook routers on the token mount, the same limits, listed in Settings with
 // Revoke. No Pro gate — pairing grants logbook writes, which every account has.
 //
+// The approval page also asks which garage car the device rides in (NS-62):
+// the choice travels on the device_codes row to the poll that mints the token,
+// and an event the device writes falls back to it when the device's own name
+// for the car matches nothing in the garage (routes/events.ts).
+//
 // The flow's known weakness is phishing (someone sends you a code they asked
 // for): the approval page names the device and says to approve only a code on
 // a screen in front of you, and what a token can do is bounded anyway.
@@ -139,11 +144,11 @@ export async function deviceTokenGrant(c: Ctx, p: Record<string, string>) {
 
   // Approved. Claiming deletes the row, so two racing polls can't both mint.
   const claimed = await db
-    .prepare("DELETE FROM device_codes WHERE device_code = ? AND status = 'approved' RETURNING user_id, client_id")
+    .prepare("DELETE FROM device_codes WHERE device_code = ? AND status = 'approved' RETURNING user_id, client_id, vehicle_id")
     .bind(hash)
-    .first<{ user_id: number; client_id: string }>();
+    .first<{ user_id: number; client_id: string; vehicle_id: number | null }>();
   if (!claimed) return oauthError("invalid_grant", "this code was already used");
-  const minted = await mintApiToken(db, claimed.user_id, claimed.client_id, claimed.client_id);
+  const minted = await mintApiToken(db, claimed.user_id, claimed.client_id, claimed.client_id, claimed.vehicle_id);
   if (!minted)
     return oauthError("access_denied", `the account already has ${MAX_API_TOKENS} API tokens; revoke one in Settings and pair again`);
   return json({ access_token: minted.token, token_type: "Bearer" });
@@ -176,6 +181,29 @@ async function pendingByCode(db: D1Database, code: string): Promise<Pending | nu
 
 const tokenCount = async (db: D1Database, userId: number) =>
   (await db.prepare("SELECT COUNT(*) AS n FROM api_tokens WHERE user_id = ?").bind(userId).first<{ n: number }>())?.n ?? 0;
+
+type GarageCar = { id: number; name: string; is_default: number };
+
+// "Which car is this device in?" (NS-62): the garage's cars, the default one
+// preselected, and None (preselected when no car is the default, rather than
+// guessing). A garage with no cars gets no question.
+const carPicker = (cars: GarageCar[]) =>
+  cars.length
+    ? `<label class="device-car">Which car is this device in?
+<select name="vehicle_id">
+${cars.map((v) => `<option value="${v.id}"${v.is_default ? " selected" : ""}>${esc(v.name)}</option>`).join("\n")}
+<option value=""${cars.some((v) => v.is_default) ? "" : " selected"}>None</option>
+</select>
+</label>
+<p class="consent-fine">Events it sends go on this car when the device names the car differently from your garage. Change it any time in Settings.</p>`
+    : "";
+
+// The car a form posted, as an id or null. Ownership is checked where it is
+// written, so a forged id stores nothing.
+const postedVehicleId = (v: unknown): number | null => {
+  const n = typeof v === "string" && /^[1-9][0-9]{0,15}$/.test(v) ? Number(v) : NaN;
+  return Number.isSafeInteger(n) ? n : null;
+};
 
 const BAD_CODE = "That code isn't right, or it has expired. Check the device for a fresh one.";
 const TOO_MANY = "Too many tries. Wait a minute, then try again.";
@@ -211,9 +239,12 @@ ${apple}
   if ((await tokenCount(c.env.DB, user.userId)) >= MAX_API_TOKENS)
     return pairPage(c, "Pair a device", `<h1>Pair a device</h1><p>${esc(AT_CAP)}</p>`, 400);
 
-  const profile = await c.env.DB.prepare("SELECT name, email FROM users WHERE id = ?")
-    .bind(user.userId)
-    .first<{ name: string | null; email: string }>();
+  const [profileRes, carsRes] = await c.env.DB.batch([
+    c.env.DB.prepare("SELECT name, email FROM users WHERE id = ?").bind(user.userId),
+    c.env.DB.prepare("SELECT id, name, is_default FROM vehicles WHERE user_id = ? ORDER BY name COLLATE NOCASE, id").bind(user.userId),
+  ]);
+  const profile = profileRes.results[0] as { name: string | null; email: string } | undefined;
+  const cars = carsRes.results as GarageCar[];
   const who = esc(profile?.name || profile?.email || "you");
   const name = esc(pending.client_id);
   const shown = esc(formatUserCode(code));
@@ -243,6 +274,7 @@ ${apple}
 <form method="post" action="/device" class="consent-form">
 <input type="hidden" name="code" value="${shown}" />
 <input type="hidden" name="csrf" value="${csrf}" />
+${carPicker(cars)}
 <div class="login-buttons">
 <button class="btn primary" type="submit" name="action" value="allow">Allow</button>
 <button class="btn" type="submit" name="action" value="deny">Cancel</button>
@@ -278,14 +310,17 @@ device.post("/", async (c) => {
   }
 
   // Pending, unexpired, and the account under the token cap, in one statement:
-  // the cap is checked again when the device collects its token.
+  // the cap is checked again when the device collects its token. The chosen
+  // car is kept only if it is this driver's (the subquery yields null
+  // otherwise), and checked again when the token is minted.
   const res = await c.env.DB.prepare(
-    `UPDATE device_codes SET status = 'approved', user_id = ?1
+    `UPDATE device_codes SET status = 'approved', user_id = ?1,
+            vehicle_id = (SELECT id FROM vehicles WHERE id = ?5 AND user_id = ?1)
       WHERE user_code = ?2 AND status = 'pending' AND expires_at > ?3
         AND (SELECT COUNT(*) FROM api_tokens WHERE user_id = ?1) < ?4
       RETURNING client_id`
   )
-    .bind(user.userId, codeHash, now, MAX_API_TOKENS)
+    .bind(user.userId, codeHash, now, MAX_API_TOKENS, postedVehicleId(body.vehicle_id))
     .first<{ client_id: string }>();
   if (!res) {
     const atCap = (await tokenCount(c.env.DB, user.userId)) >= MAX_API_TOKENS;

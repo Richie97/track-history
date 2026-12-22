@@ -127,6 +127,12 @@ export type AppContext = {
     // is registered against (NS-54), so signing out unregisters it. Unset on
     // the coach mount and the MCP tools' copy.
     authSession?: string;
+    // On the token mount only (requireApiToken): the api_tokens row, and the
+    // device name a pairing gave it — null for a token made in Settings. A
+    // non-null apiClientId is a paired device, the requests NS-62's rules
+    // (the device's car) apply to. Unset everywhere else.
+    apiTokenId?: number;
+    apiClientId?: string | null;
   };
 };
 
