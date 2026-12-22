@@ -45,6 +45,7 @@ download.get("/", (c) => {
 <meta property="og:title" content="${TITLE}" />
 <meta property="og:description" content="${DESCRIPTION}" />
 <meta property="og:url" content="https://trackevolution.app/get" />
+<link rel="canonical" href="https://trackevolution.app/get" />
 <meta property="og:image" content="https://trackevolution.app/og-image.png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />

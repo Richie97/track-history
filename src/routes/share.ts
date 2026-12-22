@@ -72,6 +72,12 @@ export function setMeta(html: string, attr: "name" | "property", key: string, va
   return html.replace(re, `$1${escHtml(value)}$2`);
 }
 
+// The shell carries <meta name="robots" content="noindex"> so client-side
+// routes and unknown paths stay out of search. A live public page lifts it.
+function allowIndexing(html: string): string {
+  return html.replace(/\s*<meta name="robots" content="noindex" \/>/, "");
+}
+
 // Point the page at its own address: og:url for link scrapers and the
 // canonical link for search engines, which would otherwise read the shell's
 // (the app's home) and fold every share page into it.
@@ -118,11 +124,13 @@ sharePage.get("/:slug", async (c) => {
     html = setMeta(html, "property", "og:title", title);
     html = setMeta(html, "property", "og:description", description);
     html = setMeta(html, "property", "og:image:alt", `${title} on Track Evolution`);
+    return c.html(allowIndexing(html), 200, { "Cache-Control": "public, max-age=300" });
   }
 
-  // Unknown slugs still get the stock shell: the SPA renders its own
-  // not-found, and the response stays cacheable either way.
-  return c.html(html, 200, { "Cache-Control": "public, max-age=300" });
+  // Unknown or withdrawn slugs: the SPA still renders its own not-found from
+  // the shell, but the status says so too, so Google files the URL as a 404
+  // rather than a soft 404.
+  return c.html(html, 404, { "Cache-Control": "public, max-age=300", "X-Robots-Tag": "noindex" });
 });
 
 // A shared Season Wrapped (NS-36): the same shell with the season's own title
@@ -161,8 +169,10 @@ sharePage.get("/:slug/wrapped/:year", async (c) => {
     html = setMeta(html, "property", "og:description", description);
     html = setMeta(html, "property", "og:image:alt", title);
     if (owner.image_at != null) html = setMeta(html, "property", "og:image", `${url}/og.jpg?v=${owner.image_at}`);
+    return c.html(allowIndexing(html), 200, { "Cache-Control": "public, max-age=300" });
   }
-  return c.html(html, 200, { "Cache-Control": "public, max-age=300" });
+  // No such slug, or nothing in that year: a real 404 (see /:slug above).
+  return c.html(html, 404, { "Cache-Control": "public, max-age=300", "X-Robots-Tag": "noindex" });
 });
 
 // The picture that page names (#155). Reached only through a live share slug
@@ -186,10 +196,11 @@ sharePage.get("/:slug/wrapped/:year/og.jpg", async (c) => {
 });
 
 // Deeper paths under /share/ aren't real routes; hand back the stock shell so
-// the SPA can deal with them, same as the asset fallback would have.
+// the SPA can deal with them, but as a 404 so search engines don't count it
+// as a page.
 sharePage.get("/*", async (c) => {
   const shellRes = await c.env.ASSETS.fetch(new URL("/index.html", c.req.url));
-  return c.html(await shellRes.text(), 200);
+  return c.html(await shellRes.text(), 404, { "X-Robots-Tag": "noindex" });
 });
 
 // Public read-only share endpoint. Mounted at /api/share WITHOUT the auth

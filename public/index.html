@@ -16,6 +16,10 @@
   <meta property="og:image:alt" content="Track Evolution — your track days, remembered lap by lap" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="canonical" href="https://trackevolution.app/" />
+  <!-- The app shell answers every client-side route (and, via the SPA
+       fallback, every unknown path). Only pages the Worker vouches for are
+       indexable: it strips this tag from a live public share page. -->
+  <meta name="robots" content="noindex" />
   <script>
     // Apply the saved theme before first paint (Auto = follow the device).
     try {
