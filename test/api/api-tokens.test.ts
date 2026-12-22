@@ -312,7 +312,10 @@ describe("the token mount's limits", () => {
     expect((await api("GET", "/events")).body).toEqual([]);
   });
 
-  it("rate-limits an account's tokens together", async () => {
+  // Up to ~240 sequential requests: 2.4–3.3 s on CI, and once 5.06 s on a
+  // slow runner (main, Dec 22), over Vitest's 5 s default. The work is the
+  // point of the test, so it gets room rather than fewer requests.
+  it("rate-limits an account's tokens together", { timeout: 20_000 }, async () => {
     const { api } = await signedInUser();
     const a = (await mintToken(api, "a")).token;
     const b = (await mintToken(api, "b")).token;
