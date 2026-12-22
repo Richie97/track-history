@@ -1,6 +1,6 @@
 # NS-62 — Sessions from a paired device land where they belong
 
-**Phase:** post-rewrite · **Platform:** Server + web (the pairing page and Settings' token list; no phone change) · **Depends on:** device pairing (migration 0045), the token mount (`TOKEN_ROUTERS`, `TOKEN_EXTRA_ROUTES`), raw telemetry over the API (`lib/samples.ts`), NS-57's date slack · **Estimate:** 4–5 days across three PRs · **Issue:** not opened yet · **Status:** specced, not built
+**Phase:** post-rewrite · **Platform:** Server + web (the pairing page and Settings' token list; no phone change) · **Depends on:** device pairing (migration 0045), the token mount (`TOKEN_ROUTERS`, `TOKEN_EXTRA_ROUTES`), raw telemetry over the API (`lib/samples.ts`), NS-57's date slack · **Estimate:** 4–5 days across three PRs · **Issue:** not opened yet · **Status:** tickets 0 and 1 built (the device's car); placement and duplicates not built
 
 ## Goal
 
@@ -152,7 +152,22 @@ explicit (`ORDER BY lap_num` inside a subquery before `group_concat`).
    it has already sent (its README says re-sending skips what's "already
    there", which may mean its own memory). This decides whether ticket 3's
    fill-in is reachable without a Reagent change.
-1. **The device's car.** Migration 0047, the context values, the approval
+
+   **Found (2026-12-22):** both sessions were written on Dec 12, within
+   twenty minutes of the device's first pairing and two days after
+   `/sessions/telemetry` shipped (Dec 10), so "sent before the route existed"
+   doesn't explain the missing telemetry. Each holds lap times and nothing
+   else, no trace and no channels; a send through `/sessions/telemetry` with
+   10 Hz position and speed would have stored both, so the device most likely
+   used `POST /events/:id/sessions` with `laps` only. The device was paired a
+   second time on Dec 18, and that token has sent nothing yet. Which route and
+   which Reagent build, and whether Reagent can re-send a session it already
+   sent, can't be read from the database (it doesn't record which route
+   wrote a session) and Worker logs from Dec 12 weren't checked; that needs
+   Reagent's author or a fresh send with the current build. Until then,
+   ticket 3's fill-in is reachable only if Reagent can re-send through
+   `/sessions/telemetry`.
+1. **The device's car.** *Built.* Migration 0047, the context values, the approval
    page's picker, the token list's column and `PUT`, the car rule on the event
    routes. ~1.5 days.
 2. **Placement.** `findEventForDevice` and the `POST /events` branch. ~1 day.

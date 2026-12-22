@@ -2458,7 +2458,14 @@ configure on deploy beyond applying migration `0044`.
   `POST /oauth/token` with the device-code grant (`authorization_pending`,
   `slow_down`, `access_denied`, `expired_token`) and is answered a personal
   API token named after it, `api_tokens.client_id` set, so Settings shows it as
-  *paired*. Both codes are stored hashed and live ten minutes; the daily sweep
+  *paired*. The approval page also asks which garage car the device rides in
+  (NS-62, migration `0047`, default car preselected, or None); the choice rides
+  on `device_codes.vehicle_id` to the token's `api_tokens.vehicle_id`, and
+  Settings can change it (`PUT /api/me/tokens/:id { vehicle_id }`, session
+  only, paired tokens only). An event a paired device adds or edits whose `car`
+  names no garage car is linked to that car and its `car` rewritten to the
+  garage name; a matching `car` still wins, and a Settings token never falls
+  back. Both codes are stored hashed and live ten minutes; the daily sweep
   clears leftovers. Limits: `DEVICE_FLOW` (60 a minute per IP, starting and
   polling) and `DEVICE_VERIFY` (10 code lookups a minute per account), both in
   `wrangler.jsonc`. Discovery advertises `device_authorization_endpoint`.

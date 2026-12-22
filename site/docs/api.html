@@ -219,6 +219,13 @@
       you can revoke it. Only approve a code that's on a screen in front of
       you; if someone sends you a code or a pairing link, cancel it.
     </p>
+    <p>
+      When you approve, the page also asks <em>Which car is this device
+      in?</em>, with your garage's default car chosen. That's the
+      <a href="#garage">device's car</a>: the events the device adds go on it
+      when the device calls the car something your garage doesn't. You can
+      change it later beside the device in Settings.
+    </p>
 
     <h2 id="basics">The basics</h2>
     <ul>
@@ -536,6 +543,14 @@ session = requests.post(f"{API}/events/41/sessions/telemetry", headers=auth, jso
         <code>{ "car": "2018 Chevrolet Corvette Z06" }</code> moves those
         events onto <code>Corvette Z06</code>.</li>
     </ul>
+    <p>
+      A <a href="#pairing">paired device</a> needn't do any of that. When it
+      adds or changes an event and its <code>car</code> names no car in your
+      garage (or it sends no <code>car</code>), the event goes on the car you
+      chose for the device, and <code>car</code> is saved as that car's name.
+      A <code>car</code> your garage does know always wins. A token made in
+      Settings is never given a car: its events are linked by name only.
+    </p>
 
     <h2 id="videos">Lap videos</h2>
     <p>

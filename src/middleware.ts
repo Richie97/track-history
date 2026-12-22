@@ -44,6 +44,11 @@ export const requireApiToken = createMiddleware<AppContext>(async (c, next) => {
   c.set("userId", user.userId);
   c.set("entitledUntil", user.entitledUntil);
   c.set("authTransport", "token");
+  // Which token, and whether a pairing minted it (NS-62): the event and
+  // session routes apply the paired-device rules only when apiClientId is set,
+  // so a script's Settings token writes exactly as before.
+  c.set("apiTokenId", user.tokenId);
+  c.set("apiClientId", user.clientId);
   const now = Date.now();
   if (user.lastUsedAt == null || user.lastUsedAt < now - TOKEN_TOUCH_MS) {
     const touch = c.env.DB.prepare("UPDATE api_tokens SET last_used_at = ? WHERE id = ?")

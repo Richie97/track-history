@@ -768,7 +768,7 @@ change* rule does not apply — see the spec for why.
 | NS-59 | [Corner trends across events](NS-59-corner-trends.md) — all four tickets built (shared logic, the route, the MCP tool, the web panel, the iOS and Android cards) | Shared (server, web, iOS, Android) | #189, #165, NS-32, NS-34, #314 |
 | NS-61 | [The car's setup: a dated baseline in the Garage](NS-61-car-setup-baseline.md) — built on all three | Shared (server, web, iOS, Android) | NS-29, NS-31, NS-37, NS-40, NS-32 |
 | NS-60 | [Import sessions from a Garmin Catalyst](NS-60-garmin-catalyst-import.md) — specced, not built; waits on a real export | Web only (no server change, no port) | the web importer, NS-57, NS-32 |
-| NS-62 | [Sessions from a paired device land where they belong](NS-62-paired-device-sessions.md) — the driver's event and car, no duplicates, telemetry filled in; specced, not built | Server + web (no phone change) | device pairing, the token mount, NS-57 |
+| NS-62 | [Sessions from a paired device land where they belong](NS-62-paired-device-sessions.md) — the driver's event and car, no duplicates, telemetry filled in; the device's car built, placement and duplicates not yet | Server + web (no phone change) | device pairing, the token mount, NS-57 |
 | — | iPhone Duo, epic #277 (the epic is the spec) | iOS | NS-34 |
 
 **iPhone Duo (epic #277).** No new layout rules: the Duo's poses fall into

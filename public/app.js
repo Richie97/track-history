@@ -5440,12 +5440,23 @@ async function viewSettings(params = new URLSearchParams()) {
   // --- personal API tokens (migration 0044) ---
   // Like the connections above: its own request, drawn after the page, and
   // every change a live write. A new token's secret is shown once, here, in
-  // the answer to the POST — the server keeps only its hash.
+  // the answer to the POST — the server keeps only its hash. A paired device
+  // also shows the garage car it rides in, and lets the driver change it
+  // (NS-62): GET /vehicles is free, unlike /garage.
   const tokenPanel = view.querySelector("#token-panel");
+  const deviceCarHtml = (r, cars) => {
+    if (!r.client_id || !cars.length) return "";
+    const known = cars.some((v) => v.id === r.vehicle_id);
+    return `<select data-token-car="${r.id}" aria-label="Car ${esc(r.name)} is in">
+      <option value=""${known ? "" : " selected"}>No car</option>
+      ${cars.map((v) => `<option value="${v.id}"${v.id === r.vehicle_id ? " selected" : ""}>${esc(v.name)}</option>`).join("")}
+    </select>`;
+  };
   const drawTokens = async (created = null) => {
     let rows;
+    let cars;
     try {
-      rows = await api("/me/tokens");
+      [rows, cars] = await Promise.all([api("/me/tokens"), api("/vehicles")]);
     } catch (err) {
       if (tokenPanel.isConnected) tokenPanel.innerHTML = `<div class="error-banner">${esc(err.message)}</div>`;
       return;
@@ -5465,6 +5476,7 @@ async function viewSettings(params = new URLSearchParams()) {
               <span>${esc(r.name)} <span class="hint-inline">…${esc(r.hint)} · ${r.client_id ? "paired" : "created"} ${dayOf(r.created_at)}${
                 r.last_used_at ? ` · last used ${dayOf(r.last_used_at)}` : " · never used"
               }</span></span>
+              ${deviceCarHtml(r, cars)}
               <button type="button" class="btn small" data-token-del="${r.id}">Revoke</button>
             </div>`
           )
@@ -5501,6 +5513,21 @@ async function viewSettings(params = new URLSearchParams()) {
     nameInput.onkeydown = (e) => {
       if (e.key === "Enter") add.click();
     };
+    tokenPanel.querySelectorAll("[data-token-car]").forEach((sel) => {
+      sel.onchange = async () => {
+        sel.disabled = true;
+        try {
+          await api(`/me/tokens/${sel.dataset.tokenCar}`, {
+            method: "PUT",
+            body: { vehicle_id: sel.value ? Number(sel.value) : null },
+          });
+          sel.disabled = false;
+        } catch (err) {
+          await drawTokens();
+          showError(err);
+        }
+      };
+    });
     tokenPanel.querySelectorAll("[data-token-del]").forEach((btn) => {
       btn.onclick = async () => {
         if (!confirm("Revoke this token? Anything using it will stop working.")) return;
