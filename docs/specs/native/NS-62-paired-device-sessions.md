@@ -1,6 +1,6 @@
 # NS-62 — Sessions from a paired device land where they belong
 
-**Phase:** post-rewrite · **Platform:** Server + web (the pairing page and Settings' token list; no phone change) · **Depends on:** device pairing (migration 0045), the token mount (`TOKEN_ROUTERS`, `TOKEN_EXTRA_ROUTES`), raw telemetry over the API (`lib/samples.ts`), NS-57's date slack · **Estimate:** 4–5 days across three PRs · **Issue:** not opened yet · **Status:** tickets 0 and 1 built (the device's car); placement and duplicates not built
+**Phase:** post-rewrite · **Platform:** Server + web (the pairing page and Settings' token list; no phone change) · **Depends on:** device pairing (migration 0045), the token mount (`TOKEN_ROUTERS`, `TOKEN_EXTRA_ROUTES`), raw telemetry over the API (`lib/samples.ts`), NS-57's date slack · **Estimate:** 4–5 days across three PRs · **Issue:** not opened yet · **Status:** tickets 0, 1 and 2 built (the device's car, placement); duplicates not built
 
 ## Goal
 
@@ -170,7 +170,12 @@ explicit (`ORDER BY lap_num` inside a subquery before `group_concat`).
 1. **The device's car.** *Built.* Migration 0047, the context values, the approval
    page's picker, the token list's column and `PUT`, the car rule on the event
    routes. ~1.5 days.
-2. **Placement.** `findEventForDevice` and the `POST /events` branch. ~1 day.
+2. **Placement.** *Built.* `findEventForDevice` and the `POST /events` branch.
+   The window and tie-breaks are pure (`eventCoversDate`,
+   `pickEventForDevice` in `src/lib/devicePlacement.ts`); the tie-break's car
+   is the event's resolved car (`eventCar`), so a car text the garage knows
+   picks that car's event. A `start_date` that isn't a day skips placement.
+   ~1 day.
 3. **Duplicates and fill-in.** `findDuplicateSession`, both session routes,
    the docs. ~1.5–2 days.
 
