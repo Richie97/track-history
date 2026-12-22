@@ -97,3 +97,83 @@ export async function findEventForDevice(
     .all<PlacementCandidate>();
   return pickEventForDevice(results ?? [], date, vehicleId)?.id ?? null;
 }
+
+// ── Duplicates (ticket 3) ──────────────────────────────────────────────────
+// A device remembers what it sent on the device, so a reinstall, a second
+// unit or a reset sends it all again. A paired device's session is already
+// there when one of the driver's sessions at the same track, in an event whose
+// days (widened by DATE_SLACK_DAYS) meet the target event's days, has exactly
+// the same lap times in the same order. Device times are integer ms, so two
+// different sessions with the same two-plus times don't happen; one lap could
+// match a typed-in lap, so a one-lap session never counts as a duplicate.
+export const MIN_DUPLICATE_LAPS = 2;
+
+export function sameLaps(a: readonly number[], b: readonly number[]): boolean {
+  if (a.length < MIN_DUPLICATE_LAPS || a.length !== b.length) return false;
+  return a.every((ms, i) => ms === b[i]);
+}
+
+// A stored session's laps from the duplicate query's `lap_num:time_ms` pairs,
+// in lap order. The order is set here, so it doesn't rest on group_concat's.
+export function lapList(pairs: string | null): number[] {
+  if (!pairs) return [];
+  return pairs
+    .split(",")
+    .map((p) => p.split(":").map(Number))
+    .sort((x, y) => x[0] - y[0])
+    .map((p) => p[1]);
+}
+
+export type DuplicateCandidate = { id: number; event_id: number; bare: number | boolean; laps: string | null };
+export type DuplicateSession = { id: number; bare: boolean };
+
+// The stored session `laps` duplicates, out of the candidates the query
+// found: one with the same list, preferring one already in the target event,
+// then the lowest id. `bare` is true when it has no trace and no channels,
+// the only case a telemetry re-send may fill in.
+export function pickDuplicate(
+  candidates: DuplicateCandidate[],
+  laps: readonly number[],
+  eventId: number
+): DuplicateSession | null {
+  let best: DuplicateCandidate | null = null;
+  const here = (s: DuplicateCandidate) => (s.event_id === eventId ? 0 : 1);
+  for (const s of candidates) {
+    if (!sameLaps(laps, lapList(s.laps))) continue;
+    if (!best || here(s) < here(best) || (here(s) === here(best) && s.id < best.id)) best = s;
+  }
+  return best ? { id: best.id, bare: !!best.bare } : null;
+}
+
+// The session a paired device's new session for event `eventId` duplicates,
+// or null. One read: the target event (ownership in the WHERE, so another
+// driver's event finds nothing and the route's own insert answers its 404),
+// the driver's sessions at its track in events that meet its days within the
+// slack and have as many laps, and each one's laps.
+export async function findDuplicateSession(
+  db: D1Database,
+  userId: number,
+  eventId: number | string,
+  laps: readonly number[]
+): Promise<DuplicateSession | null> {
+  if (laps.length < MIN_DUPLICATE_LAPS) return null;
+  const { results } = await db
+    .prepare(
+      `WITH t AS (
+         SELECT track_id, date(start_date) AS first,
+                date(start_date, '+' || (MAX(1, CAST(days AS INTEGER)) - 1) || ' days') AS last
+           FROM events WHERE id = ?2 AND user_id = ?1
+       )
+       SELECT s.id, s.event_id, (s.trace IS NULL AND s.channels IS NULL) AS bare,
+              (SELECT group_concat(l.lap_num || ':' || l.time_ms) FROM laps l WHERE l.session_id = s.id) AS laps
+         FROM t
+         JOIN events e ON e.user_id = ?1 AND e.track_id = t.track_id
+         JOIN sessions s ON s.event_id = e.id
+        WHERE date(e.start_date) <= date(t.last, '+' || ?3 || ' days')
+          AND date(e.start_date, '+' || (MAX(1, CAST(e.days AS INTEGER)) - 1 + ?3) || ' days') >= t.first
+          AND (SELECT COUNT(*) FROM laps l WHERE l.session_id = s.id) = ?4`
+    )
+    .bind(userId, eventId, DATE_SLACK_DAYS, laps.length)
+    .all<DuplicateCandidate>();
+  return pickDuplicate(results ?? [], laps, Number(eventId));
+}

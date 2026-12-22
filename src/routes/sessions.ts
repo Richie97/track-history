@@ -4,6 +4,7 @@ import { insertLaps, ownedSession } from "../db";
 import { sanitizeChannels, sanitizeLaps, sanitizeTrace } from "../lib/validate";
 import { sanitizeTraceGeo, trackPlace, type TraceGeo } from "../lib/geo";
 import { buildSamplesSession, channelNames, parseSamplesRequest } from "../lib/samples";
+import { findDuplicateSession } from "../lib/devicePlacement";
 
 export const sessions = new Hono<AppContext>();
 
@@ -43,6 +44,14 @@ sessions.post("/events/:id/sessions", async (c) => {
   // Where the trace lies (NS-53). Anything implausible is stored as null
   // rather than refused: a map backdrop is not worth a session.
   const traceGeo = sanitizeTraceGeo(body.trace_geo, trace);
+  const laps = sanitizeLaps(body.laps);
+  // A paired device (NS-62) re-sends what it forgot it sent: the same laps at
+  // the same track and weekend are answered with the stored session, and
+  // nothing is written. 200, not 201. A Settings token always inserts.
+  if (c.get("apiClientId")) {
+    const dup = await findDuplicateSession(c.env.DB, c.get("userId"), eventId, laps);
+    if (dup) return c.json({ id: dup.id, duplicate: true }, 200);
+  }
   const session = await insertSession(c, eventId, {
     label: body.label ?? null,
     notes: body.notes ?? null,
@@ -51,7 +60,7 @@ sessions.post("/events/:id/sessions", async (c) => {
     traceGeo,
   });
   if (!session) return c.json({ error: "not found" }, 404);
-  await insertLaps(c.env.DB, session.id, sanitizeLaps(body.laps));
+  await insertLaps(c.env.DB, session.id, laps);
   return c.json({ id: session.id }, 201);
 });
 
@@ -83,6 +92,40 @@ sessions.post("/events/:id/sessions/telemetry", async (c) => {
   const built = buildSamplesSession(req, trackSf);
   if (!built.ok) return c.json({ error: built.error }, 422);
   const s = built.value;
+  // A paired device's duplicate (NS-62): nothing is inserted. When the stored
+  // session came in with lap times only, this send's line and channels are
+  // written onto it, so the driver gets the telemetry and keeps the session's
+  // lap ids (and the comments and clips on them). One that has either already
+  // is never overwritten: the guard is in the UPDATE, so a race can't either.
+  // The triggers on `channels` re-derive laps.device_timed, the conditions
+  // and the odometer, as for an insert.
+  if (c.get("apiClientId")) {
+    const dup = await findDuplicateSession(c.env.DB, userId, eventId, s.laps);
+    if (dup) {
+      let upgraded = false;
+      if (dup.bare && (s.trace || s.channels)) {
+        const res = await c.env.DB.prepare(
+          `UPDATE sessions SET trace = ?1, channels = ?2, trace_geo = ?3
+            WHERE id = ?4 AND trace IS NULL AND channels IS NULL
+              AND event_id IN (SELECT id FROM events WHERE user_id = ?5)`
+        )
+          .bind(
+            s.trace ? JSON.stringify(s.trace) : null,
+            s.channels ? JSON.stringify(s.channels) : null,
+            s.traceGeo ? JSON.stringify(s.traceGeo) : null,
+            dup.id,
+            userId
+          )
+          .run();
+        upgraded = res.meta.changes > 0;
+      }
+      if (!upgraded) return c.json({ id: dup.id, duplicate: true }, 200);
+      return c.json(
+        { id: dup.id, duplicate: true, upgraded: true, laps: s.laps, timing: s.timing, channels: channelNames(s.channels), trace: !!s.trace },
+        200
+      );
+    }
+  }
   const session = await insertSession(c, eventId, {
     label: req.label,
     notes: req.notes,

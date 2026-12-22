@@ -2469,7 +2469,13 @@ configure on deploy beyond applying migration `0044`.
   driver's own event when one at that track covers `start_date` (± one day,
   the importer's `DATE_SLACK_DAYS`): `200 { id, existing: true }`, nothing
   written, preferring the event on the device's car, then the nearest start;
-  a Settings token always inserts. Both codes are stored hashed and live ten minutes; the daily sweep
+  a Settings token always inserts. A paired device's session (both
+  `POST /api/events/:id/sessions` and `…/sessions/telemetry`) whose lap times,
+  two or more, equal a stored session's at that track that weekend is answered
+  `200 { id, duplicate: true }` with nothing inserted; through the telemetry
+  route, a stored session with no trace and no channels gets this send's line
+  and channels (`upgraded: true`, lap ids kept). A Settings token's sessions
+  always insert. Both codes are stored hashed and live ten minutes; the daily sweep
   clears leftovers. Limits: `DEVICE_FLOW` (60 a minute per IP, starting and
   polling) and `DEVICE_VERIFY` (10 code lookups a minute per account), both in
   `wrangler.jsonc`. Discovery advertises `device_authorization_endpoint`.

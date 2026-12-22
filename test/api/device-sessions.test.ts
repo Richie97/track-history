@@ -4,11 +4,15 @@
 // used by a paired device's event writes when its own name for the car
 // matches nothing in the garage; and ticket 2, placement: a device's
 // POST /events for a weekend the driver already logged at that track is
-// answered with the driver's event. A token made in Settings is unchanged.
+// answered with the driver's event; and ticket 3, duplicates: a session the
+// device sends again is answered with the stored one, and a laps-only session
+// re-sent with telemetry gets its line and channels. A token made in Settings
+// is unchanged.
 import { describe, expect, it } from "vitest";
 import { env, SELF } from "cloudflare:test";
 import { apiClient, signedInUser } from "./helpers";
 import { DEVICE_GRANT_TYPE } from "../../src/lib/device";
+import { LAP_MS, circleSamples, deviceLaps } from "../samples-fixture";
 
 const ORIGIN = "https://example.com";
 const DEVICE = "Reagent on Garmin Catalyst";
@@ -287,6 +291,133 @@ describe("a paired device's event for a weekend the driver logged", () => {
   });
 });
 
+describe("a paired device's session it already sent", () => {
+  const LAPS = [120800, 121400, 122050];
+  const newEvent = async (api: ReturnType<typeof apiClient>, start_date: string, track_name = "VIR Full", days = 1) => {
+    const res = await api("POST", "/events", { track_name, start_date, days });
+    expect(res.status).toBe(201);
+    return res.body.id as number;
+  };
+  const sessionCount = (userId: number) =>
+    env.DB.prepare("SELECT COUNT(*) AS n FROM sessions s JOIN events e ON e.id = s.event_id WHERE e.user_id = ?")
+      .bind(userId)
+      .first<{ n: number }>()
+      .then((r) => r!.n);
+  const sessionRow = (id: number) =>
+    env.DB.prepare("SELECT event_id, label, trace, trace_geo, channels FROM sessions WHERE id = ?").bind(id).first<any>();
+  const lapRows = (sessionId: number) =>
+    env.DB.prepare("SELECT id, lap_num, time_ms, device_timed FROM laps WHERE session_id = ? ORDER BY lap_num")
+      .bind(sessionId)
+      .all<{ id: number; lap_num: number; time_ms: number; device_timed: number }>()
+      .then((r) => r.results);
+  const telemetry = (laps = 3) => ({ label: "20:31 session", samples: circleSamples({ laps: laps + 1 }), laps: deviceLaps(laps) });
+
+  it("is answered with the stored session, and nothing is written", async () => {
+    const user = await signedInUser();
+    const eventId = await newEvent(user.api, "2026-03-20");
+    const token = await pairDevice(user.token);
+    const first = await withToken(token, "POST", `/events/${eventId}/sessions`, { label: "20:31 session", laps: LAPS });
+    expect(first.status).toBe(201);
+    const again = await withToken(token, "POST", `/events/${eventId}/sessions`, { label: "Again", laps: LAPS });
+    expect(again).toEqual({ status: 200, body: { id: first.body.id, duplicate: true } });
+    expect(await sessionCount(user.id)).toBe(1);
+    expect((await sessionRow(first.body.id)).label).toBe("20:31 session");
+  });
+
+  it("is found in another event at the track that weekend, but not two days out or at another track", async () => {
+    const user = await signedInUser();
+    const weekend = await newEvent(user.api, "2026-03-16", "VIR Full", 2);
+    const stored = await user.api("POST", `/events/${weekend}/sessions`, { laps: LAPS });
+    const token = await pairDevice(user.token);
+    // A device-made event the day after the weekend: the driver's session is it.
+    const nextDay = await newEvent(user.api, "2026-03-18");
+    expect(await withToken(token, "POST", `/events/${nextDay}/sessions`, { laps: LAPS })).toEqual({
+      status: 200,
+      body: { id: stored.body.id, duplicate: true },
+    });
+    for (const eventId of [await newEvent(user.api, "2026-03-19"), await newEvent(user.api, "2026-03-17", "VIR North")]) {
+      expect((await withToken(token, "POST", `/events/${eventId}/sessions`, { laps: LAPS })).status).toBe(201);
+    }
+  });
+
+  it("needs every lap the same: an extra lap, another time or one lap is a new session", async () => {
+    const user = await signedInUser();
+    const eventId = await newEvent(user.api, "2026-03-20");
+    const token = await pairDevice(user.token);
+    await withToken(token, "POST", `/events/${eventId}/sessions`, { laps: LAPS });
+    for (const laps of [[...LAPS, 123000], [LAPS[0], LAPS[1], LAPS[2] + 1], [LAPS[1], LAPS[0], LAPS[2]]])
+      expect((await withToken(token, "POST", `/events/${eventId}/sessions`, { laps })).status, JSON.stringify(laps)).toBe(201);
+    for (let i = 0; i < 2; i++) expect((await withToken(token, "POST", `/events/${eventId}/sessions`, { laps: [120800] })).status).toBe(201);
+    expect(await sessionCount(user.id)).toBe(6);
+  });
+
+  it("never matches another driver's session, and another driver's event is still a 404", async () => {
+    const other = await signedInUser();
+    const theirs = await newEvent(other.api, "2026-03-20");
+    await other.api("POST", `/events/${theirs}/sessions`, { laps: LAPS });
+    const user = await signedInUser();
+    const eventId = await newEvent(user.api, "2026-03-20");
+    const token = await pairDevice(user.token);
+    expect((await withToken(token, "POST", `/events/${eventId}/sessions`, { laps: LAPS })).status).toBe(201);
+    expect((await withToken(token, "POST", `/events/${theirs}/sessions`, { laps: LAPS })).status).toBe(404);
+    expect((await withToken(token, "POST", `/events/${theirs}/sessions/telemetry`, telemetry())).status).toBe(404);
+  });
+
+  it("gets its line and channels when it came with lap times only, keeping its laps", async () => {
+    const user = await signedInUser();
+    const eventId = await newEvent(user.api, "2026-03-20");
+    const token = await pairDevice(user.token);
+    const bare = await withToken(token, "POST", `/events/${eventId}/sessions`, { label: "20:31 session", laps: [LAP_MS, LAP_MS, LAP_MS] });
+    expect(bare.status).toBe(201);
+    const lapsBefore = await lapRows(bare.body.id);
+    expect(lapsBefore.map((l) => l.device_timed)).toEqual([0, 0, 0]);
+
+    const res = await withToken(token, "POST", `/events/${eventId}/sessions/telemetry`, telemetry());
+    expect(res).toEqual({
+      status: 200,
+      body: {
+        id: bare.body.id,
+        duplicate: true,
+        upgraded: true,
+        laps: [LAP_MS, LAP_MS, LAP_MS],
+        timing: "laps",
+        channels: expect.arrayContaining(["speed"]),
+        trace: true,
+      },
+    });
+    expect(await sessionCount(user.id)).toBe(1);
+    const row = await sessionRow(bare.body.id);
+    expect(row.label).toBe("20:31 session");
+    expect(JSON.parse(row.trace).length).toBeGreaterThan(100);
+    expect(JSON.parse(row.trace_geo)).toEqual({ lat: expect.any(Number), lon: expect.any(Number) });
+    expect(JSON.parse(row.channels).laps).toHaveLength(3);
+    // Same lap rows, same ids; the 0018 trigger now counts them device-timed.
+    const lapsAfter = await lapRows(bare.body.id);
+    expect(lapsAfter.map(({ id, lap_num, time_ms }) => ({ id, lap_num, time_ms }))).toEqual(
+      lapsBefore.map(({ id, lap_num, time_ms }) => ({ id, lap_num, time_ms }))
+    );
+    expect(lapsAfter.map((l) => l.device_timed)).toEqual([1, 1, 1]);
+  });
+
+  it("is never overwritten once it has telemetry", async () => {
+    const user = await signedInUser();
+    const eventId = await newEvent(user.api, "2026-03-20");
+    const token = await pairDevice(user.token);
+    const first = await withToken(token, "POST", `/events/${eventId}/sessions/telemetry`, telemetry());
+    expect(first.status).toBe(201);
+    const before = await sessionRow(first.body.id);
+    const again = await withToken(token, "POST", `/events/${eventId}/sessions/telemetry`, { ...telemetry(), label: "Again" });
+    expect(again).toEqual({ status: 200, body: { id: first.body.id, duplicate: true } });
+    // Nor by a laps-only send of the same laps.
+    expect(await withToken(token, "POST", `/events/${eventId}/sessions`, { laps: [LAP_MS, LAP_MS, LAP_MS] })).toEqual({
+      status: 200,
+      body: { id: first.body.id, duplicate: true },
+    });
+    expect(await sessionRow(first.body.id)).toEqual(before);
+    expect(await sessionCount(user.id)).toBe(1);
+  });
+});
+
 describe("a Settings token's events", () => {
   it("are written exactly as before: no fallback, the text untouched", async () => {
     const user = await signedInUser();
@@ -307,6 +438,28 @@ describe("a Settings token's events", () => {
       expect(ev.body).toEqual({ id: expect.any(Number) });
       expect(ev.body.id).not.toBe(mine.body.id);
     }
+  });
+});
+
+describe("a Settings token's sessions", () => {
+  it("are always new, even with the same laps, and never filled in", async () => {
+    const user = await signedInUser();
+    const eventId = (await user.api("POST", "/events", { track_name: "VIR Full", start_date: "2026-03-20" })).body.id;
+    const minted = await user.api("POST", "/me/tokens", { name: "Lap timer script" });
+    const token = minted.body.token;
+    for (let i = 0; i < 2; i++) {
+      const res = await withToken(token, "POST", `/events/${eventId}/sessions`, { laps: [LAP_MS, LAP_MS, LAP_MS] });
+      expect(res.status).toBe(201);
+      expect(res.body).toEqual({ id: expect.any(Number) });
+    }
+    const tel = await withToken(token, "POST", `/events/${eventId}/sessions/telemetry`, {
+      samples: circleSamples(),
+      laps: deviceLaps(3),
+    });
+    expect(tel.status).toBe(201);
+    expect(tel.body.duplicate).toBeUndefined();
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM sessions WHERE event_id = ?").bind(eventId).first<{ n: number }>();
+    expect(n!.n).toBe(3);
   });
 });
 
