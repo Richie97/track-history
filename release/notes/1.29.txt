@@ -1,3 +1,4 @@
 - Corner trends: each track page now follows every corner across your events there, with minimum speed and time through it, so you can see where the lap time came from.
+- Your car's setup now lives in the garage: save alignment, cold pressures, dampers and sway bars once, and every event from that date starts from it. Log only what you change that day.
 - A second set of wheels goes in the garage as its own part, swapping with the first and keeping its own track hours.
 - Bug fixes and polish.
