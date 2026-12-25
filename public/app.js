@@ -61,6 +61,9 @@ import { initPullRefresh } from "./js/pull-refresh.js";
 import { initAnalytics, openConsentBanner, trackPageView } from "./js/analytics.js";
 import { PROFILE_GROUPS, profileBody, profileSections } from "./js/profile.js";
 import { sampleStarts } from "./js/sample.js";
+import {
+  HISTORY_TITLE, bindHistoryImport, clearHistoryDraft, importedText, undoQuestion, undoneText,
+} from "./js/import/history-ui.js";
 import { inviteExpiryText, lastViewedText, studentLine } from "./js/coaching.js";
 import {
   COMMENTS_HEADING,
@@ -1157,6 +1160,7 @@ function shell(content) {
           <div class="menu" id="add-dropdown" hidden>
             <a class="menu-item" href="#/new">Add event</a>
             <a class="menu-item" href="#/import">Import laps</a>
+            <a class="menu-item" href="#/import/history">Bring in past track days</a>
             <a class="menu-item" href="/get" target="_blank" rel="noopener">Record laps <span class="menu-note">in the phone app ↗</span></a>
           </div>
         </div>
@@ -1234,6 +1238,8 @@ function shell(content) {
     closeCoach();
     await clearAiKeys();
     clearUnitsCache();
+    clearHistoryDraft();
+    importNotice = null;
     renderLogin();
   };
   return document.getElementById("view");
@@ -1397,7 +1403,8 @@ async function viewDashboard() {
   // Tracks heading, Year in review and the share panel all describe a logbook
   // that isn't there yet — one welcome card says what to do instead.
   if (events.length === 0) {
-    shell(`
+    const empty = shell(`
+      ${importNoticeHtml()}
       <div class="panel welcome">
         ${emptyHtml({
           title: "Welcome to Track Evolution",
@@ -1405,6 +1412,7 @@ async function viewDashboard() {
         })}
         <div class="btn-row welcome-doors">
           <a class="btn primary" href="#/new">Add your first event</a>
+          <a class="btn" href="#/import/history">Bring in past track days</a>
           <a class="btn" href="#/sample">See a sample logbook</a>
         </div>
         <div class="welcome-guide">
@@ -1415,6 +1423,7 @@ async function viewDashboard() {
         </div>
       </div>
     `);
+    bindImportNotice(empty);
     return;
   }
 
@@ -1423,6 +1432,7 @@ async function viewDashboard() {
   const hasHistory = events.some((e) => !isUpcoming(e));
   const slug = state.me.share_slug || "";
   const view = shell(`
+    ${importNoticeHtml()}
     ${hasHistory ? `<div class="btn-row" style="margin-top:20px"><a class="btn" href="#/year">Year in review</a></div>` : ""}
     ${showWrapped ? wrappedHeroHtml(wrapYear) : ""}
     ${feed ? commentsCardHtml(feed) : ""}
@@ -1454,6 +1464,7 @@ async function viewDashboard() {
       <div id="share-msg" class="hint" style="margin-top:6px"></div>
     </div>` : ""}
   `);
+  bindImportNotice(view);
   // Warm the offline cache in the background while we're on the dashboard.
   scheduleWarm();
 
@@ -4993,6 +5004,13 @@ async function viewEventForm(eventId, presetTrack, presetCar) {
 // was driven (js/import/locate.js) and the review groups them into events to
 // confirm (js/import/auto.js). The event page's and the New Event form's
 // imports are unchanged — there the event is the driver's own answer.
+// Today where the driver is, which is what an import calls upcoming by.
+function localToday() {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 async function viewImport() {
   const [tracks, catalog, events, vehicles] = await Promise.all([
     api("/tracks"),
@@ -5015,16 +5033,15 @@ async function viewImport() {
       </div>
     </div>
     ${canViewChannels(state.entitlement) ? "" : proNoteHtml(IMPORT_FREE_NOTE)}
+    <div class="hint">Have a list of past track days instead? <a href="#/import/history">Bring it in from a spreadsheet</a></div>
     <div id="pdr-review"></div>
   `);
-  const now = new Date();
-  const pad = (n) => String(n).padStart(2, "0");
   const ctx = {
     tracks,
     catalog,
     events,
     defaultCar: vehicles.find((v) => v.is_default)?.name ?? null,
-    today: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
+    today: localToday(),
     fmtDate,
     onDone: (eventIds) => {
       const ids = [...new Set(eventIds.map(String))];
@@ -5033,6 +5050,67 @@ async function viewImport() {
   };
   const clips = clipImportContext();
   bindTelemetryImport(view, null, () => {}, { clips, auto: (box, results) => reviewAuto(box, results, ctx, { clips }) });
+}
+
+// Past track days from a spreadsheet (NS-64). Its own page rather than a file
+// type on the one above: this one makes events from lines, that one laps from
+// recordings. The page is js/import/history-ui.js; the reading, history.js.
+async function viewImportHistory() {
+  const [tracks, catalog, events, vehicles] = await Promise.all([
+    api("/tracks"),
+    api("/catalog"),
+    api("/events"),
+    api("/vehicles"),
+  ]);
+  const view = shell(`<h1>${HISTORY_TITLE}</h1><div id="hist"></div>`);
+  bindHistoryImport(view.querySelector("#hist"), {
+    user: state.me.id,
+    logbook: { tracks, catalog, events, today: localToday(), units: currentUnits() },
+    cars: vehicles.map((v) => v.name),
+    shared: !!state.me.share_slug,
+    bindCombo,
+    onDone: ({ id, event_count }) => {
+      importNotice = { id, text: importedText(event_count) };
+      location.hash = "#/";
+    },
+  });
+}
+
+// What the dashboard says right after an import, or its undo: once, until the
+// driver goes somewhere else. Undo stays in Settings.
+let importNotice = null;
+const importNoticeHtml = () =>
+  importNotice
+    ? `<div class="sync-banner import-notice" role="status">${esc(importNotice.text)}
+        ${importNotice.id != null ? `<button type="button" class="btn small" data-import-undo="${importNotice.id}">Undo</button>` : ""}
+        <span data-import-error></span>
+      </div>`
+    : "";
+function bindImportNotice(view) {
+  const btn = view.querySelector(".import-notice [data-import-undo]");
+  if (!btn) return;
+  btn.onclick = () =>
+    undoImport(btn, view.querySelector("[data-import-error]"), (done) => {
+      importNotice = { text: undoneText(done) };
+      route();
+    });
+}
+
+// Undo one import, after saying what goes and what stays. Asked of the server
+// each time (`cache: false`): what stays depends on what each event holds now.
+async function undoImport(btn, errorEl, onDone) {
+  const id = Number(btn.dataset.importUndo);
+  btn.disabled = true;
+  errorEl.textContent = "";
+  try {
+    const row = (await api("/imports", { cache: false })).find((r) => r.id === id);
+    if (row && !confirm(undoQuestion(row))) return;
+    onDone(row ? await api(`/imports/${id}`, { method: "DELETE" }) : { deleted: 0, kept: 0 });
+  } catch (err) {
+    errorEl.textContent = isNetworkError(err) ? "You're offline. Undo needs a connection." : err.message;
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 // --- settings (garage + legal) ---
@@ -5272,6 +5350,12 @@ async function viewSettings(params = new URLSearchParams()) {
         exportOffline() ? `<div class="hint" style="margin:8px 0 0">${EXPORT_OFFLINE}</div>` : ""
       }</div>
     </div>
+    <h3 class="settings-sub">Past track days</h3>
+    <div class="hint" style="margin:0 0 4px">Bring in the events you've kept in a spreadsheet.</div>
+    <div class="panel" id="imports-panel">
+      <a class="btn small" href="#/import/history">${HISTORY_TITLE}</a>
+      <div id="imports-list"></div>
+    </div>
     <h3 class="settings-sub">API tokens</h3>
     <div class="hint" style="margin:0 0 4px">Let your own scripts add events, sessions and laps. A token reaches your tracks, events, sessions and laps, and nothing else. <a href="${DOCS_URL}/docs/api.html" target="_blank" rel="noopener">API docs ↗</a></div>
     <div class="panel" id="token-panel"><div class="hint" style="margin:0">Loading…</div></div>
@@ -5416,6 +5500,26 @@ async function viewSettings(params = new URLSearchParams()) {
       }
     };
   });
+
+  // --- imports of past track days, each with its undo (NS-64) ---
+  const importsList = view.querySelector("#imports-list");
+  const drawImports = async (said = "") => {
+    const rows = await api("/imports", { cache: false }).catch(() => []);
+    if (!importsList.isConnected) return;
+    const live = rows.filter((r) => r.remaining > 0);
+    importsList.innerHTML = `${live
+      .map(
+        (r) => `<div class="check-item">
+          <span>${r.remaining} event${r.remaining === 1 ? "" : "s"} <span class="hint-inline">brought in ${dateOfMs(r.created_at)}</span></span>
+          <button type="button" class="btn small" data-import-undo="${r.id}">Undo</button>
+        </div>`
+      )
+      .join("")}<div class="hint" id="imports-said" role="status">${esc(said)}</div>`;
+    importsList.querySelectorAll("[data-import-undo]").forEach((b) => {
+      b.onclick = () => undoImport(b, importsList.querySelector("#imports-said"), (done) => drawImports(undoneText(done)));
+    });
+  };
+  drawImports();
 
   // --- the AI Coach's keys (#319) ---
   // Drawn after the page: reading what this browser remembered is async. A
@@ -8006,6 +8110,7 @@ async function routeView() {
   const [path, query] = hash.slice(1).split("?");
   const params = new URLSearchParams(query || "");
   const parts = path.split("/").filter(Boolean);
+  if (parts.length) importNotice = null;
   // An invite link opened while signed out comes back here after sign-in with
   // the token still waiting; send it to the page that accepts it.
   if (pendingInvite() && parts[0] !== "coach" && !inviteRedirectDone) {
@@ -8034,6 +8139,7 @@ async function routeView() {
     if (parts[0] === "event" && parts[1]) return await viewEvent(parts[1]);
     if (parts[0] === "garage") return await viewGarage();
     if (parts[0] === "vehicle" && parts[1]) return await viewVehicle(parts[1]);
+    if (parts[0] === "import" && parts[1] === "history") return await viewImportHistory();
     if (parts[0] === "import") return await viewImport();
     if (parts[0] === "new") return await viewEventForm(null, params.get("track"), params.get("car"));
     if (parts[0] === "year") return await viewYear(params);
