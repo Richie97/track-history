@@ -85,6 +85,13 @@ Documentation is hand-maintained in `README.md`, the docs site, `AGENTS.md` and 
      user agent marked `TrackEvolution-App`, which `site/analytics.js` reads
      to load nothing and show no banner. Keep it organizer-neutral and point at the
      event's own rules rather than restating them.
+   - `site/docs/past-track-days.html` — bringing in a spreadsheet of past
+     track days on the web (NS-64, `#/import/history`), between *Your first
+     track day* and *Telemetry import* in the sidebar and the pager. It
+     quotes the page's own words (`public/js/import/history-ui.js`) and
+     states its limits and what an undo keeps (`src/lib/imports.ts`,
+     `src/routes/imports.ts`), so a change to either owes it the edit. Its
+     steps are a HowTo.
    - The **guides** (the sidebar's *Guides* group, between *AI assistants*
      and the privacy policy in the pager), fourteen pages that each answer
      a question drivers search for whether or not they use the app, in
@@ -239,8 +246,8 @@ Documentation is hand-maintained in `README.md`, the docs site, `AGENTS.md` and 
      **generated** by `tools/site-howto.mjs` (`npm run site:howto`) and
      never hand-edited, so **an edit to a marked list's steps, its heading
      or its page's `<h1>` owes a regenerate**, and the test fails until it
-     is done. Marked today: the six per-source import pages (their browser
-     and phone lists), `lap-recording.html` (*How it works*), `ai.html`
+     is done. Marked today: `past-track-days.html` (*Paste your list*), the six per-source
+     import pages (their browser and phone lists), `lap-recording.html` (*How it works*), `ai.html`
      (*Connecting Claude*), `index.html` (*Share with a coach*) and
      `account-deletion.html` (*The steps*). Mark a list only when it is a
      procedure the reader follows in order — not a schedule or a checklist
