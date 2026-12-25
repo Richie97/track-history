@@ -242,6 +242,25 @@ struct SettingsScreen: View {
                 }
             }
 
+            // The sample logbook's second door (NS-64); the first is the
+            // dashboard's first-run card.
+            TESectionHeader("Sample logbook")
+            TECard {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("A made-up driver's two seasons, with every chart to open. It's never part of your logbook.")
+                        .teStyle(.sm)
+                        .foregroundStyle(Color(.textMuted))
+                    Button {
+                        router.push(.sample(page: .home))
+                    } label: {
+                        legalRow("Open the sample logbook", symbol: "chevron.right")
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("sampleLogbook")
+                }
+            }
+
             TESectionHeader("About & legal")
             TECard {
                 VStack(alignment: .leading, spacing: 12) {

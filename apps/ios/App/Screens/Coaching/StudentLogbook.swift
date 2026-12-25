@@ -226,19 +226,7 @@ struct StudentHomeScreen: View {
 
             if !upcoming.isEmpty {
                 TESectionHeader("Upcoming")
-                ForEach(upcoming) { event in
-                    TENavCard(route: .event(event.id), identifier: "studentUpcoming") {
-                        Text(event.trackName)
-                            .teStyle(.h3)
-                            .foregroundStyle(Color(.textStrong))
-                        if let countdown = EventDates.fmtCountdown(event.startDate) {
-                            Text(countdown)
-                                .teStyle(.sm)
-                                .foregroundStyle(Color(.accentInk))
-                        }
-                        TEMeta([EventDates.fmtDate(event.startDate), event.club, event.runGroup])
-                    }
-                }
+                ForEach(upcoming) { ReadOnlyUpcomingCard(event: $0) }
             }
 
             if !events.isEmpty {
@@ -248,25 +236,7 @@ struct StudentHomeScreen: View {
                 if past.isEmpty {
                     TEEmpty("No events logged yet.")
                 } else {
-                    ForEach(past.prefix(8)) { event in
-                        TENavCard(route: .event(event.id), identifier: "studentEvent") {
-                            HStack(alignment: .firstTextBaseline) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(event.trackName)
-                                        .teStyle(.bodyStrong)
-                                        .foregroundStyle(Color(.textStrong))
-                                    TEMeta([EventDates.fmtDate(event.startDate), event.runGroup, event.car])
-                                }
-                                Spacer(minLength: 8)
-                                VStack(alignment: .trailing, spacing: 2) {
-                                    TETime(ms: event.bestMs)
-                                    Text(fmtCount(event.lapCount, "lap"))
-                                        .teStyle(.xxs)
-                                        .foregroundStyle(Color(.textFaint))
-                                }
-                            }
-                        }
-                    }
+                    ForEach(past.prefix(8)) { ReadOnlyEventCard(event: $0) }
                 }
 
                 TESectionHeader("Tracks")
@@ -281,18 +251,7 @@ struct StudentHomeScreen: View {
 
             if !vehicles.isEmpty {
                 TESectionHeader("Cars")
-                ForEach(vehicles) { vehicle in
-                    TENavCard(route: .vehicle(vehicle.id), identifier: "studentCar") {
-                        Text(vehicle.name)
-                            .teStyle(.h3)
-                            .foregroundStyle(Color(.textStrong))
-                        Text(Garage.vehicleTileLine(
-                            Garage.vehicleLogbook(vehicle.id, events, today: EventDates.todayISO())
-                        ))
-                        .teStyle(.xs)
-                        .foregroundStyle(Color(.textMuted))
-                    }
-                }
+                ForEach(vehicles) { ReadOnlyCarCard(vehicle: $0, events: events) }
             }
         }
         .refreshable { await load() }
@@ -314,6 +273,71 @@ struct StudentHomeScreen: View {
             state = .failed(error.message)
         } catch {
             state = .failed(error.localizedDescription)
+        }
+    }
+}
+
+// MARK: - The rows of a read-only front page
+
+/// The next day out, on a student's front page and the sample's (NS-64).
+struct ReadOnlyUpcomingCard: View {
+    let event: Event
+
+    var body: some View {
+        TENavCard(route: .event(event.id), identifier: "studentUpcoming") {
+            Text(event.trackName)
+                .teStyle(.h3)
+                .foregroundStyle(Color(.textStrong))
+            if let countdown = EventDates.fmtCountdown(event.startDate) {
+                Text(countdown)
+                    .teStyle(.sm)
+                    .foregroundStyle(Color(.accentInk))
+            }
+            TEMeta([EventDates.fmtDate(event.startDate), event.club, event.runGroup])
+        }
+    }
+}
+
+/// A past event on a student's front page and the sample's (NS-64).
+struct ReadOnlyEventCard: View {
+    let event: Event
+
+    var body: some View {
+        TENavCard(route: .event(event.id), identifier: "studentEvent") {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(event.trackName)
+                        .teStyle(.bodyStrong)
+                        .foregroundStyle(Color(.textStrong))
+                    TEMeta([EventDates.fmtDate(event.startDate), event.runGroup, event.car])
+                }
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 2) {
+                    TETime(ms: event.bestMs)
+                    Text(fmtCount(event.lapCount, "lap"))
+                        .teStyle(.xxs)
+                        .foregroundStyle(Color(.textFaint))
+                }
+            }
+        }
+    }
+}
+
+/// A car on a student's front page and the sample's (NS-64).
+struct ReadOnlyCarCard: View {
+    let vehicle: Vehicle
+    let events: [Event]
+
+    var body: some View {
+        TENavCard(route: .vehicle(vehicle.id), identifier: "studentCar") {
+            Text(vehicle.name)
+                .teStyle(.h3)
+                .foregroundStyle(Color(.textStrong))
+            Text(Garage.vehicleTileLine(
+                Garage.vehicleLogbook(vehicle.id, events, today: EventDates.todayISO())
+            ))
+            .teStyle(.xs)
+            .foregroundStyle(Color(.textMuted))
         }
     }
 }

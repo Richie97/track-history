@@ -824,7 +824,7 @@ final class TrackModel {
             state = .ready
             // The share link is the owner's: a coach's client has no `/me` for
             // the student to ask (NS-38).
-            if api.studentId == nil {
+            if api.scopePrefix == nil {
                 shareSlug = (try? await api.me())?.user.shareSlug
             }
         } catch let error as APIError {

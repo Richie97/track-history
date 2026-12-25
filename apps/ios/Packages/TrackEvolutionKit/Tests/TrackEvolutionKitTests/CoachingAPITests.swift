@@ -138,8 +138,8 @@ struct CoachingAPITests {
         }
         _ = try await api.scoped(to: .me).events()
         #expect(seen.last?.url?.path == "/api/events")
-        #expect(api.scoped(to: .me).studentId == nil)
-        #expect(api.scoped(to: .student(id: 4, name: nil, pro: false)).studentId == 4)
+        #expect(api.scoped(to: .me).scopePrefix == nil)
+        #expect(api.scoped(to: .student(id: 4, name: nil, pro: false)).scopePrefix == "/students/4")
     }
 
     @Test func anInvitePreviewIsNeverCached() async throws {

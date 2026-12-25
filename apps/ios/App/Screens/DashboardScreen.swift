@@ -179,11 +179,11 @@ struct DashboardScreen: View {
                     .teStyle(.h2)
                     .foregroundStyle(Color(.textStrong))
                     .accessibilityAddTraits(.isHeader)
-                Text(Self.welcomeText(runsOnMac: Platform.runsOnMac))
+                Text(Self.welcomeText)
                     .teStyle(.sm)
                     .foregroundStyle(Color(.textMuted))
                     .fixedSize(horizontal: false, vertical: true)
-                // Side by side where both fit on one line each, else stacked at
+                // Side by side where they all fit on one line each, else stacked at
                 // full width: in the iPad sidebar the row is a phone's width and
                 // "Add your first event" would otherwise wrap onto two lines. An
                 // `HStack` can't be the first candidate — its ideal width is the
@@ -194,49 +194,69 @@ struct DashboardScreen: View {
                     VStack(spacing: 10) { welcomeButtons }
                 }
                 .padding(.top, 4)
+                // Where the recorder has the third button, a file from a camera
+                // or a lap timer is a line; it is in the + menu too.
+                if offersRecorder {
+                    welcomeLine("Import laps from a file", .importVideo(eventId: nil, incoming: nil), "welcomeImport")
+                }
+                // The import is on the web (NS-64), so this says where.
+                welcomeLine("Have past track days in a spreadsheet?", .spreadsheetHelp, "welcomeSpreadsheet")
                 // For a driver who has never been on track — the guide on
                 // the docs site, as the web's and Android's cards link it, read
                 // in the app's own web view rather than Safari.
-                Button {
-                    openFromList(.trackDaysGuide)
-                } label: {
-                    HStack(spacing: 4) {
-                        Text("New to track days? Start here")
-                        Image(systemName: "chevron.right")
-                            .accessibilityHidden(true)
-                    }
-                    .teStyle(.sm)
-                    .foregroundStyle(Color(.accentInk))
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("welcomeTrackDaysGuide")
+                welcomeLine("New to track days? Start here", .trackDaysGuide, "welcomeTrackDaysGuide")
             }
         }
         .accessibilityIdentifier("welcomeCard")
     }
 
+    private func welcomeLine(_ text: String, _ route: Route, _ identifier: String) -> some View {
+        Button {
+            openFromList(route)
+        } label: {
+            HStack(spacing: 4) {
+                Text(text)
+                    .multilineTextAlignment(.leading)
+                Image(systemName: "chevron.right")
+                    .accessibilityHidden(true)
+            }
+            .teStyle(.sm)
+            .foregroundStyle(Color(.accentInk))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
+    }
+
+    private var offersRecorder: Bool {
+        Platform.dashboardOffersRecorder(runsOnMac: Platform.runsOnMac, recorderIdle: recorder.phase == .idle)
+    }
+
+    /// Three at most (NS-64): add, record — or, with no recorder to offer,
+    /// import — and look around.
     @ViewBuilder
     private var welcomeButtons: some View {
         Button("Add your first event") { openFromList(.eventForm(.new(presetTrack: nil))) }
             .buttonStyle(TEButtonStyle(kind: .accent))
             .accessibilityIdentifier("welcomeAddEvent")
-        if Platform.dashboardOffersRecorder(runsOnMac: Platform.runsOnMac, recorderIdle: recorder.phase == .idle) {
+        if offersRecorder {
             Button("Record laps") { openFromList(.record(eventId: nil)) }
                 .buttonStyle(TEButtonStyle(kind: .quiet))
                 .accessibilityIdentifier("welcomeRecord")
                 .accessibilityLabel(Self.recordLabel(nil))
+        } else {
+            // Start a logbook from files, no event typed first (NS-57).
+            Button("Import laps") { openFromList(.importVideo(eventId: nil, incoming: nil)) }
+                .buttonStyle(TEButtonStyle(kind: .quiet))
+                .accessibilityIdentifier("welcomeImport")
         }
-        // Start a logbook from files, no event typed first (NS-57).
-        Button("Import laps") { openFromList(.importVideo(eventId: nil, incoming: nil)) }
+        Button("See a sample logbook") { openFromList(.sample(page: .home)) }
             .buttonStyle(TEButtonStyle(kind: .quiet))
-            .accessibilityIdentifier("welcomeImport")
+            .accessibilityIdentifier("welcomeSample")
     }
 
-    /// The Mac has no recorder (epic #230), so it points at the phone instead.
-    static func welcomeText(runsOnMac: Bool) -> String {
-        let record = runsOnMac ? "record them with the app on your iPhone" : "record them on track"
-        return "Start with an event — the track, the date, the car. Then add laps: \(record), import a file, or type them in."
-    }
+    /// The web's and Android's words.
+    static let welcomeText = "Add a track day, past or coming up. The track and the date are enough to start."
 
     private func logbook(_ model: DashboardModel) -> some View {
         TEPage {

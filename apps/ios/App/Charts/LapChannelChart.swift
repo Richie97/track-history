@@ -157,6 +157,9 @@ struct LapChannelPanel: View {
     /// Whose session this is — a coach reading a student's says so in place of
     /// the upsell (NS-38).
     @Environment(\.logbookOwner) private var owner
+    /// The viewer, for the sample's line about Pro (NS-64). Optional because a
+    /// shared page draws the panel with nobody signed in.
+    @Environment(AuthController.self) private var auth: AuthController?
 
     /// Channel-lap indexes in slot order — oldest first, so the eviction in
     /// `ChannelGraphs.toggle` drops the one you selected longest ago.
@@ -390,6 +393,13 @@ struct LapChannelPanel: View {
     var body: some View {
         let f = frame()
         VStack(alignment: .leading, spacing: 14) {
+            if let note = owner.sampleProNote(viewer: auth?.entitlement) {
+                Text(note)
+                    .teStyle(.sm)
+                    .foregroundStyle(Color(.textMuted))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("sampleProNote")
+            }
             if canTime {
                 axisSwitch
             }

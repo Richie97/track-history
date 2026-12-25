@@ -66,6 +66,13 @@ enum Route: Hashable {
     /// that write — the form, the recorder, the importer, the leaderboard — have
     /// no student counterpart to reach by accident.
     case student(id: Int, page: StudentPage)
+    /// The sample logbook (NS-64): a made-up driver's, on a student's pages under
+    /// `LogbookOwner.sample`. From the dashboard's first-run card, and from
+    /// Settings.
+    case sample(page: StudentPage)
+    /// How to bring in a spreadsheet of past track days (NS-64): a page of words,
+    /// since the import itself is on the web.
+    case spreadsheetHelp
     /// *Your first track day*, the docs site's guide, in an in-app web view —
     /// from the dashboard's first-run card and from Settings. Opens wherever you
     /// are, like Settings.
@@ -128,27 +135,42 @@ extension LogbookOwner {
     /// logbook's routes are themselves; in a student's, a page they have is
     /// kept inside their logbook, and anything else (a form, the recorder, the
     /// leaderboard) lands on their dashboard rather than on the coach's own
-    /// logbook. Those doors are hidden in a student's pages anyway; this is the
+    /// logbook. The sample's (NS-64) are the same pages, less the two it hasn't:
+    /// a comment and the map. Those doors are hidden in a student's pages anyway; this is the
     /// net under them.
     func link(_ route: Route) -> Route {
-        guard case .student(let id, _, _) = self else { return route }
-        return switch route {
-        case .event(let eventId): .student(id: id, page: .event(eventId))
-        case .track(let trackId): .student(id: id, page: .track(trackId))
-        case .vehicle(let vehicleId): .student(id: id, page: .vehicle(vehicleId))
+        switch self {
+        case .me: route
+        case .student(let id, _, _): Self.page(for: route).map { Route.student(id: id, page: $0) } ?? route
+        case .sample:
+            switch Self.page(for: route) {
+            case .sessionComment, .trackMap: .sample(page: .home)
+            case let page?: .sample(page: page)
+            case nil: route
+            }
+        }
+    }
+
+    /// The page of a read-only logbook a route is, its home for one it hasn't,
+    /// and nil for a route already inside one.
+    private static func page(for route: Route) -> StudentPage? {
+        switch route {
+        case .event(let eventId): .event(eventId)
+        case .track(let trackId): .track(trackId)
+        case .vehicle(let vehicleId): .vehicle(vehicleId)
         case .lap(let eventId, let sessionId, let lapId):
-            .student(id: id, page: .lap(eventId: eventId, sessionId: sessionId, lapId: lapId))
+            .lap(eventId: eventId, sessionId: sessionId, lapId: lapId)
         case .sessionCompare(let eventId, let sessionId, let lapId):
-            .student(id: id, page: .sessionCompare(eventId: eventId, sessionId: sessionId, lapId: lapId))
+            .sessionCompare(eventId: eventId, sessionId: sessionId, lapId: lapId)
         case .sessionComment(let eventId, let sessionId, _):
-            .student(id: id, page: .sessionComment(eventId: eventId, sessionId: sessionId))
+            .sessionComment(eventId: eventId, sessionId: sessionId)
         case .trackMap(.session(let eventId, let sessionId)):
-            .student(id: id, page: .trackMap(eventId: eventId, sessionId: sessionId))
-        case .student: route
+            .trackMap(eventId: eventId, sessionId: sessionId)
+        case .student, .sample: nil
         case .eventForm, .leaderboard, .settings, .record, .importVideo, .shared, .sharedItem, .wrapped,
-             .coaching, .profile, .coachInvite, .trackDaysGuide, .setupForm, .vehicleSetup,
+             .coaching, .profile, .coachInvite, .trackDaysGuide, .spreadsheetHelp, .setupForm, .vehicleSetup,
              .trackMap(.leaderboardLap), .youtubeUpload:
-            .student(id: id, page: .home)
+            .home
         }
     }
 }
@@ -172,7 +194,8 @@ extension Route {
         switch self {
         case .record, .importVideo, .wrapped: true
         case .event, .eventForm, .track, .leaderboard, .vehicle, .settings, .shared, .sharedItem, .lap,
-             .sessionCompare, .coaching, .profile, .coachInvite, .student, .trackDaysGuide, .setupForm,
+             .sessionCompare, .coaching, .profile, .coachInvite, .student, .sample, .trackDaysGuide,
+             .spreadsheetHelp, .setupForm,
              .vehicleSetup, .sessionComment, .trackMap, .youtubeUpload: false
         }
     }
@@ -215,12 +238,12 @@ extension Route {
     var tab: AppTab? {
         switch self {
         case .vehicle, .vehicleSetup: .garage
-        case .settings, .coaching, .profile, .trackDaysGuide: nil
+        case .settings, .coaching, .profile, .trackDaysGuide, .spreadsheetHelp: nil
         // A student's logbook is a pushed destination on the Events tab, never a
         // third tab (NS-38) — their car included, which is theirs, not your
         // garage's.
         case .event, .eventForm, .track, .leaderboard, .record, .importVideo, .shared, .sharedItem, .lap,
-             .sessionCompare, .wrapped, .coachInvite, .student, .setupForm, .sessionComment, .trackMap,
+             .sessionCompare, .wrapped, .coachInvite, .student, .sample, .setupForm, .sessionComment, .trackMap,
              .youtubeUpload: .events
         }
     }
@@ -441,6 +464,19 @@ final class AppRouter {
             tab = .events
             eventsPath = [route]
         }
+    }
+
+    /// Leave the sample logbook (NS-64) for your own: every page of it comes off
+    /// the stack it is on, then `route`, if there is one, goes where a link to it
+    /// would.
+    func leaveSample(to route: Route? = nil) {
+        let keep: (Route) -> Bool = { route in
+            if case .sample = route { return false }
+            return true
+        }
+        eventsPath = Array(eventsPath.prefix { keep($0) })
+        garagePath = Array(garagePath.prefix { keep($0) })
+        if let route { show(route) } else { tab = .events; eventsPath = [] }
     }
 
     /// Leave a student's logbook whose grant has gone (NS-38): every page of
@@ -684,10 +720,11 @@ final class AppRouter {
             // A vehicle id is never temp: garage writes don't queue offline, so a
             // vehicle only ever exists once the server has given it a real id.
             // A student's ids are never temp either: a coach cannot write to the
-            // logbook, so every row in it came from the server.
+            // logbook, so every row in it came from the server. Nor are the
+            // sample's, which are its files' own.
             // A shared item is someone else's, read by its token: no id in it is ours.
             case .track, .leaderboard, .vehicle, .vehicleSetup, .settings, .shared, .sharedItem, .eventForm(.new),
-                 .wrapped, .coaching, .profile, .coachInvite, .student, .trackDaysGuide,
+                 .wrapped, .coaching, .profile, .coachInvite, .student, .sample, .trackDaysGuide, .spreadsheetHelp,
                  .trackMap(.leaderboardLap), .youtubeUpload:
                 return route
             }
