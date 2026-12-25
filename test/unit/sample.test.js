@@ -141,7 +141,7 @@ describe("the sample's files", () => {
   // The dates move, so a month or a season in a note would be wrong most of
   // the year.
   it("name no month, season or year in a note", () => {
-    const words = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\b(spring|summer|autumn|fall|winter|season)\b|\b20\d\d\b/i;
+    const words = /\b(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)\b|\b(spring|summer|autumn|fall|winter|season)\b|\b20\d\d\b/i;
     const notes = details.flatMap((d) => [d.notes, ...d.sessions.map((s) => s.notes)]).filter(Boolean);
     for (const n of notes) expect(n).not.toMatch(words);
   });
