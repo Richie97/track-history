@@ -18,6 +18,7 @@ import { maps } from "../../src/routes/maps";
 import { push } from "../../src/routes/push";
 import { aiCoach } from "../../src/routes/aiCoach";
 import { apiTokens } from "../../src/routes/apiTokens";
+import { imports } from "../../src/routes/imports";
 import { LEGACY_ENTITLED_UNTIL_MS } from "../../src/lib/entitlement";
 import { apiClient, createEvent, createUser, sessionFor } from "./helpers";
 
@@ -31,7 +32,7 @@ import { apiClient, createEvent, createUser, sessionFor } from "./helpers";
 // router has to be added here, at which point its gates are enumerated too.
 // aiCoach is mounted on its own at /api/ai (so its paths below read /coach),
 // outside api.ts — see routes/aiCoach.ts — but it is /api all the same.
-const API_ROUTERS = { me, tracks, events, sessions, vehicles, share, billing, coaching, exportRoutes, clips, itemShare, youtube, comments, maps, push, aiCoach, apiTokens };
+const API_ROUTERS = { me, tracks, events, sessions, vehicles, share, billing, coaching, exportRoutes, clips, itemShare, youtube, comments, maps, push, aiCoach, apiTokens, imports };
 
 const guardedRoutes = () =>
   Object.values(API_ROUTERS)

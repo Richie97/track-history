@@ -54,6 +54,8 @@ Catalog rows are matched **by name** in every later migration (`0026`, `0040`, `
 
 `0047_api_token_vehicle.sql` (NS-62 ticket 1) adds nullable `device_codes.vehicle_id` and `api_tokens.vehicle_id`, both `REFERENCES vehicles(id) ON DELETE SET NULL`: the garage car a paired device rides in, chosen on the `/device` approval page, carried on the code row to the poll that mints the token, and changed in Settings. Every write of it folds the car's ownership into the statement (a foreign id stores null or nothing). Null on a Settings token.
 
+`0048_event_imports.sql` (NS-64 ticket 2) adds `event_imports` — one row per press of *Add 42 events*, `key` being the client's UUID, `UNIQUE (user_id, key)` so a retry can't make a second one — and nullable `events.import_id` / `tracks.import_id`, both `ON DELETE SET NULL`, which say what an undo removes. Plain and route-set, no trigger, and selected by no response, so no golden and no native model carries them.
+
 `0034_stripe.sql` (NS-49)
 
 **rebuilds `subscriptions`** to widen its `provider` CHECK to `stripe` — SQLite cannot alter a constraint — by copy, drop and rename, and so **re-creates both indexes and all three `subscriptions_entitled_*` triggers verbatim**, since triggers die with their table and a table without them still accepts every write while `users.entitled_until` silently stops following; `test/api/billing-stripe.test.ts` asserts they exist and recompute and `test/unit/migration-stripe.test.js` runs the migration over Apple, Google and legacy rows on Node's SQLite. A future change to those triggers owes the same rebuild-or-replace care. It also adds `users.stripe_customer_id` (unique, nullable), never exported (`FORBIDDEN_EXPORT_KEYS`).
