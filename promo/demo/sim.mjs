@@ -1,4 +1,6 @@
-// A car and a driver on the COTA racing line — the demo logbook's telemetry.
+// A car and a driver on a racing line — the demo logbook's telemetry, and the
+// app's sample logbook's (tools/sample, NS-64), which drives a circuit and a
+// car of its own through the same simulation.
 //
 // Quasi-steady-state lap simulation: a speed cap from each point's curvature
 // and the tyres' grip (with downforce), then a forward pass limited by power,
@@ -71,9 +73,9 @@ function driverFor(skill) {
 const powerShape = (rpm) => Math.min(1, 0.52 + 0.48 * Math.min(1, Math.max(0, (rpm - 2500) / 5900)));
 
 // Simulate one session: an out lap from pit exit, `laps` timed laps and an in
-// lap to pit entry. `skill` is the session's level (0..1), `lapSkill(i)`
+// lap to pit entry. `skill` is the session's level (0..1), `lapSkill(lap)`
 // optionally adjusts it per lap, and `rand` varies the driver corner by corner.
-export function simulateSession(track, car, { skill, laps, seed, lapTrouble = {}, startTod = 0 }) {
+export function simulateSession(track, car, { skill, laps, seed, lapTrouble = {}, lapSkill = () => 0, startTod = 0 }) {
   const R = rng(seed);
   const L = track.pts.length; // 1 m spacing
   const kL = (0.5 * RHO * car.clA) / car.massKg;
@@ -86,7 +88,7 @@ export function simulateSession(track, car, { skill, laps, seed, lapTrouble = {}
   for (let l = 0; l < laps; l++) {
     const warm = l === 0 ? -0.05 : l === 1 ? -0.012 : 0;
     const fade = l > 4 ? -0.004 * (l - 4) : 0;
-    const d = driverFor(Math.max(0, Math.min(1, skill + warm + fade)));
+    const d = driverFor(Math.max(0, Math.min(1, skill + warm + fade + lapSkill(l + 1))));
     const perCorner = track.corners.map(() => 1 + 0.017 * R.normal());
     const brakeVar = 1 + 0.035 * R.normal();
     lapsPlan.push({ d, perCorner, brakeVar, trouble: lapTrouble[l + 1] ?? null });
@@ -154,6 +156,8 @@ export function simulateSession(track, car, { skill, laps, seed, lapTrouble = {}
   v[0] = Math.min(vCap[0], 16);
   // Gear numbers are 1-based; kmhPer1000[g - 1] is gear g.
   const perK = (g) => car.kmhPer1000[g - 1];
+  // The highest gear the driver uses on track: a Z06's eighth is an overdrive.
+  const topGear = car.topGear ?? 7;
   const gearFor = (spd) => {
     const kmh = spd * 3.6;
     for (let g = 1; g <= car.kmhPer1000.length; g++) if ((kmh / perK(g)) * 1000 < 8250) return g;
@@ -230,7 +234,7 @@ export function simulateSession(track, car, { skill, laps, seed, lapTrouble = {}
     const along = ti / L;
     const wob = lineWob[segIdx].reduce((s, w) => s + w.a * Math.sin(2 * Math.PI * w.f * along + w.p), 0);
     const nx = -p.hy, ny = p.hx;
-    const ll = toLatLon(p.x + nx * wob + 0.12 * R.normal(), p.y + ny * wob + 0.12 * R.normal());
+    const ll = toLatLon(p.x + nx * wob + 0.12 * R.normal(), p.y + ny * wob + 0.12 * R.normal(), track.origin);
     out.gps.push({ t: startTod + tj, lat: ll.lat, lon: ll.lon, v: spd });
     out.dist.push({ t: startTod + tj, v: Math.max(prevDriven, driven) });
     prevDriven = Math.max(prevDriven, driven);
@@ -259,12 +263,12 @@ export function simulateSession(track, car, { skill, laps, seed, lapTrouble = {}
     // Gears: upshift at the driver's shift point, rev-matched downshifts
     // while braking, never below 2nd once rolling.
     const rpmIn = (g) => (spd * 3.6 / perK(g)) * 1000;
-    if (throttle > 60 && rpmIn(gear) > shiftAt && gear < 7) {
+    if (throttle > 60 && rpmIn(gear) > shiftAt && gear < topGear) {
       gear++;
       shiftAt = 8250 + 120 * R.normal();
     }
     while (brake > 5 && gear > 2 && rpmIn(gear - 1) < 7600) gear--;
-    while (gear < 7 && rpmIn(gear) > 8550) gear++;
+    while (gear < topGear && rpmIn(gear) > 8550) gear++;
     if (spd < 4) gear = 1;
     let rpm = rpmIn(gear);
     rpm = Math.max(1100, Math.min(car.redline, rpm + 25 * R.normal()));

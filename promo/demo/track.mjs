@@ -94,10 +94,12 @@ function resampleClosed(pts, ds) {
   return { pts: out, step, length: step * m };
 }
 
-// The racing line, resampled at 1 m, starting at the start/finish line.
-export async function loadCota(cacheDir) {
-  const race = await cached(cacheDir, "cota-raceline.csv", `${SRC}/racelines/Austin.csv`);
-  const path = resampleClosed(race.map(([x, y]) => [x, y]), 1);
+// A racing line for the simulator, from a closed polyline in local metres
+// whose first point is the start/finish line: resampled at 1 m, with its
+// corners. Also what the sample logbook's invented circuit goes through
+// (tools/sample/circuit.mjs, NS-64).
+export function buildTrack(points) {
+  const path = resampleClosed(points, 1);
   // Corners: runs where |curvature| says the car is really turning, numbered
   // from the start/finish line. Used only to vary the driver corner by corner.
   const corners = [];
@@ -112,6 +114,12 @@ export async function loadCota(cacheDir) {
     }
   });
   return { ...path, corners };
+}
+
+// The racing line, resampled at 1 m, starting at the start/finish line.
+export async function loadCota(cacheDir) {
+  const race = await cached(cacheDir, "cota-raceline.csv", `${SRC}/racelines/Austin.csv`);
+  return buildTrack(race.map(([x, y]) => [x, y]));
 }
 
 // Local metres (x east, y north) to latitude/longitude around the origin —

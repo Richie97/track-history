@@ -20,18 +20,19 @@ function wrangler(args) {
   return execFileSync(process.execPath, [WRANGLER, ...args], { cwd: ROOT, stdio: "pipe" }).toString();
 }
 
-// Wipe the scratch database and apply every migration to it.
-export function freshDatabase() {
-  rmSync(PERSIST, { recursive: true, force: true });
-  mkdirSync(PERSIST, { recursive: true });
-  wrangler(["d1", "migrations", "apply", "track-history", "--local", "--persist-to", PERSIST]);
+// Wipe the scratch database and apply every migration to it. `persist` lets
+// tools/sample/generate.mjs keep one of its own.
+export function freshDatabase(persist = PERSIST) {
+  rmSync(persist, { recursive: true, force: true });
+  mkdirSync(persist, { recursive: true });
+  wrangler(["d1", "migrations", "apply", "track-history", "--local", "--persist-to", persist]);
 }
 
 // Run SQL against the scratch database (only while no Worker holds it).
-export function execSql(sql) {
-  const file = path.join(PERSIST, "promo-exec.sql");
+export function execSql(sql, persist = PERSIST) {
+  const file = path.join(persist, "promo-exec.sql");
   writeFileSync(file, sql);
-  wrangler(["d1", "execute", "track-history", "--local", "--persist-to", PERSIST, "--file", file]);
+  wrangler(["d1", "execute", "track-history", "--local", "--persist-to", persist, "--file", file]);
 }
 
 // A session token for a user created in SQL, stored hashed exactly as
@@ -43,7 +44,7 @@ export function newToken() {
 
 // DEV_MODE answers only on local hosts (src/lib/dev.ts), which is where this
 // runs; the Google values are inert placeholders.
-export async function startWorker({ email, name, port = 0 }) {
+export async function startWorker({ email, name, port = 0, persist = PERSIST }) {
   const env = {
     DEV_MODE: "1",
     DEV_USER_EMAIL: email,
@@ -55,7 +56,7 @@ export async function startWorker({ email, name, port = 0 }) {
     config: path.join(ROOT, "wrangler.jsonc"),
     dev: {
       remote: false,
-      persist: PERSIST,
+      persist,
       server: { port },
       inspector: false,
       logLevel: "error",

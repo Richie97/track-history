@@ -24,6 +24,8 @@ Track History design system/
 # Scratch D1 the contract harness builds and tears down each run
 # (contracts/golden/ itself IS committed — it's the pinned API contract)
 contracts/.persist/
+# …and the one the sample logbook is built on (public/sample/ IS committed)
+tools/sample/.persist/
 
 # Native client build output. The Gradle wrapper itself IS committed, so CI
 # needs no local Gradle install.
