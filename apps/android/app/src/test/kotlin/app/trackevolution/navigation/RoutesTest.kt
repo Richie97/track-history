@@ -2,6 +2,7 @@ package app.trackevolution.navigation
 
 import app.trackevolution.core.DeepLink
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -184,5 +185,17 @@ class RoutesTest {
     fun `remapping a temp id keeps the student a route belongs to`() {
         assertEquals(Route.Lap(42, 11, 21, student = 7), Route.Lap(-1, 11, 21, student = 7).remapTempId(-1, 42))
         assertEquals(Route.Event(42, student = 7), Route.Event(-1, student = 7).remapTempId(-1, 42))
+    }
+
+    @Test
+    fun `the sample's pages are nobody's, and stay in the Events tab`() {
+        assertNull(Route.Event(5, sample = true).studentId)
+        assertNull(Route.Sample.studentId)
+        // Its car is read from the sample, not the viewer's own Garage.
+        assertEquals(AppTab.Events, Route.SampleVehicle(1).tab)
+        assertEquals(AppTab.Events, Route.Sample.tab)
+        assertEquals(AppTab.Events, Route.SpreadsheetHelp.tab)
+        // An event of the viewer's with the same id is another page.
+        assertNotEquals(Route.Event(5), Route.Event(5, sample = true))
     }
 }

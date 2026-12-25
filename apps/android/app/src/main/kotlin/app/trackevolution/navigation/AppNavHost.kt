@@ -54,6 +54,9 @@ import app.trackevolution.screens.CoachingScreen
 import app.trackevolution.screens.LogbookOwnerScope
 import app.trackevolution.screens.ProfileFormModel
 import app.trackevolution.screens.ProfileFormScreen
+import app.trackevolution.screens.SampleHomeModel
+import app.trackevolution.screens.SampleHomeScreen
+import app.trackevolution.screens.SpreadsheetHelpScreen
 import app.trackevolution.screens.StudentHomeModel
 import app.trackevolution.screens.StudentHomeScreen
 import app.trackevolution.screens.rememberStudentProfile
@@ -219,6 +222,30 @@ fun AppNavHost(
     }
     val onStudentGone: () -> Unit = { nav.show(Route.Coaching) }
 
+    // The sample logbook's one way out (NS-64): every page of it comes off the
+    // stack, and a driver with nothing logged yet lands on their first event.
+    val leaveSample: (Boolean) -> Unit = { hasEvents ->
+        nav.show(if (hasEvents) Route.Dashboard else Route.EventForm())
+    }
+
+    // Whose logbook a page reads, for every route that carries `student` and
+    // `sample`.
+    @Composable
+    fun OwnerScope(
+        student: Int?,
+        sample: Boolean = false,
+        content: @Composable (owner: LogbookOwner, api: ApiClient) -> Unit,
+    ) = LogbookOwnerScope(
+        api = root,
+        studentId = student,
+        sample = sample,
+        viewer = entitlement,
+        onOpenStudentHome = openStudentHome,
+        onGone = onStudentGone,
+        onLeaveSample = leaveSample,
+        content = content,
+    )
+
     // The AI Coach (#320): your own logbook only, never during a recording, and
     // never past the offline layer — the doors say "needs a connection" while
     // the last request failed at the network level.
@@ -265,7 +292,7 @@ fun AppNavHost(
 
             pageComposable<Route.Event> { entry ->
                 val route = entry.toRoute<Route.Event>()
-                LogbookOwnerScope(api, route.student, openStudentHome, onStudentGone) { owner, api ->
+                OwnerScope(route.student, route.sample) { owner, api ->
                 val model = rememberScreenModel { scope, _ -> EventModel(scope, api, route.id) }
                 // Coach comments (NS-52): their own model, keyed apart from the
                 // event's in this entry's store, with its drafts in the entry's
@@ -275,12 +302,12 @@ fun AppNavHost(
                 }
                 EventScreen(
                     model = model,
-                    comments = comments,
+                    comments = comments.takeIf { owner != LogbookOwner.Sample },
                     onCommentsGone = onStudentGone,
                     studentName = (owner as? LogbookOwner.Student)?.name,
                     checklistTemplate = checklistTemplate,
                     onEdit = { nav.navigate(Route.EventForm(editId = it)) },
-                    onOpenTrack = { nav.navigate(Route.Track(it, student = route.student)) },
+                    onOpenTrack = { nav.navigate(Route.Track(it, student = route.student, sample = route.sample)) },
                     onRecord = { nav.navigate(Route.Record(eventId = it)) },
                     // Not gated: importing is free (NS-32). What a free account
                     // gets out of a clip is the lap times, the racing line and the
@@ -302,14 +329,17 @@ fun AppNavHost(
                     // Every lap is a door (#268), and the session's overlay is a
                     // destination of its own below expanded width.
                     onOpenLap = { sessionId, lapId ->
-                        nav.navigate(Route.Lap(route.id, sessionId, lapId, student = route.student))
+                        nav.navigate(Route.Lap(route.id, sessionId, lapId, route.student, route.sample))
                     },
                     onCompareLaps = { sessionId ->
-                        nav.navigate(Route.SessionCompare(route.id, sessionId, student = route.student))
+                        nav.navigate(Route.SessionCompare(route.id, sessionId, null, route.student, route.sample))
                     },
                     // The racing line on a real map (NS-53) — a coach's view too.
-                    onOpenMap = { sessionId ->
-                        nav.navigate(Route.TrackMap.session(route.id, sessionId, route.student))
+                    // Not in the sample (NS-64), whose circuit is nowhere.
+                    onOpenMap = if (route.sample) {
+                        null
+                    } else {
+                        { sessionId: Int -> nav.navigate(Route.TrackMap.session(route.id, sessionId, route.student)) }
                     },
                     readOnly = owner.readOnly,
                     // The setup notebook (NS-40): the owner's own tier — it is
@@ -354,7 +384,7 @@ fun AppNavHost(
 
             pageComposable<Route.Lap> { entry ->
                 val route = entry.toRoute<Route.Lap>()
-                LogbookOwnerScope(api, route.student, openStudentHome, onStudentGone) { owner, api ->
+                OwnerScope(route.student, route.sample) { owner, api ->
                 // Its own model over the same event: the read comes through the
                 // offline cache the page already warmed, so this costs no request.
                 val model = rememberScreenModel { scope, _ -> EventModel(scope, api, route.eventId) }
@@ -363,14 +393,16 @@ fun AppNavHost(
                 }
                 LapDetailScreen(
                     model = model,
-                    comments = comments,
+                    comments = comments.takeIf { owner != LogbookOwner.Sample },
                     onCommentsGone = onStudentGone,
                     studentName = (owner as? LogbookOwner.Student)?.name,
                     sessionId = route.sessionId,
                     lapId = route.lapId,
                     canViewChannels = Entitlement.canViewChannels(owner.entitlement(entitlement)),
                     onCompare = {
-                        nav.navigate(Route.SessionCompare(route.eventId, route.sessionId, route.lapId, route.student))
+                        nav.navigate(
+                            Route.SessionCompare(route.eventId, route.sessionId, route.lapId, route.student, route.sample),
+                        )
                     },
                     // The importer for this lap's own event (#342) — not for a coach.
                     onImport = if (owner.readOnly) null else { { nav.navigate(Route.Import(eventId = route.eventId)) } },
@@ -383,14 +415,16 @@ fun AppNavHost(
                     // The stage's lap stepper (NS-51) replaces this destination,
                     // so Back still returns to the event; the place on track
                     // crosses through the handoff.
-                    onOpenMap = {
-                        nav.navigate(Route.TrackMap.session(route.eventId, route.sessionId, route.student))
+                    onOpenMap = if (route.sample) {
+                        null
+                    } else {
+                        { nav.navigate(Route.TrackMap.session(route.eventId, route.sessionId, route.student)) }
                     },
                     // The upload form (NS-46); the panel draws nothing for a coach.
                     onYouTubeUpload = { clipId -> nav.navigate(Route.YouTubeUpload(clipId)) },
                     onStepLap = { lapId, k ->
                         k?.let { StageHandoff.put(lapId, it) }
-                        nav.navigate(Route.Lap(route.eventId, route.sessionId, lapId, route.student)) {
+                        nav.navigate(Route.Lap(route.eventId, route.sessionId, lapId, route.student, route.sample)) {
                             popUpTo<Route.Lap> { inclusive = true }
                         }
                     },
@@ -418,14 +452,14 @@ fun AppNavHost(
 
             pageComposable<Route.SessionCompare> { entry ->
                 val route = entry.toRoute<Route.SessionCompare>()
-                LogbookOwnerScope(api, route.student, openStudentHome, onStudentGone) { owner, api ->
+                OwnerScope(route.student, route.sample) { owner, api ->
                 val model = rememberScreenModel { scope, _ -> EventModel(scope, api, route.eventId) }
                 val comments = rememberScreenModel(key = "comments") { scope, handle ->
                     CommentsModel(scope, api, owner, route.eventId, handle)
                 }
                 SessionCompareScreen(
                     model = model,
-                    comments = comments,
+                    comments = comments.takeIf { owner != LogbookOwner.Sample },
                     sessionId = route.sessionId,
                     lapId = route.lapId,
                     canViewChannels = Entitlement.canViewChannels(owner.entitlement(entitlement)),
@@ -489,7 +523,7 @@ fun AppNavHost(
 
             pageComposable<Route.Track> { entry ->
                 val route = entry.toRoute<Route.Track>()
-                LogbookOwnerScope(api, route.student, openStudentHome, onStudentGone) { owner, api ->
+                OwnerScope(route.student, route.sample) { owner, api ->
                 val model = rememberScreenModel { scope, saved -> TrackModel(scope, api, route.id, saved) }
                 // At expanded width the two-lap compare opens **beside** the page
                 // rather than as its own destination (NS-34 ticket 3). Same
@@ -519,12 +553,16 @@ fun AppNavHost(
                 val page = @Composable {
                     TrackScreen(
                         model = model,
-                        onOpenEvent = { nav.navigate(Route.Event(it, student = route.student)) },
+                        onOpenEvent = { nav.navigate(Route.Event(it, student = route.student, sample = route.sample)) },
                         onAddEvent = { name -> nav.navigate(Route.EventForm(presetTrack = name)) },
                         onCompareLaps = {
                             compareLapA = -1
                             compareLapB = -1
-                            if (sideBySide) comparing = true else nav.navigate(Route.CompareLaps(route.id, route.student))
+                            if (sideBySide) {
+                                comparing = true
+                            } else {
+                                nav.navigate(Route.CompareLaps(route.id, route.student, sample = route.sample))
+                            }
                         },
                         // Corner trends (NS-59): the owner's own tier, and never
                         // for a coach. *Compare these laps* takes the door above
@@ -604,7 +642,7 @@ fun AppNavHost(
 
             pageComposable<Route.CompareLaps> { entry ->
                 val route = entry.toRoute<Route.CompareLaps>()
-                LogbookOwnerScope(api, route.student, openStudentHome, onStudentGone) { owner, api ->
+                OwnerScope(route.student, route.sample) { owner, api ->
                     val model = rememberScreenModel { scope, _ ->
                         CompareLapsModel(scope, api, route.trackId, route.lapA, route.lapB)
                     }
@@ -661,6 +699,7 @@ fun AppNavHost(
                     onSubscribe = onRequirePro,
                     onOpenCoaching = { nav.navigate(Route.Coaching) },
                     onOpenTrackDaysGuide = { nav.navigate(Route.TrackDaysGuide) },
+                    onOpenSample = { nav.navigate(Route.Sample) },
                     aiCoach = aiSettings,
                     // Debug builds on a dev host: the server's scripted AI
                     // provider, which it answers only there (NS-58).
@@ -670,6 +709,41 @@ fun AppNavHost(
 
             pageComposable<Route.TrackDaysGuide> {
                 TrackDaysGuideScreen()
+            }
+
+            pageComposable<Route.SpreadsheetHelp> {
+                SpreadsheetHelpScreen()
+            }
+
+            // ---- The sample logbook (NS-64) ------------------------------------
+            // Its front page and its car; the rest are the owner's own pages,
+            // reached with `sample` set.
+
+            pageComposable<Route.Sample> {
+                OwnerScope(student = null, sample = true) { _, api ->
+                    val model = rememberScreenModel { scope, _ -> SampleHomeModel(scope, api) }
+                    SampleHomeScreen(
+                        model = model,
+                        onOpenEvent = { nav.navigate(Route.Event(it, sample = true)) },
+                        onOpenTrack = { nav.navigate(Route.Track(it, sample = true)) },
+                        onOpenVehicle = { nav.navigate(Route.SampleVehicle(it)) },
+                        onOpenCompare = { eventId, sessionId ->
+                            nav.navigate(Route.SessionCompare(eventId, sessionId, sample = true))
+                        },
+                    )
+                }
+            }
+
+            pageComposable<Route.SampleVehicle> { entry ->
+                val route = entry.toRoute<Route.SampleVehicle>()
+                OwnerScope(student = null, sample = true) { _, api ->
+                    val model = rememberScreenModel { scope, _ -> VehicleModel(scope, api, route.vehicleId) }
+                    VehicleScreen(
+                        model = model,
+                        onOpenEvent = { nav.navigate(Route.Event(it, sample = true)) },
+                        onOpenTrack = { nav.navigate(Route.Track(it, sample = true)) },
+                    )
+                }
             }
 
             // ---- Share with a coach (NS-38) -----------------------------------
@@ -714,7 +788,7 @@ fun AppNavHost(
             // owner's own, above, reached with `student` set.
             pageComposable<Route.Student> { entry ->
                 val route = entry.toRoute<Route.Student>()
-                LogbookOwnerScope(api, route.id, openStudentHome, onStudentGone) { _, api ->
+                OwnerScope(route.id) { _, api ->
                     val model = rememberScreenModel { scope, _ -> StudentHomeModel(scope, api) }
                     StudentHomeScreen(
                         model = model,
@@ -728,7 +802,7 @@ fun AppNavHost(
 
             pageComposable<Route.StudentVehicle> { entry ->
                 val route = entry.toRoute<Route.StudentVehicle>()
-                LogbookOwnerScope(api, route.studentId, openStudentHome, onStudentGone) { _, api ->
+                OwnerScope(route.studentId) { _, api ->
                     val model = rememberScreenModel { scope, _ -> VehicleModel(scope, api, route.vehicleId) }
                     VehicleScreen(
                         model = model,
@@ -744,7 +818,7 @@ fun AppNavHost(
             // recorder's is: the map wants the whole pane, not a capped column.
             composable<Route.TrackMap> { entry ->
                 val route = entry.toRoute<Route.TrackMap>()
-                LogbookOwnerScope(api, route.student, openStudentHome, onStudentGone) { _, api ->
+                OwnerScope(route.student) { _, api ->
                     val model = rememberScreenModel { scope, _ -> TrackMapModel(scope, api, route.source) }
                     TrackMapScreen(model = model, onBack = { nav.popBackStack() })
                 }

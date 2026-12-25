@@ -8,7 +8,8 @@ import app.trackevolution.core.api.LogbookOwner
  * decisions no screen should have to thread a parameter through — today, what
  * the channel panel says where a student's channels stop at the free half. The
  * screens' own decisions (read-only, the tier) are explicit parameters; this is
- * only for wording. Published by `LogbookOwnerScope` for a student's pages.
+ * only for wording. Published by `LogbookOwnerScope` for a student's
+ * pages and the sample's.
  */
 val LocalLogbookOwner = staticCompositionLocalOf<LogbookOwner> { LogbookOwner.Me }
 
@@ -28,3 +29,9 @@ fun studentFreeNote(name: String?): String =
  * offers Pro (or, for a coach, says [studentFreeNote]).
  */
 val LocalChannelFreeNote = staticCompositionLocalOf<String?> { null }
+
+/**
+ * The line above the sample logbook's channel charts for a viewer without Pro
+ * (NS-64, `LogbookOwner.sampleProNote`). Null everywhere else.
+ */
+val LocalSampleProNote = staticCompositionLocalOf<String?> { null }

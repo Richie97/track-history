@@ -25,7 +25,7 @@ public sealed interface Route {
      * the owner's pages are reused rather than copied.
      */
     @Serializable
-    public data class Event(val id: Int, val student: Int? = null) : Route
+    public data class Event(val id: Int, val student: Int? = null, val sample: Boolean = false) : Route
 
     /**
      * One route for both "new" and "edit", as iOS does with `EventFormTarget`.
@@ -59,7 +59,7 @@ public sealed interface Route {
     ) : Route
 
     @Serializable
-    public data class Track(val id: Int, val student: Int? = null) : Route
+    public data class Track(val id: Int, val student: Int? = null, val sample: Boolean = false) : Route
 
     /**
      * Compare any two laps with telemetry at one track (#165). [lapA] and
@@ -72,6 +72,7 @@ public sealed interface Route {
         val student: Int? = null,
         val lapA: Int? = null,
         val lapB: Int? = null,
+        val sample: Boolean = false,
     ) : Route
 
     /**
@@ -106,6 +107,13 @@ public sealed interface Route {
      */
     @Serializable
     public data object TrackDaysGuide : Route
+
+    /**
+     * How to bring in a spreadsheet of past track days (NS-64): a page of
+     * words, since the import itself is on the web.
+     */
+    @Serializable
+    public data object SpreadsheetHelp : Route
 
     /**
      * A car's page: its logbook for every account, and for Pro its consumables
@@ -159,7 +167,13 @@ public sealed interface Route {
      * `DeepLink` case: a lap id means nothing away from the page it came from.
      */
     @Serializable
-    public data class Lap(val eventId: Int, val sessionId: Int, val lapId: Int, val student: Int? = null) : Route
+    public data class Lap(
+        val eventId: Int,
+        val sessionId: Int,
+        val lapId: Int,
+        val student: Int? = null,
+        val sample: Boolean = false,
+    ) : Route
 
     /**
      * A session's multi-lap channel overlay as a destination of its own (#268)
@@ -172,6 +186,7 @@ public sealed interface Route {
         val sessionId: Int,
         val lapId: Int? = null,
         val student: Int? = null,
+        val sample: Boolean = false,
     ) : Route
 
     /**
@@ -259,6 +274,19 @@ public sealed interface Route {
      */
     @Serializable
     public data class StudentVehicle(val studentId: Int, val vehicleId: Int) : Route
+
+    /**
+     * The sample logbook's front page (NS-64), a made-up driver's, from the
+     * dashboard's first-run card and from Settings. The pages under it are the
+     * owner routes with `sample` set, as a student's carry `student`; the map
+     * viewer has no such flag, since the circuit is nowhere.
+     */
+    @Serializable
+    public data object Sample : Route
+
+    /** The sample driver's car: its own route for [StudentVehicle]'s reason. */
+    @Serializable
+    public data class SampleVehicle(val vehicleId: Int) : Route
 }
 
 /**
