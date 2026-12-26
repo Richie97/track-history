@@ -87,6 +87,7 @@ public fun Route.remapTempId(from: Int, to: Int): Route = when (this) {
     // Tracks are never created offline — an event's track is found-or-created
     // server-side by name — and slugs and settings carry no id at all. Nor is
     // anything in a student's logbook (NS-38): a coach cannot write there, so
-    // no id under one is ever temp, and the `copy`s above carry `student`.
+    // no id under one is ever temp, and the `copy`s above carry `student`. The
+    // sample's (NS-64) are its files' own.
     else -> this
 }
