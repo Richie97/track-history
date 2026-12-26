@@ -496,6 +496,10 @@ h2 {
   .hist-line .hist-where { grid-column: 2; grid-row: 2; }
   .hist-line .hist-edit { grid-column: 3; grid-row: 2; }
   .hist-line .hist-tags, .hist-line .hist-asks { grid-column: 1 / -1; }
+  /* A track's matched name goes under what was typed, at full width: beside it
+     and the button it had about 50px, and a long name broke mid-word. */
+  .hist-from { flex: 1; }
+  .hist-track .hist-to, .hist-track .hist-answers, .hist-track-pick { flex: 1 1 100%; order: 1; }
 }
 
 /* ---------- Stat tiles ---------- */
