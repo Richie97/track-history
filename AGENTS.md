@@ -14,6 +14,7 @@ A personal HPDE/track-day logbook on Cloudflare Workers + D1 (SQLite): tracks â†
 npm install
 npm run seed:generate       # writes seed/seed.sql from seed data (see below)
 npm run landing:generate    # regenerates the app host's landing page from site/ (see the site/index.html bullet)
+npm run sample:generate     # rebuilds public/sample/, the sample logbook's files, on a scratch D1 (see tools/sample/)
 npm run site:howto          # rewrites the docs pages' HowTo structured data from their marked step lists (see the SEO bullet)
 node seed/cars/generate.mjs # regenerates migrations/0024_car_catalog.sql from seed/cars/ (see Seed)
 npm run db:migrate:local    # applies migrations/ to the local D1 SQLite
@@ -151,7 +152,7 @@ the Worker first, including `/` itself, which is the landing page for a visitor
 with no session cookie and the app shell otherwise.
 
 - **Backend** (`src/`, Hono). `index.ts` composes the routers and **route order
-  matters**: public routers (`/api/share`, the coach mount at
+  matters**: public routers (`/api/share`, `/api/sample`, the coach mount at
   `/api/students/:studentId`) are registered before `/api`, which sits behind
   `requireSession`. `api.ts` builds the `/api` router from a list; a new router
   is added there and to `API_ROUTERS` in `test/api/entitlement-gates.test.ts`.
@@ -218,7 +219,7 @@ with no session cookie and the app shell otherwise.
   `eventHours` and `eventCostCents`; `sanitizeSetup`, `sanitizeChannels` and
   `sanitizeLaps` have client mirrors too.
 - **Generated files are never hand-edited:** `src/landing.generated.ts` and
-  `public/site/`, the HowTo markup, the iOS and Android design tokens, the
+  `public/site/`, `public/sample/`, the HowTo markup, the iOS and Android design tokens, the
   Xcode project (`project.yml` then `apps/ios/generate.sh`),
   `migrations/0024_car_catalog.sql`, `contracts/`, and the guides' screenshots.
 - **`swift test` rewrites the Kit's `Package.resolved`**, which is also the

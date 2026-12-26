@@ -19,6 +19,7 @@ import { itemSharePage, itemSharePublic } from "./routes/itemSharePublic";
 import { youtubeConnect } from "./routes/youtube";
 import { sweepYouTube, youtubeQueue } from "./youtube/step";
 import { aiCoach } from "./routes/aiCoach";
+import { sample } from "./routes/sample";
 import { isApiToken } from "./lib/apiTokens";
 import { bearerToken } from "./lib/session";
 
@@ -81,6 +82,9 @@ app.use("/api/*", async (c, next) => {
 // PUT/DELETE /api/share (no slug) fall through to the authed router below.
 app.route("/api/share", itemSharePublic);
 app.route("/api/share", publicShare);
+// The sample logbook (NS-64): files, not an account, so there is no session to
+// ask for — and nothing of it for the mounts below to know about.
+app.route("/api/sample", sample);
 // Registered before /api for the same reason: a request under
 // /api/students/:id must meet requireCoachGrant, not requireSession.
 app.route("/api/students/:studentId", studentApi);

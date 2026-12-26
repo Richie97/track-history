@@ -21,21 +21,23 @@ const addDays = (iso, n) => new Date(Date.parse(iso) + n * 86_400_000).toISOStri
 
 // One recorded session as the body of POST /events/:id/sessions — the same
 // shape importSessionBody (public/js/import/ui.js) posts.
-export function sessionBody(track, { skill, laps, seed, startTod, ambientC, odometerKm, label, file, hotDay = 0, trouble = true }) {
+// `track` may carry its own `origin`, `elevationM` and `traffic` (the sample
+// logbook's circuit does, tools/sample/circuit.mjs); COTA's are the defaults.
+export function sessionBody(track, { car = Z06, skill, laps, seed, startTod, ambientC, odometerKm, label, file, hotDay = 0, trouble = true, lapSkill }) {
   const R = rng(seed * 7 + 3);
   const lapTrouble = {};
   if (trouble && laps > 3) {
     // one lap per session caught in traffic: a lift somewhere on the lap
     const lap = 2 + Math.floor(R.next() * (laps - 2));
-    const from = [2700, 1150, 4400, 800][Math.floor(R.next() * 4)];
+    const from = (track.traffic ?? [2700, 1150, 4400, 800])[Math.floor(R.next() * 4)];
     lapTrouble[lap] = { from, to: from + 500 + Math.floor(R.next() * 400), power: 0.4 };
   }
-  const sim = simulateSession(track, Z06, { skill, laps, seed, startTod, lapTrouble });
+  const sim = simulateSession(track, car, { skill, laps, seed, startTod, lapTrouble, lapSkill });
   const slow = slowChannels({ durationS: sim.durationS, startTod, ambientC, seed: seed + 11, hotDay });
-  const meta = { ambientC, intakeC: ambientC + 9, elevationM: COTA_ELEVATION_RANGE_M, odometerKm };
+  const meta = { ambientC, intakeC: ambientC + 9, elevationM: track.elevationM ?? COTA_ELEVATION_RANGE_M, odometerKm };
   const channels = buildLapChannels(sim.laps, sim.dist, sim.chans, D_STEP_M, { scalars: slow, meta });
   if (!channels) throw new Error(`no channels for ${label}`);
-  const projected = projectTrace(sim.gps, COTA_ORIGIN);
+  const projected = projectTrace(sim.gps, track.origin ?? COTA_ORIGIN);
   const best = sim.laps.reduce((a, b) => (b.timeMs < a.timeMs ? b : a));
   const trace = lapTrace(projected, best.startT, best.endT);
   return {

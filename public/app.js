@@ -60,6 +60,7 @@ import { UNIT_SYSTEMS, cacheUnits, clearUnitsCache, currentUnits, fmtDist, fmtSp
 import { initPullRefresh } from "./js/pull-refresh.js";
 import { initAnalytics, openConsentBanner, trackPageView } from "./js/analytics.js";
 import { PROFILE_GROUPS, profileBody, profileSections } from "./js/profile.js";
+import { sampleStarts } from "./js/sample.js";
 import { inviteExpiryText, lastViewedText, studentLine } from "./js/coaching.js";
 import {
   COMMENTS_HEADING,
@@ -138,6 +139,11 @@ const CHART_WAITS = "The chart starts once two events here have a lap time.";
 //   - L() keeps a link inside the student's logbook.
 //   - ent() is the entitlement the channel panel opens by: the student's tier,
 //     not the coach's, because the student is the one who paid for it.
+// The sample logbook (NS-64) under #/sample is the same thing with a made-up
+// driver: the server's files at /api/sample in place of a student, so
+// `viewing.sample` is true and there is nobody to comment to. What differs
+// between the two is carried here as the two prefixes — `api` in front of a
+// read, `hash` in front of a link — and nothing builds either from the id.
 let viewing = null;
 // One shared event or session (NS-48), opened from /share/(e|s)/<token> by
 // anyone with the link: the same event page, read-only, rendered from the
@@ -146,7 +152,7 @@ let viewing = null;
 // does for their coach. Null everywhere else.
 let sharedView = null;
 const readOnly = () => viewing != null || sharedView != null;
-const L = (hash) => (viewing ? `#/student/${viewing.id}${hash.slice(1)}` : hash);
+const L = (hash) => (viewing ? `${viewing.hash}${hash.slice(1)}` : hash);
 const ent = () =>
   viewing
     ? { tier: viewing.pro ? "pro" : "free" }
@@ -167,11 +173,19 @@ const sharedFreeNote = () =>
   "line and the speed, throttle and brake traces.";
 const readOnlyFreeNote = () => (sharedView ? sharedFreeNote() : studentFreeNote());
 
+// The sample's driver has Pro, so every chart in it opens; a viewer who
+// doesn't is told once, above the channel charts, what they would keep. A
+// statement, not an offer: no price and no button.
+const sampleProNoteHtml = () =>
+  viewing?.sample && !isPro(state.entitlement)
+    ? proNoteHtml("This sample shows Pro. On the free plan you keep the speed, throttle and brake traces.")
+    : "";
+
 // API wrapper: a 401 anywhere means the session is gone — show the login view.
 async function api(path, opts) {
   if (viewing && !opts?.own) {
     if ((opts?.method || "GET").toUpperCase() !== "GET") throw new Error("This logbook is read-only.");
-    path = `/students/${viewing.id}${path}`;
+    path = `${viewing.api}${path}`;
   }
   try {
     return await apiFetch(path, opts);
@@ -1175,7 +1189,9 @@ function shell(content) {
       <div id="clip-banner" class="sync-banner clip-banner" role="status" hidden></div>
       <div id="yt-result" class="sync-banner" role="status" hidden></div>
       ${
-        viewing
+        viewing?.sample
+          ? sampleBannerHtml()
+          : viewing
           ? `<div class="student-banner" role="note">
               <span>You're viewing <a href="${L("#/")}"><strong>${esc(viewing.name || "a driver")}</strong>'s logbook</a> · read-only</span>
               <a href="#/coaching">All students</a>
@@ -1385,11 +1401,14 @@ async function viewDashboard() {
       <div class="panel welcome">
         ${emptyHtml({
           title: "Welcome to Track Evolution",
-          body: "Start with an event — the track, the date, the car. Then add laps: import a file, type them in, or record with the Track Evolution app.",
-          action: { label: "Add your first event", href: "#/new" },
+          body: "Add a track day, past or coming up. The track and the date are enough to start.",
         })}
+        <div class="btn-row welcome-doors">
+          <a class="btn primary" href="#/new">Add your first event</a>
+          <a class="btn" href="#/sample">See a sample logbook</a>
+        </div>
         <div class="welcome-guide">
-          <a href="#/import">Already have files? Import them — the track and dates are found for you.</a>
+          Have files from a lap timer or camera? <a href="#/import">Import laps</a>
         </div>
         <div class="welcome-guide">
           <a href="${TRACK_DAYS_URL}" target="_blank" rel="noopener">New to track days? Start here ↗</a>
@@ -1548,8 +1567,8 @@ async function viewTrack(trackId, params) {
   const [tracks, allEvents, trackSetups, garage, cornerTrends] = await Promise.all([
     api("/tracks"),
     api(`/events?track_id=${trackId}`),
-    api(`/tracks/${trackId}/setups`).catch(() => []),
-    api("/garage").catch(() => []),
+    readOnly() ? [] : api(`/tracks/${trackId}/setups`).catch(() => []),
+    readOnly() ? [] : api("/garage").catch(() => []),
     cornersOn
       ? api(`/tracks/${trackId}/corners${car ? `?vehicle_id=${encodeURIComponent(car)}` : ""}`).catch(() => null)
       : null,
@@ -1597,8 +1616,10 @@ async function viewTrack(trackId, params) {
       }`
     : "";
 
-  // A coach's view has no notes column: notes aren't shared (NS-38).
+  // A coach's view has no notes column: notes aren't shared (NS-38). The
+  // sample's are part of what it shows.
   const ro = readOnly();
+  const showNotes = !ro || !!viewing?.sample;
   const rows = events
     .map(
       (e) => `<tr class="rowlink" data-href="${L(`#/event/${e.id}`)}">
@@ -1609,7 +1630,7 @@ async function viewTrack(trackId, params) {
         <td>${fmtConditions(e)}</td>
         <td class="num">${fmtMs(e.best_ms)}</td>
         <td class="num">${fmtConsistency(e.consistency)}</td>
-        ${ro ? "" : `<td class="notes-cell">${e.notes ? `<div class="clamp-2">${esc(e.notes)}</div>` : ""}</td>`}
+        ${!showNotes ? "" : `<td class="notes-cell">${e.notes ? `<div class="clamp-2">${esc(e.notes)}</div>` : ""}</td>`}
       </tr>`
     )
     .join("");
@@ -1710,7 +1731,7 @@ async function viewTrack(trackId, params) {
     <h2>Events${dryOnly ? " (dry only)" : ""}</h2>
     ${
       events.length
-        ? `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Days</th><th>Club</th><th>Group</th><th>Conditions</th><th class="num">Best</th><th class="num">Consistency</th>${ro ? "" : "<th>Notes</th>"}</tr></thead>
+        ? `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Days</th><th>Club</th><th>Group</th><th>Conditions</th><th class="num">Best</th><th class="num">Consistency</th>${showNotes ? "<th>Notes</th>" : ""}</tr></thead>
     <tbody>${rows}</tbody></table></div>`
         : emptyHtml({ body: dryOnly ? "No dry events logged here." : "No events at this track yet." })
     }
@@ -2052,7 +2073,8 @@ async function viewLapCompare(trackId, params) {
       ${canShare ? `&nbsp;<button class="btn small" id="share-compare" aria-expanded="false" aria-controls="share-panel-compare">Share</button>` : ""}
       ${coachCtx ? `&nbsp;${coachButtonHtml("compare", `id="coach-compare"`)}` : ""}
     </p>
-    ${canShare ? `<div class="panel share-item" id="share-panel-compare" hidden></div>` : ""}`
+    ${canShare ? `<div class="panel share-item" id="share-panel-compare" hidden></div>` : ""}
+    ${sampleProNoteHtml()}`
   );
   if (canShare)
     bindSharePanel(view.querySelector("#share-compare"), view.querySelector("#share-panel-compare"), {
@@ -3173,10 +3195,10 @@ function bindSessionComments(view, box, s) {
 
 // Read the event's comments and draw them; then tell the server they have
 // been seen. Never called by the offline prefetch — seeing is something a
-// person does. A shared-link page has none, and an event created offline has
-// no server id to ask about yet.
+// person does. A shared-link page has none and neither has the sample, and an
+// event created offline has no server id to ask about yet.
 async function loadComments(view, e) {
-  if (sharedView || !state.me || String(e.id).startsWith("tmp-")) return;
+  if (sharedView || viewing?.sample || !state.me || String(e.id).startsWith("tmp-")) return;
   let data;
   try {
     data = await api(`${commentsBase()}/events/${e.id}/comments`, { own: true });
@@ -3534,7 +3556,7 @@ async function viewEvent(eventId) {
   // there is no track list or garage to read behind it.
   const [e, tracks, garage] = sharedView
     ? [sharedView.event, [], []]
-    : await Promise.all([api(`/events/${eventId}`), api("/tracks"), api("/garage").catch(() => [])]);
+    : await Promise.all([api(`/events/${eventId}`), api("/tracks"), readOnly() ? [] : api("/garage").catch(() => [])]);
   // Rendering closes every lap video player and stage, so none is open now.
   openLapVideos.clear();
   stageOpeners.clear();
@@ -3625,7 +3647,7 @@ async function viewEvent(eventId) {
         }
         ${lapsHtml}
         ${s.channels?.laps?.length ? "" : lapVideosHtml(s)}
-        ${sharedView ? "" : `<div class="comments" data-comments="${esc(s.id)}" hidden></div>`}
+        ${sharedView || viewing?.sample ? "" : `<div class="comments" data-comments="${esc(s.id)}" hidden></div>`}
         ${ro ? "" : `<div class="clip-upload" data-clip-upload="${esc(s.id)}" role="status" hidden></div>`}
         ${
           ro
@@ -3666,7 +3688,7 @@ async function viewEvent(eventId) {
     ? `<div class="chart-card">
         <div class="chart-title">Best lap trace — <span class="dir">brighter is faster</span>
           <span class="trackmap-lap">${fmtMs(Math.min(...traceSession.laps.map((l) => l.time_ms)))}</span>
-          ${sharedView ? "" : `<a class="btn small ghost trackmap-open" href="${L(`#/event/${e.id}/session/${traceSession.id}/map`)}">Open on a map</a>`}</div>
+          ${sharedView || viewing?.sample ? "" : `<a class="btn small ghost trackmap-open" href="${L(`#/event/${e.id}/session/${traceSession.id}/map`)}">Open on a map</a>`}</div>
         <div class="trackmap-wrap"><canvas id="trackmap" role="img" aria-label="Racing line of the best lap, colored by speed${markerKinds.length ? `, marked where ${markerKinds.map((k) => k.label).join(", ")} were active` : ""}"></canvas></div>
         <div class="trackmap-legend"><span>slow</span><span class="ramp" aria-hidden="true"></span><span>fast</span></div>
         ${
@@ -3836,6 +3858,7 @@ async function viewEvent(eventId) {
     ${checklistHtml}
     ${traceHtml}
     <h2>Sessions</h2>
+    ${e.sessions.some((s) => s.channels?.laps?.length) ? sampleProNoteHtml() : ""}
     ${sessionsHtml || emptyHtml({ body: "No sessions recorded yet." })}
     ${ro ? "" : `<h2>Add a session</h2>
     <div class="hint" style="margin:-4px 0 10px">Pull the laps out of a video or logger file, or type them in by hand.</div>
@@ -5257,6 +5280,13 @@ async function viewSettings(params = new URLSearchParams()) {
       <div class="hint" style="margin:0 0 10px">What to expect, what to bring and where to find an event.</div>
       <a class="btn small" href="${TRACK_DAYS_URL}" target="_blank" rel="noopener">Your first track day ↗</a>
     </div>
+    <div id="sample-row" hidden>
+      <h2>Sample logbook</h2>
+      <div class="panel">
+        <div class="hint" style="margin:0 0 10px">A made-up driver's two seasons, with every chart to open. It's never part of your logbook.</div>
+        <a class="btn small" href="#/sample">Open the sample logbook</a>
+      </div>
+    </div>
     <h2>About &amp; legal</h2>
     <div class="panel">
       <div class="btn-row">
@@ -5269,6 +5299,12 @@ async function viewSettings(params = new URLSearchParams()) {
     </div>
   `);
   bindYouTubeSettings(view);
+  // The sample's second door (NS-64), for a driver with events; before the
+  // first one it is on the welcome card.
+  hasAnyEvent().then((any) => {
+    const row = view.querySelector("#sample-row");
+    if (row) row.hidden = !any;
+  });
 
   bindSubscriptionPanel(view);
   if (subNotice) view.querySelector("#sub-panel")?.scrollIntoView({ block: "center" });
@@ -7327,7 +7363,7 @@ async function routeStudent(studentId, rest, params) {
     }
     throw err;
   }
-  viewing = { id: student.id, name: student.name, picture: student.picture, pro: !!student.pro, profile: student.profile };
+  viewing = { id: student.id, api: `/students/${student.id}`, hash: `#/student/${student.id}`, name: student.name, picture: student.picture, pro: !!student.pro, profile: student.profile };
   if (rest.length === 0) return viewStudentHome();
   if (rest[0] === "event" && rest[1] && rest[2] === "session" && rest[3] && rest[4] === "map") return viewSessionMap(rest[1], rest[3]);
   if (rest[0] === "event" && rest[1]) return viewEvent(rest[1]);
@@ -7338,9 +7374,9 @@ async function routeStudent(studentId, rest, params) {
   viewNotFound();
 }
 
-async function viewStudentHome() {
-  const [tracks, events, vehicles] = await Promise.all([api("/tracks"), api("/events"), api("/vehicles").catch(() => [])]);
-  const who = viewing.name || "This driver";
+// The parts of a read-only front page that a student's logbook and the sample
+// share, as HTML; each page lays them out its own way.
+function logbookSections(tracks, events, vehicles) {
   const today = todayISO();
   const past = events.filter((e) => !isUpcoming(e));
   const trackDays = past.reduce((n, e) => n + (e.days || 0), 0);
@@ -7388,6 +7424,17 @@ async function viewStudentHome() {
       </a>`
     )
     .join("");
+  return { trackCards, upcomingCards, recentRows, carCards, trackDays, trackCount: withData.length };
+}
+
+const recentEventsTableHtml = (rows) =>
+  `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Track</th><th>Group</th><th>Car</th><th class="num">Best</th><th class="num">Laps</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+
+async function viewStudentHome() {
+  const [tracks, events, vehicles] = await Promise.all([api("/tracks"), api("/events"), api("/vehicles").catch(() => [])]);
+  const who = viewing.name || "This driver";
+  const past = events.filter((e) => !isUpcoming(e));
+  const { trackCards, upcomingCards, recentRows, carCards, trackDays, trackCount } = logbookSections(tracks, events, vehicles);
 
   const view = shell(`
     <h1>${esc(who)}</h1>
@@ -7400,7 +7447,7 @@ async function viewStudentHome() {
         : `<div class="tiles">
       <div class="tile"><div class="label">Events</div><div class="value">${past.length}</div></div>
       <div class="tile"><div class="label">Track days</div><div class="value">${trackDays}</div></div>
-      <div class="tile"><div class="label">Tracks</div><div class="value">${withData.length}</div></div>
+      <div class="tile"><div class="label">Tracks</div><div class="value">${trackCount}</div></div>
     </div>`
     }
     <h2>Driver profile</h2>
@@ -7412,7 +7459,7 @@ async function viewStudentHome() {
         : `<h2>Latest events</h2>
     ${
       recentRows
-        ? `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Track</th><th>Group</th><th>Car</th><th class="num">Best</th><th class="num">Laps</th></tr></thead><tbody>${recentRows}</tbody></table></div>`
+        ? recentEventsTableHtml(recentRows)
         : emptyHtml({ body: "No events logged yet." })
     }
     <h2>Tracks</h2>
@@ -7427,7 +7474,8 @@ async function viewStudentVehicle(vehicleId) {
   const [vehicles, events, carCatalog] = await Promise.all([
     api("/vehicles"),
     api("/events"),
-    api("/car-catalog").catch(() => []),
+    // The sample's cars are typed in, not catalog picks.
+    viewing.sample ? [] : api("/car-catalog").catch(() => []),
   ]);
   const v = vehicles.find((x) => String(x.id) === String(vehicleId));
   if (!v) return viewNotFound();
@@ -7477,6 +7525,83 @@ async function viewStudentVehicle(vehicleId) {
         : ""
     }
   `);
+}
+
+// --- the sample logbook (NS-64) ---
+//
+// A made-up driver's two seasons, served from files at /api/sample and drawn
+// by the pages above in their read-only mode. It is never in the viewer's own
+// logbook, so there is nothing to clear afterwards; a wrong address in it is
+// "Not found", with no grant to have lost and no cache to purge.
+
+const sampleBannerHtml = () => `<div class="student-banner sample-banner" role="note">
+  <span><a href="${L("#/")}"><strong>Sample logbook.</strong></a> This driver is made up.</span>
+  ${
+    // The one way out: a first event, or home for a driver who has one.
+    sampleViewerHasEvents
+      ? `<a class="btn small" href="#/">Back to your logbook</a>`
+      : `<a class="btn small primary" href="#/new">Add your first event</a>`
+  }
+</div>`;
+
+// Whether the signed-in driver has an event of their own. /me's total counts
+// past events only, so a logbook holding nothing but an upcoming day asks the
+// list — through apiFetch, since `viewing` may already be the sample.
+const hasAnyEvent = async () =>
+  state.totals?.events > 0 || apiFetch("/events").then((list) => list.length > 0, () => false);
+let sampleViewerHasEvents = false;
+
+async function routeSample(rest, params) {
+  viewing = { sample: true, api: "/sample", hash: "#/sample", name: "Sample logbook", pro: true };
+  sampleViewerHasEvents = await hasAnyEvent();
+  if (rest.length === 0) return viewSampleHome();
+  if (rest[0] === "event" && rest[1] && !rest[2]) return viewEvent(rest[1]);
+  if (rest[0] === "track" && rest[1] && rest[2] === "compare") return viewCompare(rest[1], params);
+  if (rest[0] === "track" && rest[1] && rest[2] === "lap-compare") return viewLapCompare(rest[1], params);
+  if (rest[0] === "track" && rest[1] && !rest[2]) return viewTrack(rest[1], params);
+  if (rest[0] === "vehicle" && rest[1]) return viewStudentVehicle(rest[1]);
+  viewNotFound();
+}
+
+async function viewSampleHome() {
+  const [tracks, events, vehicles, who] = await Promise.all([
+    api("/tracks"), api("/events"), api("/vehicles"), api("/me/profile"),
+  ]);
+  const past = events.filter((e) => !isUpcoming(e));
+  const { trackCards, upcomingCards, recentRows, carCards, trackDays, trackCount } = logbookSections(tracks, events, vehicles);
+  // Three places to start: the track the driver keeps going back to, their
+  // latest day with telemetry, and its two laps side by side.
+  const { track, event } = sampleStarts(tracks, past);
+  const start = (href, title, body) => `<a class="card" href="${L(href)}">
+    <div class="name">${title}</div>
+    <div class="meta">${body}</div>
+  </a>`;
+  const view = shell(`
+    <h1>${esc(who.name)}'s logbook</h1>
+    <p class="sub">What yours could look like after two seasons. Open anything.</p>
+    ${
+      track && event
+        ? `<h2>Start here</h2><div class="cards">
+      ${start(`#/track/${track.id}`, `How the times came down at ${esc(track.name)}`, `${track.event_count} visits on one chart`)}
+      ${start(`#/event/${event.id}`, "A session with telemetry", "The racing line, speed, throttle and brakes, lap by lap")}
+      ${start(`#/track/${track.id}/lap-compare`, "Two laps compared", "Where the quicker lap found its time")}
+    </div>`
+        : ""
+    }
+    <div class="tiles">
+      <div class="tile"><div class="label">Events</div><div class="value">${past.length}</div></div>
+      <div class="tile"><div class="label">Track days</div><div class="value">${trackDays}</div></div>
+      <div class="tile"><div class="label">Tracks</div><div class="value">${trackCount}</div></div>
+    </div>
+    <h2>Tracks</h2>
+    <div class="cards">${trackCards}</div>
+    <h2>Latest events</h2>
+    ${recentEventsTableHtml(recentRows)}
+    ${upcomingCards ? `<h2>Coming up</h2><div class="cards">${upcomingCards}</div>` : ""}
+    <h2>Cars</h2>
+    <div class="cards">${carCards}</div>
+  `);
+  wireRowLinks(view);
 }
 
 // --- the racing line on a real map (NS-53) ---
@@ -7862,8 +7987,8 @@ async function route() {
 
 async function routeView() {
   const hash = location.hash || "#/";
-  // Every navigation starts as the signed-in driver; only a #/student/<id>
-  // route turns the read-only view back on (routeStudent).
+  // Every navigation starts as the signed-in driver; only a #/student/<id> or
+  // #/sample route turns the read-only view back on (routeStudent, routeSample).
   viewing = null;
   // …and with no map: the viewer (NS-53) holds a live map until told to let go.
   destroyMapViewer();
@@ -7891,6 +8016,7 @@ async function routeView() {
   try {
     if (parts.length === 0) return await viewDashboard();
     if (parts[0] === "student" && parts[1]) return await routeStudent(parts[1], parts.slice(2), params);
+    if (parts[0] === "sample") return await routeSample(parts.slice(1), params);
     if (parts[0] === "coaching") return await viewCoaching();
     if (parts[0] === "profile") return await viewProfile();
     if (parts[0] === "coach") return await viewAcceptInvite();
