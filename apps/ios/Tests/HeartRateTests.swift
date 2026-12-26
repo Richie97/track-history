@@ -38,9 +38,9 @@ final class HeartRateTests: XCTestCase {
     func testARowReadsItsHeartRateAloud() {
         let text = EventScreen.heartText(laps[0], heart)
         XCTAssertEqual(
-            EventScreen.lapSpoken(laps[0], comments: nil, heart: text), "Lap 6 · 2:01.240, heart rate 158 avg · 158 peak"
+            EventScreen.lapSpoken(laps[0], comments: nil, heart: text), "Lap 6 · 2:01.24, heart rate 158 avg · 158 peak"
         )
-        XCTAssertEqual(EventScreen.lapSpoken(laps[2], comments: nil, heart: nil), "Lap 8 · 2:03.870")
+        XCTAssertEqual(EventScreen.lapSpoken(laps[2], comments: nil, heart: nil), "Lap 8 · 2:03.87")
     }
 
     /// An empty first answer is normal: a watch syncs later. The two things a
