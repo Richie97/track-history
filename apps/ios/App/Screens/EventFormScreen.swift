@@ -712,6 +712,8 @@ final class EventFormModel {
                     let sessionId = try await api.createSession(eventId: id, session)
                     // A staged import's best-lap video (NS-45) waited for this id.
                     AppServices.clips.sessionPosted(session, id: sessionId)
+                    // …and so did a recording's clock, for heart rate (NS-63).
+                    AppServices.heart.sessionPosted(session, id: sessionId)
                     if stagedSessions.first == session {
                         postedStaged.append(stagedSessions.removeFirst())
                     } else {

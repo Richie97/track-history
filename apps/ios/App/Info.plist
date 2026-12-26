@@ -114,6 +114,16 @@
 		<key>recordLaps</key>
 		<string>Lap timing needs precise location — without it, GPS can't tell which side of the start/finish line you're on.</string>
 	</dict>
+	<!-- Heart rate on laps (NS-63): asked for from Settings, never on launch.
+	     The app writes nothing to Health. The second key is here because App
+	     Store Connect scans the binary for HealthKit and can refuse an upload
+	     without it (ITMS-90683); iOS never shows it, since nothing asks to write.
+	     HealthKit is deliberately not in UIRequiredDeviceCapabilities: the app
+	     runs without it. -->
+	<key>NSHealthShareUsageDescription</key>
+	<string>Track Evolution reads your heart rate for the laps you record and shows it beside each lap. It's stored with your account, and only you can see it.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Track Evolution doesn't write anything to Apple Health.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

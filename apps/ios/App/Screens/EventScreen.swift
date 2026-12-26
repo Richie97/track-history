@@ -24,6 +24,8 @@ struct EventScreen: View {
     @Environment(RecordingController.self) private var recorder
     @Environment(\.dismiss) private var dismiss
     @Environment(\.layout) private var layout
+    /// Optional: only the driver's own page reads it (NS-63).
+    @Environment(HeartRateController.self) private var heart: HeartRateController?
     /// A student's event, read-only, when a coach opens it (NS-38): every write
     /// control below — the menus, the swipes, the checklist, the lap entry, the
     /// "Add a session" card and the drop target — hides under it.
@@ -58,6 +60,8 @@ struct EventScreen: View {
     /// width — the side column's, in place of the analysis.
     @State private var aiCoach: AICoachConversation?
     @State private var confirmingDeleteEvent = false
+    /// The session whose heart rate is about to be deleted (NS-63).
+    @State private var deletingHeartRate: Session?
     /// The session the analysis column is showing (NS-34 ticket 3).
     @State private var selectedChannelSessionId: Int?
     /// Whether a clip is being dragged over the page (NS-34 ticket 5).
@@ -111,6 +115,7 @@ struct EventScreen: View {
                     }
             }
         }
+        .loadsHeartRate(model)
         // Drop a clip from Files onto the page to import it (NS-34 ticket 5).
         //
         // On the whole page rather than on the "Add a session" card at the bottom
@@ -188,6 +193,17 @@ struct EventScreen: View {
         }
         .onChange(of: model?.isDeleted ?? false) { _, deleted in
             if deleted { dismiss() }
+        }
+        .confirmationDialog(
+            "Delete this session's heart rate?",
+            isPresented: Binding(get: { deletingHeartRate != nil }, set: { if !$0 { deletingHeartRate = nil } }),
+            titleVisibility: .visible,
+            presenting: deletingHeartRate
+        ) { session in
+            Button("Delete heart rate", role: .destructive) { deleteHeartRate(session) }
+            Button("Keep", role: .cancel) {}
+        } message: { _ in
+            Text("Your phone won't add it again. The originals stay in Apple Health or Health Connect.")
         }
         .confirmationDialog(
             "Delete this event and all its sessions and laps?",
@@ -275,7 +291,8 @@ struct EventScreen: View {
                         AnalysisColumn(
                             detail: detail,
                             selectedSessionId: $selectedChannelSessionId,
-                            comments: comments
+                            comments: comments,
+                            heart: model.heart
                         )
                     }
                 }
@@ -727,12 +744,58 @@ struct EventScreen: View {
         }
     }
 
+    // MARK: - Heart rate (NS-63)
+
+    /// The session's figures, with its average heart rate at the end when it has
+    /// one: the figure a once-a-minute source is good for.
+    static func statItems(_ session: Session, units: UnitSystem, heart: [Int: EventHeartRate.Lap]) -> [SessionStat] {
+        var items = session.statItems(units: units)
+        if let stat = HeartRate.heartStat(session.laps, heart) {
+            items.append(SessionStat(key: "heart", label: "Heart rate", value: "\(stat.avg) avg", note: stat.source))
+        }
+        return items
+    }
+
+    /// A lap's own figure, or nil for one with too few readings.
+    static func heartText(_ lap: Lap, _ heart: [Int: EventHeartRate.Lap]) -> String? {
+        heart[lap.id].flatMap { HeartRate.heartText($0.readings, lap.timeMs) }
+    }
+
+    static func lapSpoken(_ lap: Lap, comments: Comments.Count?, heart: String?) -> String {
+        var spoken = "Lap \(String(lap.lapNum)) · \(LapTime.fmtMs(lap.timeMs))"
+        if lap.clip != nil { spoken += ", has video" }
+        spoken += commentsSpoken(comments)
+        if let heart { spoken += ", heart rate \(heart)" }
+        return spoken
+    }
+
+    private func hasHeartRate(_ model: EventModel, _ session: Session) -> Bool {
+        session.laps.contains { model.heart[$0.id] != nil }
+    }
+
+    private func deleteHeartRate(_ session: Session) {
+        guard let heart else { return }
+        Task {
+            do { try await heart.delete(sessionId: session.id) } catch { model?.writeError = heartRateFailure(error) }
+        }
+    }
+
     // MARK: - Sessions
 
     private func sessionSection(_ model: EventModel, _ session: Session) -> some View {
         Section {
             row {
-                SessionStatsStrip(items: session.statItems(units: auth.units), laps: session.lapTimesMs)
+                SessionStatsStrip(
+                    items: Self.statItems(session, units: auth.units, heart: model.heart), laps: session.lapTimesMs
+                )
+            }
+            if let heart, heart.shows(in: owner), let note = heart.note(sessionId: session.id) {
+                row {
+                    Text(note)
+                        .teStyle(.xs)
+                        .foregroundStyle(Color(.textMuted))
+                        .accessibilityIdentifier("heartRateNote-\(session.id)")
+                }
             }
             if let notes = session.notes, !notes.isEmpty {
                 row {
@@ -766,9 +829,16 @@ struct EventScreen: View {
                             // `String(...)` for the same reason as the copyright year in
                             // Settings: a lap number is an identifier, not a quantity, and
                             // `Text`'s number formatting would render lap 1024 as "1,024".
-                            Text("Lap \(String(lap.lapNum))")
-                                .teStyle(.sm)
-                                .foregroundStyle(Color(.textMuted))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Lap \(String(lap.lapNum))")
+                                    .teStyle(.sm)
+                                    .foregroundStyle(Color(.textMuted))
+                                // Under the number rather than after the time,
+                                // so the times still line up down the page.
+                                if let text = Self.heartText(lap, model.heart) {
+                                    HeartRateLine(text: text)
+                                }
+                            }
                             Spacer()
                             if let count = comments?.counts.byLap[lap.id] {
                                 // Coach comments on the lap (NS-52), accented
@@ -800,8 +870,7 @@ struct EventScreen: View {
                     // the chips' "Lap 3, 2:01.240", so a test that queries the compare
                     // sheet's chips by label cannot land on the row underneath it.
                     .accessibilityLabel(
-                        "Lap \(String(lap.lapNum)) · \(LapTime.fmtMs(lap.timeMs))" + (lap.clip != nil ? ", has video" : "")
-                            + Self.commentsSpoken(comments?.counts.byLap[lap.id])
+                        Self.lapSpoken(lap, comments: comments?.counts.byLap[lap.id], heart: Self.heartText(lap, model.heart))
                     )
                     .accessibilityIdentifier("lap-\(lap.id)")
                 }
@@ -886,6 +955,13 @@ struct EventScreen: View {
                             formSheet = .share(.session(session.id))
                         } label: {
                             Label("Share…", systemImage: "square.and.arrow.up")
+                        }
+                        if hasHeartRate(model, session) {
+                            Button(role: .destructive) {
+                                deletingHeartRate = session
+                            } label: {
+                                Label("Delete heart rate", systemImage: "heart.slash")
+                            }
                         }
                         Button(role: .destructive) {
                             Task { await model.deleteSession(id: session.id) }

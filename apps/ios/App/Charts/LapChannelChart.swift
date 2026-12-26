@@ -66,6 +66,8 @@ struct LapChannelChart: View {
     /// edge, in the overlay layer and never in a chart's samples, for each lit
     /// lap — the playhead's rule.
     var commentMarks: [LapChannelPanel.CommentMark] = []
+    /// The driver's heart rate, drawable laps only — see `LapChannelPanel.heart`.
+    var heart: [Int: [HeartRate.Point]] = [:]
 
     var body: some View {
         ScrollView {
@@ -75,7 +77,7 @@ struct LapChannelChart: View {
                 .foregroundStyle(Color(.textFaint))
                 LapChannelPanel(
                     channels: channels, laps: laps, preselect: preselect, pro: pro, freeNote: freeNote, onHit: onHit,
-                    mapTrace: mapTrace, onCursor: onCursor, commentMarks: commentMarks
+                    mapTrace: mapTrace, onCursor: onCursor, commentMarks: commentMarks, heart: heart
                 )
             }
             .padding(TESpacing.pageGutter)
@@ -145,6 +147,12 @@ struct LapChannelPanel: View {
     /// edge, in the overlay layer and never in a chart's samples, for each lit
     /// lap — the playhead's rule.
     var commentMarks: [CommentMark] = []
+    /// The driver's heart rate by channel-lap index (NS-63,
+    /// `HeartRate.heartTraces`), drawn last on the Traces tab on the axis and
+    /// cursor the traces share. Empty — a coach's page, a share, the switch off —
+    /// draws nothing. Not a channel: it is not on the grid, and nothing that
+    /// reads `channels` may carry it.
+    var heart: [Int: [HeartRate.Point]] = [:]
 
     struct CommentMark: Equatable {
         let id: Int
@@ -811,6 +819,9 @@ struct LapChannelPanel: View {
                     )
                 }
             }
+            if tabKey == .traces {
+                heartChart(f)
+            }
             if tabKey == .traces && pro {
                 // The session's shift points (#187), last: under the traces and
                 // the gear ribbon they explain.
@@ -1004,6 +1015,157 @@ struct LapChannelPanel: View {
             .accessibilityAdjustableAction(stepCursor)
             .accessibilityActions { clearAction }
         }
+    }
+
+    // MARK: - Heart rate (NS-63)
+
+    /// The driver's heart rate under the traces, for the laps whose readings are
+    /// close enough together to draw. Straight lines between readings: nothing is
+    /// smoothed or filled in. Nothing at all when no lit lap has a trace.
+    @ViewBuilder
+    private func heartChart(_ f: AxisFrame) -> some View {
+        if lit.contains(where: { heart[$0] != nil }), let domain = HeartRate.heartDomain(heart) {
+            let cursor = cursorEnabled ? mark : nil
+            let cursorPlaces = places(cursor, f)
+            let readout = cursor.map { heartReadout(cursorPlaces.map { (chIdx: $0.chIdx, k: $0.k) }, at: LapAxis.fmtAxisValue($0.x, f.mode, units), f) }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Heart rate (bpm)")
+                        .teStyle(.eyebrow)
+                        .foregroundStyle(Color(.textMuted))
+                    Spacer()
+                    if let readout {
+                        Text(readout)
+                            .teStyle(.xs)
+                            .foregroundStyle(Color(.textStrong))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    } else if let playhead {
+                        PlayheadReadout(playhead: playhead) { k in
+                            heartReadout(lit.map { (chIdx: $0, k: k) }, at: Units.fmtDist(k * f.dStepM, units), f)
+                        }
+                    }
+                }
+                // One homogeneous `ForEach`, as in `channelChart`, and for the
+                // reason given there.
+                Chart {
+                    ForEach(heartSamples(f), id: \.id) { sample in
+                        LineMark(
+                            x: .value(f.mode == .time ? "Time" : "Distance", sample.x),
+                            y: .value("Heart rate", sample.value),
+                            series: .value("Lap", sample.lapIndex)
+                        )
+                        .foregroundStyle(sample.color)
+                        .lineStyle(.init(lineWidth: sample.lineWidth, lineCap: .round, lineJoin: .round))
+                        .interpolationMethod(.linear)
+                        .accessibilityHidden(true)
+                    }
+                }
+                .chartYScale(domain: domain.low...domain.high)
+                .chartXScale(domain: 0...max(1, f.x1))
+                .chartYAxis {
+                    AxisMarks(values: .automatic(desiredCount: 3)) { value in
+                        AxisGridLine().foregroundStyle(Color(.chartGrid))
+                        AxisValueLabel {
+                            if let v = value.as(Double.self) {
+                                Text(String(Int(v.rounded()))).teStyle(.xxs)
+                            }
+                        }
+                    }
+                }
+                .chartXAxis {
+                    xAxis(f)
+                }
+                .foregroundStyle(Color(.textMuted))
+                .frame(height: 150)
+                .chartOverlay { proxy in
+                    ZStack {
+                        if let cursor {
+                            AxisMarkLayer(proxy: proxy, lineX: cursor.x, dots: heartDots(cursorPlaces.map { (chIdx: $0.chIdx, k: $0.k) }, f))
+                        } else if let playhead {
+                            HeartPlayheadLayer(
+                                playhead: playhead, proxy: proxy,
+                                lineX: { k in f.x(playhead.aLap, k) },
+                                dots: { mark in heartDots(Self.playheadPlaces(mark, lit), f) }
+                            )
+                        }
+                        tapLayer(proxy)
+                    }
+                }
+                .accessibilityHidden(true)
+                Text(HeartRate.HEART_LAG_NOTE)
+                    .teStyle(.xxs)
+                    .foregroundStyle(Color(.textFaint))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityIdentifier("heartRateChart")
+            .accessibilityLabel("Heart rate by \(axisPhrase(f)), per lap")
+            .accessibilityValue(markedPrefix(readout) + heartSummary())
+            .accessibilityAdjustableAction(stepCursor)
+            .accessibilityActions { clearAction }
+        }
+    }
+
+    /// Every drawable lap's readings in `samples`' painter's order: dim first,
+    /// then the lit laps in slot order.
+    private func heartSamples(_ f: AxisFrame) -> [Sample] {
+        let dim = heart.keys.sorted().filter { !lit.contains($0) }
+        var out: [Sample] = []
+        for chIdx in dim + lit {
+            guard let series = heart[chIdx] else { continue }
+            let color = color(forLapIndex: chIdx)
+            for (k, point) in series.enumerated() {
+                out.append(
+                    Sample(
+                        id: chIdx * 100_000 + k,
+                        lapIndex: chIdx,
+                        x: f.mode == .time ? point.s : point.d,
+                        value: Double(point.bpm),
+                        color: color ?? Color(.chartDim),
+                        lineWidth: color == nil ? 1 : 2
+                    )
+                )
+            }
+        }
+        return out
+    }
+
+    /// The lit laps the playhead has a place on.
+    private static func playheadPlaces(_ mark: LapPlayhead.Mark, _ lit: [Int]) -> [(chIdx: Int, k: Double)] {
+        var out: [(chIdx: Int, k: Double)] = []
+        for chIdx in lit {
+            if let k = mark.dots[chIdx] { out.append((chIdx: chIdx, k: k)) }
+        }
+        return out
+    }
+
+    /// A dot on each lit lap's line, where that lap was.
+    private func heartDots(_ places: [(chIdx: Int, k: Double)], _ f: AxisFrame) -> [AxisMarkLayer.Dot] {
+        places.compactMap { place in
+            guard let bpm = HeartRate.heartAt(heart[place.chIdx], place.k * f.dStepM),
+                  let x = f.x(place.chIdx, place.k)
+            else { return nil }
+            return AxisMarkLayer.Dot(id: place.chIdx, color: color(forLapIndex: place.chIdx) ?? Color(.chartDim), x: x, y: bpm)
+        }
+    }
+
+    /// "1.2 km · L3 158 · L5 161".
+    private func heartReadout(_ places: [(chIdx: Int, k: Double)], at: String, _ f: AxisFrame) -> String {
+        let values = places.compactMap { place -> String? in
+            guard let bpm = HeartRate.heartAt(heart[place.chIdx], place.k * f.dStepM) else { return nil }
+            return "L\(String(lapNumber(forLapIndex: place.chIdx))) \(Int(bpm.rounded()))"
+        }
+        return ([at] + values).joined(separator: " · ")
+    }
+
+    /// What VoiceOver gets: the range each lit lap covered.
+    private func heartSummary() -> String {
+        let parts = lit.compactMap { chIdx -> String? in
+            guard let bpm = heart[chIdx]?.map(\.bpm), let low = bpm.min(), let high = bpm.max() else { return nil }
+            return "Lap \(String(lapNumber(forLapIndex: chIdx))), \(low) to \(high) beats per minute"
+        }
+        return parts.isEmpty ? "No lap highlighted" : parts.joined(separator: ". ")
     }
 
     /// The tap and the pointer over a lap-axis plot, turned into an axis value.
@@ -1601,6 +1763,21 @@ struct PlayheadLayer: View {
     }
 }
 
+/// `PlayheadLayer` for heart rate, whose readings aren't on the grid. Its own view
+/// for the same reason: it is the only thing under it that reads the playhead.
+private struct HeartPlayheadLayer: View {
+    let playhead: LapPlayhead
+    let proxy: ChartProxy
+    let lineX: (Double) -> Double?
+    let dots: (LapPlayhead.Mark) -> [AxisMarkLayer.Dot]
+
+    var body: some View {
+        if let mark = playhead.mark {
+            AxisMarkLayer(proxy: proxy, lineX: lineX(mark.k), dots: dots(mark))
+        }
+    }
+}
+
 /// A chart's title read-out while the stage plays: the values at the playhead,
 /// in the words a tap would park. Its own view for the same reason as
 /// `PlayheadLayer` — it is the only thing that reads the playhead.
@@ -1629,7 +1806,19 @@ extension LapChannelChart {
     /// table, the limit bands, the balance scatter (#189) and the Car tab's
     /// health strip all have something to draw.
     static var demoScreen: some View {
-        LapChannelChart(channels: demoChannels, laps: demoLaps, mapTrace: demoTrace)
+        LapChannelChart(channels: demoChannels, laps: demoLaps, mapTrace: demoTrace, heart: demoHeart)
+    }
+
+    /// A made-up heart rate for the first two laps, a reading every five seconds,
+    /// so the chart (NS-63) and a lap without one can both be seen.
+    static var demoHeart: [Int: [HeartRate.Point]] {
+        let rows = demoLaps.prefix(2).map { lap -> EventHeartRate.Lap in
+            let readings = stride(from: 2.0, to: Double(lap.timeMs) / 1000, by: 5).map { s in
+                HeartReading(s: s, bpm: 154 + lap.lapNum * 3 + Int(9 * sin(s / 14)))
+            }
+            return EventHeartRate.Lap(lapId: lap.id, source: "Apple Watch", avg: 157, max: 169, readings: readings)
+        }
+        return HeartRate.heartTraces(demoLaps, demoChannels, HeartRate.heartByLap(Array(rows)))
     }
 
     /// A 2.4 km loop for the Traces tab's cursor map — the same shape the

@@ -88,6 +88,13 @@ jobs:
             echo "::error::com.apple.developer.carplay-driving-task is missing — CarPlay ships inert without it (NS-19)"
             exit 1
           fi
+          # Heart rate (NS-63) fails the same silent way: the permission sheet
+          # throws on a phone, and an unsigned simulator build never notices.
+          if ! plutil -convert json -o - apps/ios/App/TrackEvolution.entitlements \
+            | grep -q "com.apple.developer.healthkit"; then
+            echo "::error::com.apple.developer.healthkit is missing — Apple Health can't be read without it (NS-63)"
+            exit 1
+          fi
 
       # The package checkouts and Firebase's binary artifacts, which are what
       # the resolve below spends its time downloading. Keyed on the resolved

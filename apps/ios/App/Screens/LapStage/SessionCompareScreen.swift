@@ -69,6 +69,7 @@ struct SessionCompareScreen: View {
                 }
             }
         }
+        .loadsHeartRate(model)
         .background(Color(.bgPage))
         .navigationTitle("Compare laps")
         .navigationBarTitleDisplayMode(.inline)
@@ -150,7 +151,8 @@ struct SessionCompareScreen: View {
                 onSeek: { stage.seek(toGridA: $0) },
                 onLitChange: { lit = $0 },
                 memory: stage.panelMemory,
-                commentMarks: comments?.panelMarks(session) ?? []
+                commentMarks: comments?.panelMarks(session) ?? [],
+                heart: HeartRate.heartTraces(session.laps, channels, model?.heart ?? [:])
             )
         }
         .task(id: StageKey(lit: lit, clips: session.laps.map(\.clip), playsVideo: playsVideo, pro: pro)) {
