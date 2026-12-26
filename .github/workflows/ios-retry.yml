@@ -1,0 +1,93 @@
+# Tries the iOS tests again when GitHub had no Mac for them.
+#
+# GitHub cancels a job that has waited 15 minutes for a hosted runner: "The
+# job was not acquired by Runner of type hosted even after multiple attempts".
+# Its arm64 Macs have been short enough that this fails runs that never started,
+# and `timeout-minutes` can't help, because that clock starts with the job. So
+# this waits a little and re-runs the jobs that got no Mac, a few times.
+#
+# It never re-runs a test that failed. One job that did get a Mac and then broke
+# ends it, and so does a newer push: ios.yml cancels the older run of a branch by
+# order of arrival, so re-running an old commit would cancel the new one's tests.
+#
+# One job does all the retries, rather than one per finished attempt, because
+# what GITHUB_TOKEN starts doesn't reliably start another workflow.
+#
+# `workflow_run` runs this file from main with a token that can write to
+# Actions, so it checks out nothing and runs nothing from the pull request.
+name: iOS retry
+
+on:
+  workflow_run:
+    workflows: [iOS]
+    types: [completed]
+
+permissions:
+  actions: write
+
+concurrency:
+  group: ios-retry-${{ github.event.workflow_run.id }}
+
+jobs:
+  retry:
+    name: Wait for a Mac
+    # A run that a newer push replaced ends as `cancelled`; one that got no Mac
+    # ends as `failure`. A re-run by hand is left to whoever started it.
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+      EVENT: ${{ github.event.workflow_run.event }}
+      # A pull request's author picks this name: only ever used as data.
+      HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+      HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+      RETRIES: 5
+      PAUSE: 300
+      POLL: 60
+    steps:
+      - name: Re-run the jobs that got no Mac
+        run: |
+          for try in $(seq 1 "$RETRIES"); do
+            # Jobs that didn't pass, and those of them no runner ever picked up.
+            read -r unpassed waiting < <(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" \
+              --jq '[.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")]
+                    | "\(length) \(map(select(.conclusion == "cancelled" and (.runner_name // "") == "")) | length)"')
+            if [ "$unpassed" != "$waiting" ] || [ "$unpassed" = 0 ]; then
+              echo "A job ran and didn't pass, so this isn't about a Mac. Leaving it."
+              exit 0
+            fi
+
+            echo "No Mac for $waiting job(s). Retry $try of $RETRIES in $PAUSE seconds."
+            sleep "$PAUSE"
+
+            newest=$(gh api --method GET "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs" \
+              -f branch="$HEAD_BRANCH" -f event="$EVENT" -f per_page=50 \
+              | jq -r --arg repo "$HEAD_REPO" '[.workflow_runs[] | select(.head_repository.full_name == $repo) | .id] | max')
+            if [ "$newest" != "$RUN_ID" ]; then
+              echo "A newer run has replaced this one. Leaving it."
+              exit 0
+            fi
+            status=$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq .status)
+            if [ "$status" != completed ]; then
+              echo "Someone has already re-run it. Leaving it."
+              exit 0
+            fi
+
+            gh api --method POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs" --silent
+            sleep "$POLL"
+            while :; do
+              # One failed look isn't the end of an hour's wait.
+              IFS=$'\t' read -r status conclusion < <(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '[.status, .conclusion // ""] | @tsv') || status=unknown
+              [ "$status" = completed ] && break
+              sleep "$POLL"
+            done
+            if [ "$conclusion" != failure ]; then
+              echo "The iOS run ended as $conclusion."
+              exit 0
+            fi
+          done
+          echo "::warning::GitHub had no Mac for the iOS tests in $RETRIES retries. Re-run them from the run's page later."
