@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import app.trackevolution.clips.ClipRequest
+import app.trackevolution.core.HeartRate
 import app.trackevolution.core.LineReview
 import app.trackevolution.core.LocationFix
 import app.trackevolution.core.NewEventDates
@@ -354,6 +355,73 @@ class RecordingFlowImportTest {
         val lap = channels!!.jsonObject["laps"]!!.jsonArray[0].jsonObject
         assertTrue(lap["speed"]!!.jsonArray.size > 80)
         assertNull("the phone's GPS has no RPM", lap["rpm"])
+    }
+
+    // ---- Heart rate (NS-63) --------------------------------------------------
+
+    private val heartSaved = CopyOnWriteArrayList<Pair<Int, List<HeartRate.Window>>>()
+    private fun heartFlow(api: ApiClient) =
+        RecordingFlow(CoroutineScope(Dispatchers.Default), api, heart = { id, windows -> heartSaved += id to windows })
+
+    private fun recorded(startedAtMs: Double) = RecorderCore.createRecording(eventId = "7", startedAtMs = startedAtMs).apply {
+        for (p in clip("gopro.mp4").parsed!!.gps!!) {
+            addFix(LocationFix(timeMs = startedAtMs + p.t * 1000, lat = p.lat, lon = p.lon, speed = p.v, accuracy = 4.0))
+        }
+    }
+
+    /** Each lap's window is its own two crossings on the phone's clock. */
+    private fun assertClock(windows: List<HeartRate.Window>, startedAtMs: Double, laps: List<Int>) {
+        assertEquals(laps, windows.map { it.timeMs })
+        assertEquals(laps.indices.map { it + 1 }, windows.map { it.lapNum })
+        for (w in windows) {
+            assertTrue(w.startMs > startedAtMs)
+            assertEquals(w.timeMs.toDouble(), w.endMs - w.startMs, 2.0)
+        }
+    }
+
+    @Test
+    fun `a saved recording hands its laps' clock over with the session's id`() {
+        val start = 1_700_000_000_000.0
+        val flow = heartFlow(api())
+        flow.begin(recorded(start))
+        awaitEvents(flow)
+        flow.pick(118)
+        val laps = flow.state.value.items.single().laps.map { it.timeMs }
+        flow.save(context)
+        awaitSaved(flow)
+        val (id, windows) = heartSaved.single()
+        assertEquals(501, id)
+        assertClock(windows, start, laps)
+    }
+
+    @Test
+    fun `a recording saved to a new event waits for the form to post it`() {
+        val start = 1_700_000_000_000.0
+        val flow = heartFlow(api(events = "[]"))
+        flow.begin(recorded(start))
+        runBlocking { withTimeout(15_000) { while (!flow.state.value.eventsLoaded) delay(5) } }
+        flow.pick(118)
+        val laps = flow.state.value.items.single().laps.map { it.timeMs }
+        flow.stageForNewEvent()
+        val drafts = flow.takeStaged()
+        assertTrue("nothing to look for before there is a session", heartSaved.isEmpty())
+
+        flow.sessionsPosted(eventId = 9, posted = drafts, sessionIds = listOf(733))
+        flow.newEventCreated(context, drafts)
+        val (id, windows) = heartSaved.single()
+        assertEquals(733, id)
+        assertClock(windows, start, laps)
+    }
+
+    @Test
+    fun `an import has no clock of this phone's to hand over`() {
+        val flow = heartFlow(api())
+        flow.beginImport(TelemetryImporter.finish(listOf(clip("pdr-delta.mp4"))), preferredEventId = 7)
+        awaitEvents(flow)
+        flow.save(context)
+        awaitSaved(flow)
+        assertEquals(1, posted.size)
+        assertTrue(heartSaved.all { it.second.isEmpty() })
     }
 
     // ---- Best-lap video clips (NS-45) ----------------------------------------

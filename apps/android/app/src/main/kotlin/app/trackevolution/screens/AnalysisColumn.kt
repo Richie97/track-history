@@ -26,6 +26,8 @@ import app.trackevolution.core.TraceSample
 // below. One is the geometry and one is the picture, and they deliberately share
 // the name of the JS module they both come from — so the import says which.
 import app.trackevolution.core.TrackMap as TrackMapGeometry
+import app.trackevolution.core.heartrate.HeartTraces
+import app.trackevolution.core.model.EventHeartRate
 import app.trackevolution.core.model.Session
 import app.trackevolution.ui.TEEmpty
 import app.trackevolution.ui.TESectionHeader
@@ -60,6 +62,8 @@ fun AnalysisColumn(
     comments: CommentsModel? = null,
     /** Opens the selected session's trace on a real map (NS-53). */
     onOpenMap: ((Int) -> Unit)? = null,
+    /** The driver's heart rate by lap id (NS-63), for the panel's chart. */
+    heart: Map<Int, EventHeartRate.Lap> = emptyMap(),
 ) {
     val colors = TrackTheme.colors
     val selected = sessions.firstOrNull { it.id == selectedSessionId }
@@ -128,6 +132,7 @@ fun AnalysisColumn(
                     pro = pro,
                     onSubscribe = onSubscribe,
                     commentMarks = commentMarks,
+                    heart = remember(selected.laps, channels, heart) { HeartTraces.heartTraces(selected.laps, channels, heart) },
                 )
             }
         }

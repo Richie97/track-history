@@ -28,6 +28,9 @@ class TrackEvolutionApp : Application() {
         // them, for the same reason: a clip cut in the paddock uploads at home
         // whether or not the app is opened there.
         services.clips.start()
+        // Heart rate (NS-63) looks again each time the app comes to the front, for
+        // the drivers who turned it on.
+        services.heart.start()
         // Every cold start asks Play what this Google account owns and re-posts
         // anything the server doesn't know about or hasn't had acknowledged
         // (NS-32 req. 8). From here rather than the activity for the same

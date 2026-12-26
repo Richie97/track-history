@@ -63,6 +63,8 @@ import app.trackevolution.recording.Recorder
 import app.trackevolution.recording.RecorderPermissions
 import app.trackevolution.clips.LocalClipStatus
 import app.trackevolution.push.CommentNotifications
+import app.trackevolution.heartrate.HealthSource
+import app.trackevolution.heartrate.LocalHeartRate
 import app.trackevolution.push.LocalCommentPush
 import app.trackevolution.recording.RecordingFlow
 import app.trackevolution.navigation.rememberScreenModel
@@ -185,6 +187,20 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             services.billing.entitlement.filterNotNull().collect(auth::setEntitlement)
         }
+        // Heart rate (NS-63) follows the account: its switch and its tier come off
+        // the auth state, and a switch changed in Settings goes back onto it. A
+        // session that is over takes what was waiting with it; being signed out
+        // for want of a connection does not.
+        lifecycleScope.launch {
+            auth.state.collect { state ->
+                val account = state as? AuthState.SignedIn
+                services.heart.accountIs(account?.user, account?.entitlement)
+                if (state is AuthState.SignedOut && !store.isSignedIn) services.heart.clear()
+            }
+        }
+        lifecycleScope.launch {
+            services.heart.state.map { it.on }.distinctUntilChanged().filterNotNull().collect(auth::heartRateIs)
+        }
         youtube = YouTubeController(
             api = api,
             account = auth.state
@@ -217,7 +233,7 @@ class MainActivity : ComponentActivity() {
             // than the process. `viewModelScope` is cancelled when the flow is
             // actually finished with, rather than at every recreation.
             val recordingFlow = rememberScreenModel { scope, _ ->
-                RecordingFlow(scope = scope, api = api, clips = services.clips)
+                RecordingFlow(scope = scope, api = api, clips = services.clips, heart = services.heart)
             }
             val preference = remember { ThemePreference(applicationContext) }
             val choice by preference.choice.collectAsState(initial = ThemeChoice.System)
@@ -243,6 +259,7 @@ class MainActivity : ComponentActivity() {
                         LocalUnitSystem provides state.units,
                         LocalClipStatus provides services.clips,
                         LocalCommentPush provides services.push,
+                        LocalHeartRate provides services.heart,
                         LocalYouTube provides youtube,
                         LocalAICoachKeys provides services.aiKeys,
                     ) {
@@ -348,6 +365,9 @@ class MainActivity : ComponentActivity() {
      * anything the routing table recognises.
      */
     private fun handleIntent(intent: Intent?) {
+        if (BuildConfig.DEBUG && intent?.hasExtra(HealthSource.EXTRA_FAKE) == true) {
+            AppServices.get(this).health.setMadeUp(intent.getBooleanExtra(HealthSource.EXTRA_FAKE, false))
+        }
         if (intent?.getBooleanExtra(RecordingService.EXTRA_OPEN_RECORDER, false) == true) {
             openRecorder = true
         }

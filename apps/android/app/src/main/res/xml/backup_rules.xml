@@ -26,6 +26,10 @@
     hundreds of MB, and a restored manifest pointing at a clip that wasn't
     restored with it is a dead job.
 
+    `heart-rate/` (files) says when each lap of a recent recording was driven,
+    for the 14 days this phone looks for its heart rate (NS-63). The time of day
+    stays on the phone, so it stays out of the backup too.
+
     `ai_coach.xml` is the EncryptedSharedPreferences file behind AICoachKeys
     (#320): the driver's own Anthropic / OpenAI / Gemini API keys for the AI Coach.
     A key the driver pays for must not follow a restore onto another device
@@ -36,5 +40,6 @@
     <exclude domain="sharedpref" path="coaching.xml" />
     <exclude domain="sharedpref" path="push.xml" />
     <exclude domain="file" path="clips/" />
+    <exclude domain="file" path="heart-rate/" />
     <exclude domain="sharedpref" path="ai_coach.xml" />
 </full-backup-content>

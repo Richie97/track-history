@@ -59,6 +59,8 @@ import app.trackevolution.core.Units
 import app.trackevolution.core.VideoSync
 import app.trackevolution.core.model.UnitSystem
 import app.trackevolution.core.Health
+import app.trackevolution.core.HeartRate
+import app.trackevolution.core.heartrate.HeartTraces
 import app.trackevolution.core.ChartScale
 import app.trackevolution.core.LapTime
 import app.trackevolution.core.Limits
@@ -202,6 +204,13 @@ fun LapChannelChart(
     parkRequest: ParkRequest? = null,
     /** Coach comments' places on the panel's own map ([trace]), as fractions of the lap. */
     mapPins: List<Double> = emptyList(),
+    /**
+     * The driver's heart rate by channel-lap index (NS-63, `HeartTraces`), drawn
+     * last of the charts on the Traces tab, on the axis and cursor they share.
+     * Empty (a coach's page, a share, the switch off) draws nothing. Not a
+     * channel: it isn't on the grid, and nothing that reads [channels] may carry it.
+     */
+    heart: Map<Int, List<HeartRate.Point>> = emptyMap(),
 ) {
     val colors = TrackTheme.colors
     val units = LocalUnitSystem.current
@@ -492,6 +501,24 @@ fun LapChannelChart(
                     onHover = hover,
                 )
             }
+        }
+
+        if (shown == PanelTab.TRACES) {
+            HeartPlot(
+                heart = heart,
+                channels = channels,
+                lit = lit,
+                slots = slots,
+                lapNumber = lapNumber,
+                axis = axis,
+                cursor = cursor,
+                markX = markX,
+                onPark = park,
+                onHover = hover,
+                playhead = playhead,
+                onScrub = scrub,
+                cursorEnabled = cursorEnabled,
+            )
         }
 
         // The session's shift points (#187), under the traces they explain —
@@ -1105,6 +1132,171 @@ private fun ChannelPlot(
                 density = density.density,
             )
         }
+    }
+}
+
+/**
+ * The driver's heart rate under the traces (NS-63), for the laps whose readings
+ * are close enough together to draw. Straight lines between readings: nothing is
+ * smoothed or filled in. Nothing at all when no lit lap has a trace.
+ *
+ * [ChannelPlot]'s layout over points that aren't on the grid, so a lap's place is
+ * looked up by the metres it had driven.
+ */
+@Composable
+private fun HeartPlot(
+    heart: Map<Int, List<HeartRate.Point>>,
+    channels: SessionChannels,
+    lit: List<Int>,
+    slots: List<Color>,
+    lapNumber: (Int) -> Int,
+    axis: PanelAxis,
+    cursor: CursorMark?,
+    markX: Double?,
+    onPark: (Double?) -> Unit,
+    onHover: (Double?) -> Unit,
+    playhead: State<LapPlayhead?>?,
+    onScrub: ((Double) -> Unit)?,
+    cursorEnabled: Boolean,
+) {
+    val drawn = lit.filter { it in heart }
+    if (drawn.isEmpty()) return
+    val domain = HeartTraces.heartDomain(heart) ?: return
+    val span = axis.x1
+    if (span <= 0.0) return
+
+    val colors = TrackTheme.colors
+    val units = LocalUnitSystem.current
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val labelStyle = TrackTheme.typography.xxs.copy(color = colors.textFaint)
+    val titleStyle = TrackTheme.typography.xxs.copy(color = colors.textMuted)
+    val readoutStyle = TrackTheme.typography.xxs.copy(color = colors.textStrong)
+    val edges = remember { PlotEdges() }
+
+    val readings = cursor?.places.orEmpty().mapNotNull { p ->
+        HeartTraces.heartAt(heart[p.chIdx], p.k * channels.dStepM)?.let { Reading(p, it, cursor!!.x) }
+    }
+
+    val gutter = with(density) { 5.dp.toPx() }
+    val padRight = with(density) { 10.dp.toPx() }
+    val padTop = with(density) { 18.dp.toPx() }
+    val padBottom = with(density) { 18.dp.toPx() }
+    val dimWidth = with(density) { 1.25.dp.toPx() }
+    val litWidth = with(density) { 2.dp.toPx() }
+    val yLabels = ChartScale.niceNumTicks(domain.low, domain.high, 3)
+        .map { it to measurer.measure(formatTick(it, 0), labelStyle) }
+    val padLeft = (yLabels.maxOfOrNull { it.second.size.width }?.toFloat() ?: 0f) + gutter * 2
+
+    val summary = buildString {
+        append("Heart rate by ${LapAxis.axisWord(axis.mode)}. ")
+        append(
+            drawn.joinToString(". ") { chIdx ->
+                val bpm = heart.getValue(chIdx).map { it.bpm }
+                "Lap ${lapNumber(chIdx)}, ${bpm.min()} to ${bpm.max()} beats per minute"
+            },
+        )
+        append(".")
+        if (cursor != null && readings.isNotEmpty()) {
+            append(" Marked at ${LapAxis.fmtAxisValue(cursor.x, axis.mode, units)}: ")
+            append(readings.joinToString(", ") { "lap ${lapNumber(it.place.chIdx)} ${formatTick(it.value, 0)}" })
+            append(".")
+        }
+    }
+
+    edges.left = padLeft
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(150.dp)
+                .onSizeChanged { edges.right = it.width - padRight }
+                .axisCursorInput(axis, { edges.axisAt(it, span) }, onPark, onHover)
+                .axisScrub(axis, edges, span, onScrub, onPark)
+                .semantics {
+                    testTag = "heartRateChart"
+                    contentDescription = summary
+                    // On a stage the transport's scrubber carries the actions.
+                    if (cursorEnabled) cursorActions(span, cursor?.x, onPark)
+                }
+                .playheadOverlay(
+                    playhead = playhead,
+                    frame = PlotFrame(padLeft, padRight, padTop, padBottom, span),
+                    lineX = { axis.xAt(it.aLap ?: lit.firstOrNull(), it.k, channels.dStepM) },
+                    dotX = { chIdx, k -> axis.xAt(chIdx, k, channels.dStepM) },
+                    lit = lit,
+                    dotLaps = drawn.toSet(),
+                    slots = slots,
+                    lineColor = colors.textStrong,
+                    haloColor = colors.surfaceCard,
+                    valueAt = { chIdx, k -> HeartTraces.heartAt(heart[chIdx], k * channels.dStepM) },
+                    yFraction = { ChartScale.plottedFraction(it, domain).toFloat() },
+                    readout = { formatTick(it, 0) + " bpm" },
+                    readoutStyle = readoutStyle,
+                    measurer = measurer,
+                    density = density.density,
+                ),
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val plotW = size.width - padLeft - padRight
+                val plotH = size.height - padTop - padBottom
+                if (plotW <= 0f || plotH <= 0f) return@Canvas
+
+                fun px(x: Double) = padLeft + (x / span).toFloat().coerceIn(0f, 1f) * plotW
+                fun py(value: Double) = padTop + ChartScale.plottedFraction(value, domain).toFloat() * plotH
+
+                for ((tick, text) in yLabels) {
+                    val y = py(tick)
+                    drawLine(colors.chartGrid, Offset(padLeft, y), Offset(size.width - padRight, y), strokeWidth = 1f)
+                    drawText(text, topLeft = Offset(padLeft - gutter - text.size.width, y - text.size.height / 2f))
+                }
+                drawAxisTicks(axis, measurer, labelStyle, ::px)
+                drawLine(
+                    colors.borderStrong,
+                    Offset(padLeft, size.height - padBottom),
+                    Offset(size.width - padRight, size.height - padBottom),
+                    strokeWidth = 1f,
+                )
+                val title = measurer.measure("Heart rate (bpm)", titleStyle)
+                drawText(title, topLeft = Offset(padLeft, 0f))
+
+                fun lapPath(chIdx: Int): Path = Path().apply {
+                    heart.getValue(chIdx).forEachIndexed { i, point ->
+                        val x = px(if (axis.mode == LapAxis.AxisMode.TIME) point.s else point.d)
+                        val y = py(point.bpm.toDouble())
+                        if (i == 0) moveTo(x, y) else lineTo(x, y)
+                    }
+                }
+                // The painter's order every chart here has: dim first, lit on top.
+                heart.keys.filter { it !in lit }.forEach {
+                    drawPath(lapPath(it), color = colors.chartDim, style = Stroke(width = dimWidth, join = StrokeJoin.Round))
+                }
+                drawn.forEach { chIdx ->
+                    drawPath(
+                        lapPath(chIdx),
+                        color = slots[lit.indexOf(chIdx) % slots.size],
+                        style = Stroke(width = litWidth, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    )
+                }
+
+                drawMark(markX, ::px, padTop, plotH, colors.textFaint, density.density)
+                drawCursor(
+                    cursor = cursor,
+                    readings = readings.map { Triple(px(it.x), py(it.value), it.place.color) },
+                    values = readings.map { formatTick(it.value, 0) to it.place.color },
+                    lineX = cursor?.let { px(it.x) },
+                    padTop = padTop,
+                    plotH = plotH,
+                    titleEnd = padLeft + title.size.width,
+                    measurer = measurer,
+                    style = titleStyle,
+                    lineColor = colors.textStrong,
+                    ringColor = colors.surfaceCard,
+                    density = density.density,
+                )
+            }
+        }
+        Text(HeartTraces.HEART_LAG_NOTE, style = TrackTheme.typography.xxs, color = colors.textFaint)
     }
 }
 

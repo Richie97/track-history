@@ -32,6 +32,24 @@
          which is why its notification silently never appeared. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Heart rate on laps (NS-63): read from Health Connect, only after the
+         driver turns it on in Settings, and nothing else is read or written.
+         Declaring it is what Play's Health apps declaration is about. -->
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+
+    <!-- Health Connect itself (an app of its own before Android 14), and the apps
+         that write to it, so a reading can be named after the app it came from. -->
+    <queries>
+        <package android:name="com.google.android.apps.healthdata" />
+        <intent>
+            <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+            <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+        </intent>
+    </queries>
+
     <!-- GPS is required for the recorder, but the logbook works without it, so
          this stays non-required rather than excluding tablets from the store. -->
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
@@ -188,6 +206,31 @@
                 <data android:pathPrefix="/coach/" />
             </intent-filter>
         </activity>
+
+        <!--
+            Health Connect's permission screen links to our privacy policy through
+            these (NS-63): the action before Android 14, the alias from it on.
+            The activity opens the policy in the browser and is gone.
+        -->
+        <activity
+            android:name=".heartrate.HealthPrivacyActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+        <activity-alias
+            android:name=".heartrate.HealthPermissionUsageActivity"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity=".heartrate.HealthPrivacyActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
 
         <!--
             The lap recorder (NS-16). The *service* owns the recording, not the

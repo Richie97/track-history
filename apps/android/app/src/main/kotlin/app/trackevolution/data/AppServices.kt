@@ -10,6 +10,8 @@ import app.trackevolution.billing.ClientHeader
 import app.trackevolution.clips.ClipUploads
 import app.trackevolution.core.api.ApiClient
 import app.trackevolution.core.offline.OfflineStore
+import app.trackevolution.heartrate.HealthSource
+import app.trackevolution.heartrate.HeartRateController
 import app.trackevolution.push.FirebasePushTokens
 import app.trackevolution.push.PushPrefs
 import app.trackevolution.push.PushRegistrar
@@ -66,6 +68,16 @@ internal class AppServices private constructor(context: Context) {
      * which can run with no activity, reaches the manifest the UI reads.
      */
     val clips = ClipUploads(context, api)
+
+    /** Health Connect, or a debug build's made-up watch (NS-63). */
+    val health = HealthSource(context)
+
+    /**
+     * Heart rate on laps (NS-63): the account's switch, this phone's permission
+     * and the looking. Process-wide because the looking goes on after the review
+     * that saved the session has closed.
+     */
+    val heart = HeartRateController.of(context, api, health)
 
     /**
      * Play Billing. Process-wide for the same reason as the store above: it
