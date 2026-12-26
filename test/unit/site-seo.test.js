@@ -93,6 +93,7 @@ describe("site pages", () => {
   // or a HowTo with no list behind it, fails.
   const HOWTO_PAGES = [
     "docs/index.html",
+    "docs/past-track-days.html",
     "docs/lap-recording.html",
     "docs/ai.html",
     "docs/account-deletion.html",

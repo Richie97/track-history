@@ -770,7 +770,7 @@ change* rule does not apply — see the spec for why.
 | NS-60 | [Import sessions from a Garmin Catalyst](NS-60-garmin-catalyst-import.md) — specced, not built; waits on a real export | Web only (no server change, no port) | the web importer, NS-57, NS-32 |
 | NS-62 | [Sessions from a paired device land where they belong](NS-62-paired-device-sessions.md) — the driver's event and car, no duplicates, telemetry filled in; built | Server + web (no phone change) | device pairing, the token mount, NS-57 |
 | NS-63 | [Heart rate on your laps (opt-in)](NS-63-heart-rate.md) — read from Apple Health and Health Connect; specced, not built | Server + web + iOS + Android | NS-17, NS-18, NS-23, NS-24, NS-32 |
-| NS-64 | [The first ten minutes: a sample logbook, and past track days from a spreadsheet](NS-64-first-ten-minutes.md) — tickets 1 and 2 built (the sample on the server and the web, the import's server half); the rest is not | Shared (server, web, iOS, Android); the spreadsheet import web only at first | #344, NS-38, NS-32, NS-33, NS-57 |
+| NS-64 | [The first ten minutes: a sample logbook, and past track days from a spreadsheet](NS-64-first-ten-minutes.md) — the server and the web built (tickets 1–3); the phones (tickets 4 and 5) are not | Shared (server, web, iOS, Android); the spreadsheet import web only at first | #344, NS-38, NS-32, NS-33, NS-57 |
 | — | iPhone Duo, epic #277 (the epic is the spec) | iOS | NS-34 |
 
 **iPhone Duo (epic #277).** No new layout rules: the Duo's poses fall into
@@ -832,6 +832,11 @@ predicts — the work happens where the web app isn't:
   `public/js/compare-laps.js`, ported as `CompareLaps` to the Kit and `:core`
   and pinned by `contracts/logic/compare-laps.json`. The *two-event* overlay
   (`viewCompare`) stays web-only — it is a season-review tool, not a paddock one.
+- **The sample logbook** ([NS-64](NS-64-first-ten-minutes.md)) — on all three,
+  because most new accounts start on a phone and an empty logbook looks the same
+  everywhere. **Bringing in past track days from a spreadsheet** (the same spec)
+  is the other way round: a spreadsheet is desk work, so the review is on the
+  web and the phones' welcome cards say where to find it.
 
 ## Conventions for every spec
 

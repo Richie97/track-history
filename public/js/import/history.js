@@ -727,7 +727,8 @@ export const trackKey = (text) => normName(text) || String(text ?? "").trim().to
  *   tracks   { [trackKey]: { name } }  a pick, or the name kept as typed
  *   car      the car for every line, when the list has no car column
  *   all      { month, year, format }   true: take every suggestion of that kind
- *   lines    { [line]: { start?, days?, best?, ticked? } }  best null: no time
+ *   lines    { [line]: { start?, days?, best?, track?, ticked? } }  best null: no
+ *            time; track only names one for a line that has none
  * logbook: { tracks, events, catalog, today, units }
  *
  * Answers `{ headings, above, columns, dateOrder, tracks, carColumn, lines,
@@ -780,7 +781,7 @@ export function planImport(rows, choices, logbook) {
     }
     line.when = when.year != null ? { ask: "unclear" } : withEnd(when, cell(row, "end"), { dayFirst, year });
     line.whenText = [cell(row, "start"), cell(row, "end")].filter(Boolean).join(" – ");
-    line.trackText = trackText;
+    line.trackText = trackText || (choices?.lines?.[line.line]?.track ?? "").trim();
     lines.push(line);
   });
   const live = lines.filter((l) => l.state !== "skipped");
@@ -849,7 +850,7 @@ function finishLine(l, { cell, of, choices, carColumn, units, today }) {
   // The date: the driver's own answer, a suggestion they took for all, or a question.
   if (own.start) {
     start = own.start;
-    if (!l.when.start) days = l.when.days ?? l.when.suggest?.days ?? 1;
+    if (!l.when.start) days = l.when.days ?? l.when.suggest?.days ?? l.when.monthFirst?.days ?? 1;
   } else if (l.when.ask) {
     const suggest = l.when.ask === "month" ? { start: l.when.start, days: 1 } : l.when.suggest ?? null;
     start = null;

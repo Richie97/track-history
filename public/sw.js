@@ -42,6 +42,8 @@ const SHELL = [
   "/js/import/channels.js",
   "/js/import/geo.js",
   "/js/import/gpmf.js",
+  "/js/import/history.js",
+  "/js/import/history-ui.js",
   "/js/import/locate.js",
   "/js/import/parse.js",
   "/js/import/pdr-laps.js",
