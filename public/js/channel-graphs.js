@@ -395,7 +395,7 @@ export function showPlayhead(root, mark) {
     const dp = Number(svg.dataset.dp) || 0;
     const Y = (v) => padT + ((y1 - v) / (y1 - y0 || 1)) * (vb.height - padT - padB);
     const points = mark.laps
-      .map((l) => ({ l, v: key === "delta" ? l.delta : at(l.entry?.[key], l.k) }))
+      .map((l) => ({ l, v: key === "delta" ? l.delta : svg._valueAt ? svg._valueAt(l.chIdx, l.k) : at(l.entry?.[key], l.k) }))
       .filter((p) => p.v != null && Number.isFinite(p.v))
       .map((p) => ({ ...p, v: key === "delta" ? p.v : p.v * scale }));
     if (!dots) {
@@ -559,6 +559,12 @@ const slotVarName = (color) => /^var\((--[\w-]+)\)$/.exec(color)?.[1] ?? "--acce
 // dispN, axis) => svg } — slots a chart straight under that channel's chart
 // on the same axis (`axis` is the panel's axisFrame from js/lap-axis.js):
 // app.js hangs the gear ribbon from js/gears.js under the RPM trace.
+// `ownChart` — () => null or a chart that isn't one of the session's channels
+// (heart rate, NS-63, which is read apart from them and never stored in them):
+// { key, unit, svg(lit, axis), note, valueAt(chIdx, k) }, drawn last on the
+// Traces tab, Pro only. `valueAt` is its value at a lap's grid index, for the
+// cursor, the stage's playhead and the tooltip. A function, because it can
+// arrive after the panel is bound: rerender() asks again.
 // `memory` — a plain object the caller keeps across re-renders — is read for
 // the panel's initial state (`open`, `tab`, `lit`, `axis`, `pin`) and written
 // back on every change, so a route() re-render after a save (recording hot
@@ -593,7 +599,7 @@ const slotVarName = (color) => /^var\((--[\w-]+)\)$/.exec(color)?.[1] ?? "--acce
 // the event page can move the dots on its own map too. `cursorEnabled()` —
 // false while the lap stage owns the playhead, when a pointer marks nothing
 // and a click seeks the stage instead (bindChartSeek).
-export function bindChannelGraphs(container, channels, sessionLaps, { renderExtras, renderAfter, memory, units = currentUnits(), pro = true, lockedHtml = "", chipAfter, afterChips = "", onRender, onSelect, trace = null, onCursor, cursorEnabled = () => true } = {}) {
+export function bindChannelGraphs(container, channels, sessionLaps, { renderExtras, renderAfter, ownChart, memory, units = currentUnits(), pro = true, lockedHtml = "", chipAfter, afterChips = "", onRender, onSelect, trace = null, onCursor, cursorEnabled = () => true } = {}) {
   const CHANNEL_DEFS = channelDefs(units);
   const chLaps = channels.laps;
   const dStep = channels.dStepM;
@@ -806,6 +812,9 @@ export function bindChannelGraphs(container, channels, sessionLaps, { renderExtr
       const after = pro ? renderAfter?.[def.key]?.(lit, dispN, frame) : "";
       if (after) list.push(chart(after));
     }
+    const own = pro ? ownChart?.() ?? null : null;
+    const ownSvg = own?.svg(lit, frame) ?? "";
+    if (ownSvg) byTab.get("traces").push(chart(`${ownSvg}<div class="hint">${esc(own.note)}</div>`));
     for (const t of TABS) byTab.get(t.key).push(...tailByTab.get(t.key));
     const tabs = TABS.filter((t) => byTab.get(t.key).length);
     if (!tabs.some((t) => t.key === state.tab)) state.tab = tabs[0]?.key ?? null;
@@ -845,6 +854,7 @@ export function bindChannelGraphs(container, channels, sessionLaps, { renderExtr
     // against the reference lap's series.
     chartsEl.querySelectorAll("svg[data-channel]").forEach((svgEl) => {
       svgEl._xsOf = svgEl.dataset.channel === "delta" ? () => frame.xsOf(refIdx) : frame.xsOf;
+      if (svgEl.dataset.channel === own?.key) svgEl._valueAt = own.valueAt;
     });
     const canvas = chartsEl.querySelector(".ch-cursor-map canvas");
     mapHandle = canvas ? renderTrackMap(canvas, trace, { width: 340 }) : null;
@@ -880,6 +890,10 @@ export function bindChannelGraphs(container, channels, sessionLaps, { renderExtr
               const arr = chLaps[lapIdx]?.gear;
               if (!arr || k >= arr.length) return "";
               return `<div class="t-sub"><span style="color:${color}">●</span> Lap ${dispN[lapIdx]} — ${esc(ordinal(arr[k]))}</div>`;
+            }
+            if (svgEl._valueAt) {
+              const v = svgEl._valueAt(lapIdx, p.k);
+              return v == null ? "" : `<div class="t-sub"><span style="color:${color}">●</span> Lap ${dispN[lapIdx]} — ${v.toFixed(0)} ${esc(own.unit)}</div>`;
             }
             const arr = chLaps[lapIdx]?.[def.key];
             if (!arr || k >= arr.length) return "";

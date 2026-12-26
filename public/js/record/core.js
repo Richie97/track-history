@@ -122,10 +122,12 @@ export function trimIdle(fixes, { idleMps = IDLE_MPS, marginS = 30 } = {}) {
 }
 
 // A recording as a parsed-import object (the js/import/parse.js contract):
-// {kind, date, time, durationS, laps: [], gps, needsLine: true}. The review
-// panel's line picker then derives laps from start/finish crossings exactly
-// as for a GoPro or plain-VBO file. Returns null when there's too little
-// data to time anything.
+// {kind, date, time, startedAtMs, durationS, laps: [], gps, needsLine: true}. The
+// review panel's line picker then derives laps from start/finish crossings exactly
+// as for a GoPro or plain-VBO file. `startedAtMs` is the instant the gps times
+// count from. It stays on the phone: heart rate (NS-63, js/heart-rate.js) is
+// matched to the laps by it, and nothing that is saved carries it. Returns
+// null when there's too little data to time anything.
 export function toParsed(rec) {
   const fixes = trimIdle(rec.fixes);
   if (fixes.length < 30) return null;
@@ -138,6 +140,7 @@ export function toParsed(rec) {
     kind: "live",
     date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
     time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+    startedAtMs: rec.startedAtMs,
     durationS,
     laps: [],
     gps,

@@ -1,0 +1,4477 @@
+{
+  "description": "Heart rate matched to laps and summarised, from public/js/heart-rate.js. Ports (HeartRate in the iOS Kit and Android :core) must reproduce every value; `series` distances to within 1e-9. All samples are made up. Regenerate with `npm run contracts:logic`.",
+  "source": "public/js/heart-rate.js",
+  "constants": {
+    "BPM_MIN": 30,
+    "BPM_MAX": 240,
+    "MIN_READINGS": 2,
+    "TRACE_MIN_READINGS": 5,
+    "TRACE_MAX_GAP_S": 15,
+    "LOOK_DAYS": 14,
+    "LOOK_EVERY_MS": 3600000
+  },
+  "windows": {
+    "startedAtMs": 1750000000000,
+    "laps": [
+      {
+        "timeMs": 121240,
+        "startT": 130.5,
+        "endT": 251.74
+      },
+      {
+        "timeMs": 122100,
+        "startT": 251.74,
+        "endT": 373.84
+      },
+      {
+        "timeMs": 123870,
+        "startT": 520.25,
+        "endT": 644.12
+      },
+      {
+        "timeMs": 125000
+      }
+    ],
+    "expected": [
+      {
+        "lapNum": 1,
+        "timeMs": 121240,
+        "startMs": 1750000130500,
+        "endMs": 1750000251740
+      },
+      {
+        "lapNum": 2,
+        "timeMs": 122100,
+        "startMs": 1750000251740,
+        "endMs": 1750000373840
+      },
+      {
+        "lapNum": 3,
+        "timeMs": 123870,
+        "startMs": 1750000520250,
+        "endMs": 1750000644120
+      }
+    ]
+  },
+  "sessions": [
+    {
+      "name": "none",
+      "samples": [],
+      "source": null,
+      "body": null,
+      "count": 0
+    },
+    {
+      "name": "watch",
+      "samples": [
+        {
+          "startMs": 1750000100000,
+          "endMs": 1750000100000,
+          "bpm": 140,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000105000,
+          "endMs": 1750000105000,
+          "bpm": 147,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000110000,
+          "endMs": 1750000110000,
+          "bpm": 154,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000115000,
+          "endMs": 1750000115000,
+          "bpm": 161,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000120000,
+          "endMs": 1750000120000,
+          "bpm": 168,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000125000,
+          "endMs": 1750000125000,
+          "bpm": 144,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000130000,
+          "endMs": 1750000130000,
+          "bpm": 151,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000135000,
+          "endMs": 1750000135000,
+          "bpm": 158,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000140000,
+          "endMs": 1750000140000,
+          "bpm": 165,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000145000,
+          "endMs": 1750000145000,
+          "bpm": 141,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000150000,
+          "endMs": 1750000150000,
+          "bpm": 148,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000155000,
+          "endMs": 1750000155000,
+          "bpm": 155,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000160000,
+          "endMs": 1750000160000,
+          "bpm": 162,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000165000,
+          "endMs": 1750000165000,
+          "bpm": 169,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000170000,
+          "endMs": 1750000170000,
+          "bpm": 145,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000175000,
+          "endMs": 1750000175000,
+          "bpm": 152,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000180000,
+          "endMs": 1750000180000,
+          "bpm": 159,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000185000,
+          "endMs": 1750000185000,
+          "bpm": 166,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000190000,
+          "endMs": 1750000190000,
+          "bpm": 142,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000195000,
+          "endMs": 1750000195000,
+          "bpm": 149,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000200000,
+          "endMs": 1750000200000,
+          "bpm": 156,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000205000,
+          "endMs": 1750000205000,
+          "bpm": 163,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000210000,
+          "endMs": 1750000210000,
+          "bpm": 170,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000215000,
+          "endMs": 1750000215000,
+          "bpm": 146,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000220000,
+          "endMs": 1750000220000,
+          "bpm": 153,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000225000,
+          "endMs": 1750000225000,
+          "bpm": 160,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000230000,
+          "endMs": 1750000230000,
+          "bpm": 167,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000235000,
+          "endMs": 1750000235000,
+          "bpm": 143,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000240000,
+          "endMs": 1750000240000,
+          "bpm": 150,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000245000,
+          "endMs": 1750000245000,
+          "bpm": 157,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000250000,
+          "endMs": 1750000250000,
+          "bpm": 164,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000255000,
+          "endMs": 1750000255000,
+          "bpm": 140,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000260000,
+          "endMs": 1750000260000,
+          "bpm": 147,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000265000,
+          "endMs": 1750000265000,
+          "bpm": 154,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000270000,
+          "endMs": 1750000270000,
+          "bpm": 161,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000275000,
+          "endMs": 1750000275000,
+          "bpm": 168,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000280000,
+          "endMs": 1750000280000,
+          "bpm": 144,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000285000,
+          "endMs": 1750000285000,
+          "bpm": 151,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000290000,
+          "endMs": 1750000290000,
+          "bpm": 158,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000295000,
+          "endMs": 1750000295000,
+          "bpm": 165,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000300000,
+          "endMs": 1750000300000,
+          "bpm": 141,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000305000,
+          "endMs": 1750000305000,
+          "bpm": 148,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000310000,
+          "endMs": 1750000310000,
+          "bpm": 155,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000315000,
+          "endMs": 1750000315000,
+          "bpm": 162,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000320000,
+          "endMs": 1750000320000,
+          "bpm": 169,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000325000,
+          "endMs": 1750000325000,
+          "bpm": 145,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000330000,
+          "endMs": 1750000330000,
+          "bpm": 152,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000335000,
+          "endMs": 1750000335000,
+          "bpm": 159,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000340000,
+          "endMs": 1750000340000,
+          "bpm": 166,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000345000,
+          "endMs": 1750000345000,
+          "bpm": 142,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000350000,
+          "endMs": 1750000350000,
+          "bpm": 149,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000355000,
+          "endMs": 1750000355000,
+          "bpm": 156,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000360000,
+          "endMs": 1750000360000,
+          "bpm": 163,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000365000,
+          "endMs": 1750000365000,
+          "bpm": 170,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000370000,
+          "endMs": 1750000370000,
+          "bpm": 146,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000375000,
+          "endMs": 1750000375000,
+          "bpm": 153,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000380000,
+          "endMs": 1750000380000,
+          "bpm": 160,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000385000,
+          "endMs": 1750000385000,
+          "bpm": 167,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000390000,
+          "endMs": 1750000390000,
+          "bpm": 143,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000395000,
+          "endMs": 1750000395000,
+          "bpm": 150,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000400000,
+          "endMs": 1750000400000,
+          "bpm": 157,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000405000,
+          "endMs": 1750000405000,
+          "bpm": 164,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000410000,
+          "endMs": 1750000410000,
+          "bpm": 140,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000415000,
+          "endMs": 1750000415000,
+          "bpm": 147,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000420000,
+          "endMs": 1750000420000,
+          "bpm": 154,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000425000,
+          "endMs": 1750000425000,
+          "bpm": 161,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000430000,
+          "endMs": 1750000430000,
+          "bpm": 168,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000435000,
+          "endMs": 1750000435000,
+          "bpm": 144,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000440000,
+          "endMs": 1750000440000,
+          "bpm": 151,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000445000,
+          "endMs": 1750000445000,
+          "bpm": 158,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000450000,
+          "endMs": 1750000450000,
+          "bpm": 165,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000455000,
+          "endMs": 1750000455000,
+          "bpm": 141,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000460000,
+          "endMs": 1750000460000,
+          "bpm": 148,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000465000,
+          "endMs": 1750000465000,
+          "bpm": 155,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000470000,
+          "endMs": 1750000470000,
+          "bpm": 162,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000475000,
+          "endMs": 1750000475000,
+          "bpm": 169,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000480000,
+          "endMs": 1750000480000,
+          "bpm": 145,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000485000,
+          "endMs": 1750000485000,
+          "bpm": 152,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000490000,
+          "endMs": 1750000490000,
+          "bpm": 159,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000495000,
+          "endMs": 1750000495000,
+          "bpm": 166,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000500000,
+          "endMs": 1750000500000,
+          "bpm": 142,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000505000,
+          "endMs": 1750000505000,
+          "bpm": 149,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000510000,
+          "endMs": 1750000510000,
+          "bpm": 156,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000515000,
+          "endMs": 1750000515000,
+          "bpm": 163,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000520000,
+          "endMs": 1750000520000,
+          "bpm": 170,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000525000,
+          "endMs": 1750000525000,
+          "bpm": 146,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000530000,
+          "endMs": 1750000530000,
+          "bpm": 153,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000535000,
+          "endMs": 1750000535000,
+          "bpm": 160,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000540000,
+          "endMs": 1750000540000,
+          "bpm": 167,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000545000,
+          "endMs": 1750000545000,
+          "bpm": 143,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000550000,
+          "endMs": 1750000550000,
+          "bpm": 150,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000555000,
+          "endMs": 1750000555000,
+          "bpm": 157,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000560000,
+          "endMs": 1750000560000,
+          "bpm": 164,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000565000,
+          "endMs": 1750000565000,
+          "bpm": 140,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000570000,
+          "endMs": 1750000570000,
+          "bpm": 147,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000575000,
+          "endMs": 1750000575000,
+          "bpm": 154,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000580000,
+          "endMs": 1750000580000,
+          "bpm": 161,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000585000,
+          "endMs": 1750000585000,
+          "bpm": 168,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000590000,
+          "endMs": 1750000590000,
+          "bpm": 144,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000595000,
+          "endMs": 1750000595000,
+          "bpm": 151,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000600000,
+          "endMs": 1750000600000,
+          "bpm": 158,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000605000,
+          "endMs": 1750000605000,
+          "bpm": 165,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000610000,
+          "endMs": 1750000610000,
+          "bpm": 141,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000615000,
+          "endMs": 1750000615000,
+          "bpm": 148,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000620000,
+          "endMs": 1750000620000,
+          "bpm": 155,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000625000,
+          "endMs": 1750000625000,
+          "bpm": 162,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000630000,
+          "endMs": 1750000630000,
+          "bpm": 169,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000635000,
+          "endMs": 1750000635000,
+          "bpm": 145,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000640000,
+          "endMs": 1750000640000,
+          "bpm": 152,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000645000,
+          "endMs": 1750000645000,
+          "bpm": 159,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000650000,
+          "endMs": 1750000650000,
+          "bpm": 166,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000655000,
+          "endMs": 1750000655000,
+          "bpm": 142,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000660000,
+          "endMs": 1750000660000,
+          "bpm": 149,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000665000,
+          "endMs": 1750000665000,
+          "bpm": 156,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000670000,
+          "endMs": 1750000670000,
+          "bpm": 163,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000675000,
+          "endMs": 1750000675000,
+          "bpm": 170,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000680000,
+          "endMs": 1750000680000,
+          "bpm": 146,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000685000,
+          "endMs": 1750000685000,
+          "bpm": 153,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000690000,
+          "endMs": 1750000690000,
+          "bpm": 160,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000695000,
+          "endMs": 1750000695000,
+          "bpm": 167,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000700000,
+          "endMs": 1750000700000,
+          "bpm": 143,
+          "source": "Apple Watch"
+        }
+      ],
+      "source": "Apple Watch",
+      "body": {
+        "source": "Apple Watch",
+        "laps": [
+          {
+            "lap_num": 1,
+            "time_ms": 121240,
+            "readings": [
+              [
+                4.5,
+                158
+              ],
+              [
+                9.5,
+                165
+              ],
+              [
+                14.5,
+                141
+              ],
+              [
+                19.5,
+                148
+              ],
+              [
+                24.5,
+                155
+              ],
+              [
+                29.5,
+                162
+              ],
+              [
+                34.5,
+                169
+              ],
+              [
+                39.5,
+                145
+              ],
+              [
+                44.5,
+                152
+              ],
+              [
+                49.5,
+                159
+              ],
+              [
+                54.5,
+                166
+              ],
+              [
+                59.5,
+                142
+              ],
+              [
+                64.5,
+                149
+              ],
+              [
+                69.5,
+                156
+              ],
+              [
+                74.5,
+                163
+              ],
+              [
+                79.5,
+                170
+              ],
+              [
+                84.5,
+                146
+              ],
+              [
+                89.5,
+                153
+              ],
+              [
+                94.5,
+                160
+              ],
+              [
+                99.5,
+                167
+              ],
+              [
+                104.5,
+                143
+              ],
+              [
+                109.5,
+                150
+              ],
+              [
+                114.5,
+                157
+              ],
+              [
+                119.5,
+                164
+              ]
+            ]
+          },
+          {
+            "lap_num": 2,
+            "time_ms": 122100,
+            "readings": [
+              [
+                3.2,
+                140
+              ],
+              [
+                8.2,
+                147
+              ],
+              [
+                13.2,
+                154
+              ],
+              [
+                18.2,
+                161
+              ],
+              [
+                23.2,
+                168
+              ],
+              [
+                28.2,
+                144
+              ],
+              [
+                33.2,
+                151
+              ],
+              [
+                38.2,
+                158
+              ],
+              [
+                43.2,
+                165
+              ],
+              [
+                48.2,
+                141
+              ],
+              [
+                53.2,
+                148
+              ],
+              [
+                58.2,
+                155
+              ],
+              [
+                63.2,
+                162
+              ],
+              [
+                68.2,
+                169
+              ],
+              [
+                73.2,
+                145
+              ],
+              [
+                78.2,
+                152
+              ],
+              [
+                83.2,
+                159
+              ],
+              [
+                88.2,
+                166
+              ],
+              [
+                93.2,
+                142
+              ],
+              [
+                98.2,
+                149
+              ],
+              [
+                103.2,
+                156
+              ],
+              [
+                108.2,
+                163
+              ],
+              [
+                113.2,
+                170
+              ],
+              [
+                118.2,
+                146
+              ]
+            ]
+          },
+          {
+            "lap_num": 3,
+            "time_ms": 123870,
+            "readings": [
+              [
+                4.7,
+                146
+              ],
+              [
+                9.7,
+                153
+              ],
+              [
+                14.7,
+                160
+              ],
+              [
+                19.7,
+                167
+              ],
+              [
+                24.7,
+                143
+              ],
+              [
+                29.7,
+                150
+              ],
+              [
+                34.7,
+                157
+              ],
+              [
+                39.7,
+                164
+              ],
+              [
+                44.7,
+                140
+              ],
+              [
+                49.7,
+                147
+              ],
+              [
+                54.7,
+                154
+              ],
+              [
+                59.7,
+                161
+              ],
+              [
+                64.7,
+                168
+              ],
+              [
+                69.7,
+                144
+              ],
+              [
+                74.7,
+                151
+              ],
+              [
+                79.7,
+                158
+              ],
+              [
+                84.7,
+                165
+              ],
+              [
+                89.7,
+                141
+              ],
+              [
+                94.7,
+                148
+              ],
+              [
+                99.7,
+                155
+              ],
+              [
+                104.7,
+                162
+              ],
+              [
+                109.7,
+                169
+              ],
+              [
+                114.7,
+                145
+              ],
+              [
+                119.7,
+                152
+              ]
+            ]
+          }
+        ]
+      },
+      "count": 72
+    },
+    {
+      "name": "ring",
+      "samples": [
+        {
+          "startMs": 1750000090000,
+          "endMs": 1750000090000,
+          "bpm": 140,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000150000,
+          "endMs": 1750000150000,
+          "bpm": 147,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000210000,
+          "endMs": 1750000210000,
+          "bpm": 154,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000270000,
+          "endMs": 1750000270000,
+          "bpm": 161,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000330000,
+          "endMs": 1750000330000,
+          "bpm": 168,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000390000,
+          "endMs": 1750000390000,
+          "bpm": 144,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000450000,
+          "endMs": 1750000450000,
+          "bpm": 151,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000510000,
+          "endMs": 1750000510000,
+          "bpm": 158,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000570000,
+          "endMs": 1750000570000,
+          "bpm": 165,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000630000,
+          "endMs": 1750000630000,
+          "bpm": 141,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000690000,
+          "endMs": 1750000690000,
+          "bpm": 148,
+          "source": "Oura"
+        }
+      ],
+      "source": "Oura",
+      "body": {
+        "source": "Oura",
+        "laps": [
+          {
+            "lap_num": 1,
+            "time_ms": 121240,
+            "readings": [
+              [
+                19.5,
+                147
+              ],
+              [
+                79.5,
+                154
+              ]
+            ]
+          },
+          {
+            "lap_num": 2,
+            "time_ms": 122100,
+            "readings": [
+              [
+                18.2,
+                161
+              ],
+              [
+                78.2,
+                168
+              ]
+            ]
+          },
+          {
+            "lap_num": 3,
+            "time_ms": 123870,
+            "readings": [
+              [
+                49.7,
+                165
+              ],
+              [
+                109.7,
+                141
+              ]
+            ]
+          }
+        ]
+      },
+      "count": 6
+    },
+    {
+      "name": "both",
+      "samples": [
+        {
+          "startMs": 1750000090000,
+          "endMs": 1750000090000,
+          "bpm": 140,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000150000,
+          "endMs": 1750000150000,
+          "bpm": 147,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000210000,
+          "endMs": 1750000210000,
+          "bpm": 154,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000270000,
+          "endMs": 1750000270000,
+          "bpm": 161,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000330000,
+          "endMs": 1750000330000,
+          "bpm": 168,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000390000,
+          "endMs": 1750000390000,
+          "bpm": 144,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000450000,
+          "endMs": 1750000450000,
+          "bpm": 151,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000510000,
+          "endMs": 1750000510000,
+          "bpm": 158,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000570000,
+          "endMs": 1750000570000,
+          "bpm": 165,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000630000,
+          "endMs": 1750000630000,
+          "bpm": 141,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000690000,
+          "endMs": 1750000690000,
+          "bpm": 148,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000100000,
+          "endMs": 1750000100000,
+          "bpm": 140,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000105000,
+          "endMs": 1750000105000,
+          "bpm": 147,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000110000,
+          "endMs": 1750000110000,
+          "bpm": 154,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000115000,
+          "endMs": 1750000115000,
+          "bpm": 161,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000120000,
+          "endMs": 1750000120000,
+          "bpm": 168,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000125000,
+          "endMs": 1750000125000,
+          "bpm": 144,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000130000,
+          "endMs": 1750000130000,
+          "bpm": 151,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000135000,
+          "endMs": 1750000135000,
+          "bpm": 158,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000140000,
+          "endMs": 1750000140000,
+          "bpm": 165,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000145000,
+          "endMs": 1750000145000,
+          "bpm": 141,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000150000,
+          "endMs": 1750000150000,
+          "bpm": 148,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000155000,
+          "endMs": 1750000155000,
+          "bpm": 155,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000160000,
+          "endMs": 1750000160000,
+          "bpm": 162,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000165000,
+          "endMs": 1750000165000,
+          "bpm": 169,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000170000,
+          "endMs": 1750000170000,
+          "bpm": 145,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000175000,
+          "endMs": 1750000175000,
+          "bpm": 152,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000180000,
+          "endMs": 1750000180000,
+          "bpm": 159,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000185000,
+          "endMs": 1750000185000,
+          "bpm": 166,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000190000,
+          "endMs": 1750000190000,
+          "bpm": 142,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000195000,
+          "endMs": 1750000195000,
+          "bpm": 149,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000200000,
+          "endMs": 1750000200000,
+          "bpm": 156,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000205000,
+          "endMs": 1750000205000,
+          "bpm": 163,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000210000,
+          "endMs": 1750000210000,
+          "bpm": 170,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000215000,
+          "endMs": 1750000215000,
+          "bpm": 146,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000220000,
+          "endMs": 1750000220000,
+          "bpm": 153,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000225000,
+          "endMs": 1750000225000,
+          "bpm": 160,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000230000,
+          "endMs": 1750000230000,
+          "bpm": 167,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000235000,
+          "endMs": 1750000235000,
+          "bpm": 143,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000240000,
+          "endMs": 1750000240000,
+          "bpm": 150,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000245000,
+          "endMs": 1750000245000,
+          "bpm": 157,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000250000,
+          "endMs": 1750000250000,
+          "bpm": 164,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000255000,
+          "endMs": 1750000255000,
+          "bpm": 140,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000260000,
+          "endMs": 1750000260000,
+          "bpm": 147,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000265000,
+          "endMs": 1750000265000,
+          "bpm": 154,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000270000,
+          "endMs": 1750000270000,
+          "bpm": 161,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000275000,
+          "endMs": 1750000275000,
+          "bpm": 168,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000280000,
+          "endMs": 1750000280000,
+          "bpm": 144,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000285000,
+          "endMs": 1750000285000,
+          "bpm": 151,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000290000,
+          "endMs": 1750000290000,
+          "bpm": 158,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000295000,
+          "endMs": 1750000295000,
+          "bpm": 165,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000300000,
+          "endMs": 1750000300000,
+          "bpm": 141,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000305000,
+          "endMs": 1750000305000,
+          "bpm": 148,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000310000,
+          "endMs": 1750000310000,
+          "bpm": 155,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000315000,
+          "endMs": 1750000315000,
+          "bpm": 162,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000320000,
+          "endMs": 1750000320000,
+          "bpm": 169,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000325000,
+          "endMs": 1750000325000,
+          "bpm": 145,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000330000,
+          "endMs": 1750000330000,
+          "bpm": 152,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000335000,
+          "endMs": 1750000335000,
+          "bpm": 159,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000340000,
+          "endMs": 1750000340000,
+          "bpm": 166,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000345000,
+          "endMs": 1750000345000,
+          "bpm": 142,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000350000,
+          "endMs": 1750000350000,
+          "bpm": 149,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000355000,
+          "endMs": 1750000355000,
+          "bpm": 156,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000360000,
+          "endMs": 1750000360000,
+          "bpm": 163,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000365000,
+          "endMs": 1750000365000,
+          "bpm": 170,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000370000,
+          "endMs": 1750000370000,
+          "bpm": 146,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000375000,
+          "endMs": 1750000375000,
+          "bpm": 153,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000380000,
+          "endMs": 1750000380000,
+          "bpm": 160,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000385000,
+          "endMs": 1750000385000,
+          "bpm": 167,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000390000,
+          "endMs": 1750000390000,
+          "bpm": 143,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000395000,
+          "endMs": 1750000395000,
+          "bpm": 150,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000400000,
+          "endMs": 1750000400000,
+          "bpm": 157,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000405000,
+          "endMs": 1750000405000,
+          "bpm": 164,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000410000,
+          "endMs": 1750000410000,
+          "bpm": 140,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000415000,
+          "endMs": 1750000415000,
+          "bpm": 147,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000420000,
+          "endMs": 1750000420000,
+          "bpm": 154,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000425000,
+          "endMs": 1750000425000,
+          "bpm": 161,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000430000,
+          "endMs": 1750000430000,
+          "bpm": 168,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000435000,
+          "endMs": 1750000435000,
+          "bpm": 144,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000440000,
+          "endMs": 1750000440000,
+          "bpm": 151,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000445000,
+          "endMs": 1750000445000,
+          "bpm": 158,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000450000,
+          "endMs": 1750000450000,
+          "bpm": 165,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000455000,
+          "endMs": 1750000455000,
+          "bpm": 141,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000460000,
+          "endMs": 1750000460000,
+          "bpm": 148,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000465000,
+          "endMs": 1750000465000,
+          "bpm": 155,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000470000,
+          "endMs": 1750000470000,
+          "bpm": 162,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000475000,
+          "endMs": 1750000475000,
+          "bpm": 169,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000480000,
+          "endMs": 1750000480000,
+          "bpm": 145,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000485000,
+          "endMs": 1750000485000,
+          "bpm": 152,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000490000,
+          "endMs": 1750000490000,
+          "bpm": 159,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000495000,
+          "endMs": 1750000495000,
+          "bpm": 166,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000500000,
+          "endMs": 1750000500000,
+          "bpm": 142,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000505000,
+          "endMs": 1750000505000,
+          "bpm": 149,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000510000,
+          "endMs": 1750000510000,
+          "bpm": 156,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000515000,
+          "endMs": 1750000515000,
+          "bpm": 163,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000520000,
+          "endMs": 1750000520000,
+          "bpm": 170,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000525000,
+          "endMs": 1750000525000,
+          "bpm": 146,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000530000,
+          "endMs": 1750000530000,
+          "bpm": 153,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000535000,
+          "endMs": 1750000535000,
+          "bpm": 160,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000540000,
+          "endMs": 1750000540000,
+          "bpm": 167,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000545000,
+          "endMs": 1750000545000,
+          "bpm": 143,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000550000,
+          "endMs": 1750000550000,
+          "bpm": 150,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000555000,
+          "endMs": 1750000555000,
+          "bpm": 157,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000560000,
+          "endMs": 1750000560000,
+          "bpm": 164,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000565000,
+          "endMs": 1750000565000,
+          "bpm": 140,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000570000,
+          "endMs": 1750000570000,
+          "bpm": 147,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000575000,
+          "endMs": 1750000575000,
+          "bpm": 154,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000580000,
+          "endMs": 1750000580000,
+          "bpm": 161,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000585000,
+          "endMs": 1750000585000,
+          "bpm": 168,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000590000,
+          "endMs": 1750000590000,
+          "bpm": 144,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000595000,
+          "endMs": 1750000595000,
+          "bpm": 151,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000600000,
+          "endMs": 1750000600000,
+          "bpm": 158,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000605000,
+          "endMs": 1750000605000,
+          "bpm": 165,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000610000,
+          "endMs": 1750000610000,
+          "bpm": 141,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000615000,
+          "endMs": 1750000615000,
+          "bpm": 148,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000620000,
+          "endMs": 1750000620000,
+          "bpm": 155,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000625000,
+          "endMs": 1750000625000,
+          "bpm": 162,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000630000,
+          "endMs": 1750000630000,
+          "bpm": 169,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000635000,
+          "endMs": 1750000635000,
+          "bpm": 145,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000640000,
+          "endMs": 1750000640000,
+          "bpm": 152,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000645000,
+          "endMs": 1750000645000,
+          "bpm": 159,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000650000,
+          "endMs": 1750000650000,
+          "bpm": 166,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000655000,
+          "endMs": 1750000655000,
+          "bpm": 142,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000660000,
+          "endMs": 1750000660000,
+          "bpm": 149,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000665000,
+          "endMs": 1750000665000,
+          "bpm": 156,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000670000,
+          "endMs": 1750000670000,
+          "bpm": 163,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000675000,
+          "endMs": 1750000675000,
+          "bpm": 170,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000680000,
+          "endMs": 1750000680000,
+          "bpm": 146,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000685000,
+          "endMs": 1750000685000,
+          "bpm": 153,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000690000,
+          "endMs": 1750000690000,
+          "bpm": 160,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000695000,
+          "endMs": 1750000695000,
+          "bpm": 167,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000700000,
+          "endMs": 1750000700000,
+          "bpm": 143,
+          "source": "Apple Watch"
+        }
+      ],
+      "source": "Apple Watch",
+      "body": {
+        "source": "Apple Watch",
+        "laps": [
+          {
+            "lap_num": 1,
+            "time_ms": 121240,
+            "readings": [
+              [
+                4.5,
+                158
+              ],
+              [
+                9.5,
+                165
+              ],
+              [
+                14.5,
+                141
+              ],
+              [
+                19.5,
+                148
+              ],
+              [
+                24.5,
+                155
+              ],
+              [
+                29.5,
+                162
+              ],
+              [
+                34.5,
+                169
+              ],
+              [
+                39.5,
+                145
+              ],
+              [
+                44.5,
+                152
+              ],
+              [
+                49.5,
+                159
+              ],
+              [
+                54.5,
+                166
+              ],
+              [
+                59.5,
+                142
+              ],
+              [
+                64.5,
+                149
+              ],
+              [
+                69.5,
+                156
+              ],
+              [
+                74.5,
+                163
+              ],
+              [
+                79.5,
+                170
+              ],
+              [
+                84.5,
+                146
+              ],
+              [
+                89.5,
+                153
+              ],
+              [
+                94.5,
+                160
+              ],
+              [
+                99.5,
+                167
+              ],
+              [
+                104.5,
+                143
+              ],
+              [
+                109.5,
+                150
+              ],
+              [
+                114.5,
+                157
+              ],
+              [
+                119.5,
+                164
+              ]
+            ]
+          },
+          {
+            "lap_num": 2,
+            "time_ms": 122100,
+            "readings": [
+              [
+                3.2,
+                140
+              ],
+              [
+                8.2,
+                147
+              ],
+              [
+                13.2,
+                154
+              ],
+              [
+                18.2,
+                161
+              ],
+              [
+                23.2,
+                168
+              ],
+              [
+                28.2,
+                144
+              ],
+              [
+                33.2,
+                151
+              ],
+              [
+                38.2,
+                158
+              ],
+              [
+                43.2,
+                165
+              ],
+              [
+                48.2,
+                141
+              ],
+              [
+                53.2,
+                148
+              ],
+              [
+                58.2,
+                155
+              ],
+              [
+                63.2,
+                162
+              ],
+              [
+                68.2,
+                169
+              ],
+              [
+                73.2,
+                145
+              ],
+              [
+                78.2,
+                152
+              ],
+              [
+                83.2,
+                159
+              ],
+              [
+                88.2,
+                166
+              ],
+              [
+                93.2,
+                142
+              ],
+              [
+                98.2,
+                149
+              ],
+              [
+                103.2,
+                156
+              ],
+              [
+                108.2,
+                163
+              ],
+              [
+                113.2,
+                170
+              ],
+              [
+                118.2,
+                146
+              ]
+            ]
+          },
+          {
+            "lap_num": 3,
+            "time_ms": 123870,
+            "readings": [
+              [
+                4.7,
+                146
+              ],
+              [
+                9.7,
+                153
+              ],
+              [
+                14.7,
+                160
+              ],
+              [
+                19.7,
+                167
+              ],
+              [
+                24.7,
+                143
+              ],
+              [
+                29.7,
+                150
+              ],
+              [
+                34.7,
+                157
+              ],
+              [
+                39.7,
+                164
+              ],
+              [
+                44.7,
+                140
+              ],
+              [
+                49.7,
+                147
+              ],
+              [
+                54.7,
+                154
+              ],
+              [
+                59.7,
+                161
+              ],
+              [
+                64.7,
+                168
+              ],
+              [
+                69.7,
+                144
+              ],
+              [
+                74.7,
+                151
+              ],
+              [
+                79.7,
+                158
+              ],
+              [
+                84.7,
+                165
+              ],
+              [
+                89.7,
+                141
+              ],
+              [
+                94.7,
+                148
+              ],
+              [
+                99.7,
+                155
+              ],
+              [
+                104.7,
+                162
+              ],
+              [
+                109.7,
+                169
+              ],
+              [
+                114.7,
+                145
+              ],
+              [
+                119.7,
+                152
+              ]
+            ]
+          }
+        ]
+      },
+      "count": 72
+    },
+    {
+      "name": "tie",
+      "samples": [
+        {
+          "startMs": 1750000140000,
+          "endMs": 1750000140000,
+          "bpm": 150,
+          "source": "Polar Beat"
+        },
+        {
+          "startMs": 1750000150000,
+          "endMs": 1750000150000,
+          "bpm": 152,
+          "source": "Garmin"
+        },
+        {
+          "startMs": 1750000160000,
+          "endMs": 1750000160000,
+          "bpm": 154,
+          "source": "Polar Beat"
+        },
+        {
+          "startMs": 1750000170000,
+          "endMs": 1750000170000,
+          "bpm": 156,
+          "source": "Garmin"
+        }
+      ],
+      "source": "Garmin",
+      "body": {
+        "source": "Garmin",
+        "laps": [
+          {
+            "lap_num": 1,
+            "time_ms": 121240,
+            "readings": [
+              [
+                19.5,
+                152
+              ],
+              [
+                39.5,
+                156
+              ]
+            ]
+          }
+        ]
+      },
+      "count": 2
+    },
+    {
+      "name": "paddock",
+      "samples": [
+        {
+          "startMs": 1750000380000,
+          "endMs": 1750000380000,
+          "bpm": 140,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000381000,
+          "endMs": 1750000381000,
+          "bpm": 147,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000382000,
+          "endMs": 1750000382000,
+          "bpm": 154,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000383000,
+          "endMs": 1750000383000,
+          "bpm": 161,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000384000,
+          "endMs": 1750000384000,
+          "bpm": 168,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000385000,
+          "endMs": 1750000385000,
+          "bpm": 144,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000386000,
+          "endMs": 1750000386000,
+          "bpm": 151,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000387000,
+          "endMs": 1750000387000,
+          "bpm": 158,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000388000,
+          "endMs": 1750000388000,
+          "bpm": 165,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000389000,
+          "endMs": 1750000389000,
+          "bpm": 141,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000390000,
+          "endMs": 1750000390000,
+          "bpm": 148,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000391000,
+          "endMs": 1750000391000,
+          "bpm": 155,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000392000,
+          "endMs": 1750000392000,
+          "bpm": 162,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000393000,
+          "endMs": 1750000393000,
+          "bpm": 169,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000394000,
+          "endMs": 1750000394000,
+          "bpm": 145,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000395000,
+          "endMs": 1750000395000,
+          "bpm": 152,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000396000,
+          "endMs": 1750000396000,
+          "bpm": 159,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000397000,
+          "endMs": 1750000397000,
+          "bpm": 166,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000398000,
+          "endMs": 1750000398000,
+          "bpm": 142,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000399000,
+          "endMs": 1750000399000,
+          "bpm": 149,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000400000,
+          "endMs": 1750000400000,
+          "bpm": 156,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000401000,
+          "endMs": 1750000401000,
+          "bpm": 163,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000402000,
+          "endMs": 1750000402000,
+          "bpm": 170,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000403000,
+          "endMs": 1750000403000,
+          "bpm": 146,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000404000,
+          "endMs": 1750000404000,
+          "bpm": 153,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000405000,
+          "endMs": 1750000405000,
+          "bpm": 160,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000406000,
+          "endMs": 1750000406000,
+          "bpm": 167,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000407000,
+          "endMs": 1750000407000,
+          "bpm": 143,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000408000,
+          "endMs": 1750000408000,
+          "bpm": 150,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000409000,
+          "endMs": 1750000409000,
+          "bpm": 157,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000410000,
+          "endMs": 1750000410000,
+          "bpm": 164,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000411000,
+          "endMs": 1750000411000,
+          "bpm": 140,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000412000,
+          "endMs": 1750000412000,
+          "bpm": 147,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000413000,
+          "endMs": 1750000413000,
+          "bpm": 154,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000414000,
+          "endMs": 1750000414000,
+          "bpm": 161,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000415000,
+          "endMs": 1750000415000,
+          "bpm": 168,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000416000,
+          "endMs": 1750000416000,
+          "bpm": 144,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000417000,
+          "endMs": 1750000417000,
+          "bpm": 151,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000418000,
+          "endMs": 1750000418000,
+          "bpm": 158,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000419000,
+          "endMs": 1750000419000,
+          "bpm": 165,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000420000,
+          "endMs": 1750000420000,
+          "bpm": 141,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000421000,
+          "endMs": 1750000421000,
+          "bpm": 148,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000422000,
+          "endMs": 1750000422000,
+          "bpm": 155,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000423000,
+          "endMs": 1750000423000,
+          "bpm": 162,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000424000,
+          "endMs": 1750000424000,
+          "bpm": 169,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000425000,
+          "endMs": 1750000425000,
+          "bpm": 145,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000426000,
+          "endMs": 1750000426000,
+          "bpm": 152,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000427000,
+          "endMs": 1750000427000,
+          "bpm": 159,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000428000,
+          "endMs": 1750000428000,
+          "bpm": 166,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000429000,
+          "endMs": 1750000429000,
+          "bpm": 142,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000430000,
+          "endMs": 1750000430000,
+          "bpm": 149,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000431000,
+          "endMs": 1750000431000,
+          "bpm": 156,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000432000,
+          "endMs": 1750000432000,
+          "bpm": 163,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000433000,
+          "endMs": 1750000433000,
+          "bpm": 170,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000434000,
+          "endMs": 1750000434000,
+          "bpm": 146,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000435000,
+          "endMs": 1750000435000,
+          "bpm": 153,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000436000,
+          "endMs": 1750000436000,
+          "bpm": 160,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000437000,
+          "endMs": 1750000437000,
+          "bpm": 167,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000438000,
+          "endMs": 1750000438000,
+          "bpm": 143,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000439000,
+          "endMs": 1750000439000,
+          "bpm": 150,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000440000,
+          "endMs": 1750000440000,
+          "bpm": 157,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000441000,
+          "endMs": 1750000441000,
+          "bpm": 164,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000442000,
+          "endMs": 1750000442000,
+          "bpm": 140,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000443000,
+          "endMs": 1750000443000,
+          "bpm": 147,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000444000,
+          "endMs": 1750000444000,
+          "bpm": 154,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000445000,
+          "endMs": 1750000445000,
+          "bpm": 161,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000446000,
+          "endMs": 1750000446000,
+          "bpm": 168,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000447000,
+          "endMs": 1750000447000,
+          "bpm": 144,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000448000,
+          "endMs": 1750000448000,
+          "bpm": 151,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000449000,
+          "endMs": 1750000449000,
+          "bpm": 158,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000450000,
+          "endMs": 1750000450000,
+          "bpm": 165,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000451000,
+          "endMs": 1750000451000,
+          "bpm": 141,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000452000,
+          "endMs": 1750000452000,
+          "bpm": 148,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000453000,
+          "endMs": 1750000453000,
+          "bpm": 155,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000454000,
+          "endMs": 1750000454000,
+          "bpm": 162,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000455000,
+          "endMs": 1750000455000,
+          "bpm": 169,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000456000,
+          "endMs": 1750000456000,
+          "bpm": 145,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000457000,
+          "endMs": 1750000457000,
+          "bpm": 152,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000458000,
+          "endMs": 1750000458000,
+          "bpm": 159,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000459000,
+          "endMs": 1750000459000,
+          "bpm": 166,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000460000,
+          "endMs": 1750000460000,
+          "bpm": 142,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000461000,
+          "endMs": 1750000461000,
+          "bpm": 149,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000462000,
+          "endMs": 1750000462000,
+          "bpm": 156,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000463000,
+          "endMs": 1750000463000,
+          "bpm": 163,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000464000,
+          "endMs": 1750000464000,
+          "bpm": 170,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000465000,
+          "endMs": 1750000465000,
+          "bpm": 146,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000466000,
+          "endMs": 1750000466000,
+          "bpm": 153,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000467000,
+          "endMs": 1750000467000,
+          "bpm": 160,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000468000,
+          "endMs": 1750000468000,
+          "bpm": 167,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000469000,
+          "endMs": 1750000469000,
+          "bpm": 143,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000470000,
+          "endMs": 1750000470000,
+          "bpm": 150,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000471000,
+          "endMs": 1750000471000,
+          "bpm": 157,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000472000,
+          "endMs": 1750000472000,
+          "bpm": 164,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000473000,
+          "endMs": 1750000473000,
+          "bpm": 140,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000474000,
+          "endMs": 1750000474000,
+          "bpm": 147,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000475000,
+          "endMs": 1750000475000,
+          "bpm": 154,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000476000,
+          "endMs": 1750000476000,
+          "bpm": 161,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000477000,
+          "endMs": 1750000477000,
+          "bpm": 168,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000478000,
+          "endMs": 1750000478000,
+          "bpm": 144,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000479000,
+          "endMs": 1750000479000,
+          "bpm": 151,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000480000,
+          "endMs": 1750000480000,
+          "bpm": 158,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000481000,
+          "endMs": 1750000481000,
+          "bpm": 165,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000482000,
+          "endMs": 1750000482000,
+          "bpm": 141,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000483000,
+          "endMs": 1750000483000,
+          "bpm": 148,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000484000,
+          "endMs": 1750000484000,
+          "bpm": 155,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000485000,
+          "endMs": 1750000485000,
+          "bpm": 162,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000486000,
+          "endMs": 1750000486000,
+          "bpm": 169,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000487000,
+          "endMs": 1750000487000,
+          "bpm": 145,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000488000,
+          "endMs": 1750000488000,
+          "bpm": 152,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000489000,
+          "endMs": 1750000489000,
+          "bpm": 159,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000490000,
+          "endMs": 1750000490000,
+          "bpm": 166,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000491000,
+          "endMs": 1750000491000,
+          "bpm": 142,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000492000,
+          "endMs": 1750000492000,
+          "bpm": 149,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000493000,
+          "endMs": 1750000493000,
+          "bpm": 156,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000494000,
+          "endMs": 1750000494000,
+          "bpm": 163,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000495000,
+          "endMs": 1750000495000,
+          "bpm": 170,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000496000,
+          "endMs": 1750000496000,
+          "bpm": 146,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000497000,
+          "endMs": 1750000497000,
+          "bpm": 153,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000498000,
+          "endMs": 1750000498000,
+          "bpm": 160,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000499000,
+          "endMs": 1750000499000,
+          "bpm": 167,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000500000,
+          "endMs": 1750000500000,
+          "bpm": 143,
+          "source": "Oura"
+        },
+        {
+          "startMs": 1750000140000,
+          "endMs": 1750000140000,
+          "bpm": 150,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000200000,
+          "endMs": 1750000200000,
+          "bpm": 160,
+          "source": "Apple Watch"
+        }
+      ],
+      "source": "Apple Watch",
+      "body": {
+        "source": "Apple Watch",
+        "laps": [
+          {
+            "lap_num": 1,
+            "time_ms": 121240,
+            "readings": [
+              [
+                9.5,
+                150
+              ],
+              [
+                69.5,
+                160
+              ]
+            ]
+          }
+        ]
+      },
+      "count": 2
+    },
+    {
+      "name": "edges",
+      "samples": [
+        {
+          "startMs": 1750000251740,
+          "endMs": 1750000251740,
+          "bpm": 171,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000251739,
+          "endMs": 1750000251739,
+          "bpm": 165,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000130500,
+          "endMs": 1750000130500,
+          "bpm": 120.5,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000180000,
+          "endMs": 1750000180000,
+          "bpm": 29.9,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000181000,
+          "endMs": 1750000181000,
+          "bpm": 241,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000300050,
+          "endMs": 1750000300050,
+          "bpm": 162,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000300040,
+          "endMs": 1750000300040,
+          "bpm": 158,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000290000,
+          "endMs": 1750000290000,
+          "bpm": 155,
+          "source": "Apple Watch"
+        },
+        {
+          "startMs": 1750000230000,
+          "endMs": 1750000290000,
+          "bpm": 149,
+          "source": "Apple Watch"
+        }
+      ],
+      "source": "Apple Watch",
+      "body": {
+        "source": "Apple Watch",
+        "laps": [
+          {
+            "lap_num": 1,
+            "time_ms": 121240,
+            "readings": [
+              [
+                0,
+                121
+              ],
+              [
+                121.2,
+                165
+              ]
+            ]
+          },
+          {
+            "lap_num": 2,
+            "time_ms": 122100,
+            "readings": [
+              [
+                0,
+                171
+              ],
+              [
+                8.2,
+                149
+              ],
+              [
+                38.2,
+                155
+              ],
+              [
+                48.3,
+                158
+              ]
+            ]
+          }
+        ]
+      },
+      "count": 6
+    }
+  ],
+  "summaries": [
+    {
+      "name": "no readings",
+      "timeMs": 120000,
+      "readings": [],
+      "summary": null,
+      "text": null
+    },
+    {
+      "name": "one reading",
+      "timeMs": 120000,
+      "readings": [
+        [
+          30,
+          150
+        ]
+      ],
+      "summary": {
+        "avg": 150,
+        "max": 150,
+        "detail": "none"
+      },
+      "text": null
+    },
+    {
+      "name": "a reading a minute",
+      "timeMs": 121240,
+      "readings": [
+        [
+          19.5,
+          152
+        ],
+        [
+          79.5,
+          158
+        ]
+      ],
+      "summary": {
+        "avg": 155,
+        "max": 158,
+        "detail": "sparse"
+      },
+      "text": "~155 avg (2 readings)"
+    },
+    {
+      "name": "every five seconds",
+      "timeMs": 121240,
+      "readings": [
+        [
+          0,
+          150
+        ],
+        [
+          5,
+          151
+        ],
+        [
+          10,
+          152
+        ],
+        [
+          15,
+          153
+        ],
+        [
+          20,
+          154
+        ],
+        [
+          25,
+          150
+        ],
+        [
+          30,
+          151
+        ],
+        [
+          35,
+          152
+        ],
+        [
+          40,
+          153
+        ],
+        [
+          45,
+          154
+        ],
+        [
+          50,
+          150
+        ],
+        [
+          55,
+          151
+        ],
+        [
+          60,
+          152
+        ],
+        [
+          65,
+          153
+        ],
+        [
+          70,
+          154
+        ],
+        [
+          75,
+          150
+        ],
+        [
+          80,
+          151
+        ],
+        [
+          85,
+          152
+        ],
+        [
+          90,
+          153
+        ],
+        [
+          95,
+          154
+        ],
+        [
+          100,
+          150
+        ],
+        [
+          105,
+          151
+        ],
+        [
+          110,
+          152
+        ],
+        [
+          115,
+          153
+        ],
+        [
+          120,
+          154
+        ]
+      ],
+      "summary": {
+        "avg": 152,
+        "max": 154,
+        "detail": "trace"
+      },
+      "text": "152 avg · 154 peak"
+    },
+    {
+      "name": "a 20 s hole",
+      "timeMs": 121240,
+      "readings": [
+        [
+          0,
+          150
+        ],
+        [
+          5,
+          151
+        ],
+        [
+          10,
+          152
+        ],
+        [
+          15,
+          153
+        ],
+        [
+          20,
+          154
+        ],
+        [
+          25,
+          150
+        ],
+        [
+          30,
+          151
+        ],
+        [
+          35,
+          152
+        ],
+        [
+          40,
+          153
+        ],
+        [
+          60,
+          152
+        ],
+        [
+          65,
+          153
+        ],
+        [
+          70,
+          154
+        ],
+        [
+          75,
+          150
+        ],
+        [
+          80,
+          151
+        ],
+        [
+          85,
+          152
+        ],
+        [
+          90,
+          153
+        ],
+        [
+          95,
+          154
+        ],
+        [
+          100,
+          150
+        ],
+        [
+          105,
+          151
+        ],
+        [
+          110,
+          152
+        ],
+        [
+          115,
+          153
+        ],
+        [
+          120,
+          154
+        ]
+      ],
+      "summary": {
+        "avg": 152,
+        "max": 154,
+        "detail": "sparse"
+      },
+      "text": "~152 avg (22 readings)"
+    },
+    {
+      "name": "a gap of exactly 15 s",
+      "timeMs": 120000,
+      "readings": [
+        [
+          5.1,
+          150
+        ],
+        [
+          20.1,
+          151
+        ],
+        [
+          35.1,
+          152
+        ],
+        [
+          50.1,
+          153
+        ],
+        [
+          65.1,
+          154
+        ],
+        [
+          80.1,
+          150
+        ],
+        [
+          95.1,
+          151
+        ],
+        [
+          110.1,
+          152
+        ]
+      ],
+      "summary": {
+        "avg": 152,
+        "max": 154,
+        "detail": "trace"
+      },
+      "text": "152 avg · 154 peak"
+    },
+    {
+      "name": "a gap of 15.1 s",
+      "timeMs": 120000,
+      "readings": [
+        [
+          14,
+          150
+        ],
+        [
+          29.1,
+          151
+        ],
+        [
+          44,
+          152
+        ],
+        [
+          59,
+          153
+        ],
+        [
+          74,
+          154
+        ],
+        [
+          89,
+          155
+        ],
+        [
+          104,
+          156
+        ],
+        [
+          119,
+          157
+        ]
+      ],
+      "summary": {
+        "avg": 154,
+        "max": 157,
+        "detail": "sparse"
+      },
+      "text": "~154 avg (8 readings)"
+    },
+    {
+      "name": "nothing for the first 16 s",
+      "timeMs": 120000,
+      "readings": [
+        [
+          16,
+          150
+        ],
+        [
+          21,
+          151
+        ],
+        [
+          26,
+          152
+        ],
+        [
+          31,
+          153
+        ],
+        [
+          36,
+          154
+        ],
+        [
+          41,
+          150
+        ],
+        [
+          46,
+          151
+        ],
+        [
+          51,
+          152
+        ],
+        [
+          56,
+          153
+        ],
+        [
+          61,
+          154
+        ],
+        [
+          66,
+          150
+        ],
+        [
+          71,
+          151
+        ],
+        [
+          76,
+          152
+        ],
+        [
+          81,
+          153
+        ],
+        [
+          86,
+          154
+        ],
+        [
+          91,
+          150
+        ],
+        [
+          96,
+          151
+        ],
+        [
+          101,
+          152
+        ],
+        [
+          106,
+          153
+        ],
+        [
+          111,
+          154
+        ],
+        [
+          116,
+          150
+        ]
+      ],
+      "summary": {
+        "avg": 152,
+        "max": 154,
+        "detail": "sparse"
+      },
+      "text": "~152 avg (21 readings)"
+    },
+    {
+      "name": "nothing for the last 16 s",
+      "timeMs": 120000,
+      "readings": [
+        [
+          4,
+          150
+        ],
+        [
+          9,
+          151
+        ],
+        [
+          14,
+          152
+        ],
+        [
+          19,
+          153
+        ],
+        [
+          24,
+          154
+        ],
+        [
+          29,
+          150
+        ],
+        [
+          34,
+          151
+        ],
+        [
+          39,
+          152
+        ],
+        [
+          44,
+          153
+        ],
+        [
+          49,
+          154
+        ],
+        [
+          54,
+          150
+        ],
+        [
+          59,
+          151
+        ],
+        [
+          64,
+          152
+        ],
+        [
+          69,
+          153
+        ],
+        [
+          74,
+          154
+        ],
+        [
+          79,
+          150
+        ],
+        [
+          84,
+          151
+        ],
+        [
+          89,
+          152
+        ],
+        [
+          94,
+          153
+        ],
+        [
+          99,
+          154
+        ],
+        [
+          104,
+          150
+        ]
+      ],
+      "summary": {
+        "avg": 152,
+        "max": 154,
+        "detail": "sparse"
+      },
+      "text": "~152 avg (21 readings)"
+    },
+    {
+      "name": "four readings close together",
+      "timeMs": 40000,
+      "readings": [
+        [
+          5,
+          150
+        ],
+        [
+          15,
+          151
+        ],
+        [
+          25,
+          152
+        ],
+        [
+          35,
+          153
+        ]
+      ],
+      "summary": {
+        "avg": 152,
+        "max": 153,
+        "detail": "sparse"
+      },
+      "text": "~152 avg (4 readings)"
+    },
+    {
+      "name": "an average that ends in a half",
+      "timeMs": 60000,
+      "readings": [
+        [
+          10,
+          150
+        ],
+        [
+          40,
+          151
+        ]
+      ],
+      "summary": {
+        "avg": 151,
+        "max": 151,
+        "detail": "sparse"
+      },
+      "text": "~151 avg (2 readings)"
+    }
+  ],
+  "sessionAverages": [
+    {
+      "laps": [],
+      "avg": null
+    },
+    {
+      "laps": [
+        [
+          [
+            10,
+            150
+          ]
+        ]
+      ],
+      "avg": null
+    },
+    {
+      "laps": [
+        [
+          [
+            10,
+            150
+          ]
+        ],
+        [
+          [
+            20,
+            161
+          ]
+        ]
+      ],
+      "avg": 156
+    },
+    {
+      "laps": [
+        [],
+        [
+          [
+            30,
+            150
+          ]
+        ],
+        [
+          [
+            19.5,
+            152
+          ],
+          [
+            79.5,
+            158
+          ]
+        ],
+        [
+          [
+            0,
+            150
+          ],
+          [
+            5,
+            151
+          ],
+          [
+            10,
+            152
+          ],
+          [
+            15,
+            153
+          ],
+          [
+            20,
+            154
+          ],
+          [
+            25,
+            150
+          ],
+          [
+            30,
+            151
+          ],
+          [
+            35,
+            152
+          ],
+          [
+            40,
+            153
+          ],
+          [
+            45,
+            154
+          ],
+          [
+            50,
+            150
+          ],
+          [
+            55,
+            151
+          ],
+          [
+            60,
+            152
+          ],
+          [
+            65,
+            153
+          ],
+          [
+            70,
+            154
+          ],
+          [
+            75,
+            150
+          ],
+          [
+            80,
+            151
+          ],
+          [
+            85,
+            152
+          ],
+          [
+            90,
+            153
+          ],
+          [
+            95,
+            154
+          ],
+          [
+            100,
+            150
+          ],
+          [
+            105,
+            151
+          ],
+          [
+            110,
+            152
+          ],
+          [
+            115,
+            153
+          ],
+          [
+            120,
+            154
+          ]
+        ],
+        [
+          [
+            0,
+            150
+          ],
+          [
+            5,
+            151
+          ],
+          [
+            10,
+            152
+          ],
+          [
+            15,
+            153
+          ],
+          [
+            20,
+            154
+          ],
+          [
+            25,
+            150
+          ],
+          [
+            30,
+            151
+          ],
+          [
+            35,
+            152
+          ],
+          [
+            40,
+            153
+          ],
+          [
+            60,
+            152
+          ],
+          [
+            65,
+            153
+          ],
+          [
+            70,
+            154
+          ],
+          [
+            75,
+            150
+          ],
+          [
+            80,
+            151
+          ],
+          [
+            85,
+            152
+          ],
+          [
+            90,
+            153
+          ],
+          [
+            95,
+            154
+          ],
+          [
+            100,
+            150
+          ],
+          [
+            105,
+            151
+          ],
+          [
+            110,
+            152
+          ],
+          [
+            115,
+            153
+          ],
+          [
+            120,
+            154
+          ]
+        ],
+        [
+          [
+            5.1,
+            150
+          ],
+          [
+            20.1,
+            151
+          ],
+          [
+            35.1,
+            152
+          ],
+          [
+            50.1,
+            153
+          ],
+          [
+            65.1,
+            154
+          ],
+          [
+            80.1,
+            150
+          ],
+          [
+            95.1,
+            151
+          ],
+          [
+            110.1,
+            152
+          ]
+        ],
+        [
+          [
+            14,
+            150
+          ],
+          [
+            29.1,
+            151
+          ],
+          [
+            44,
+            152
+          ],
+          [
+            59,
+            153
+          ],
+          [
+            74,
+            154
+          ],
+          [
+            89,
+            155
+          ],
+          [
+            104,
+            156
+          ],
+          [
+            119,
+            157
+          ]
+        ],
+        [
+          [
+            16,
+            150
+          ],
+          [
+            21,
+            151
+          ],
+          [
+            26,
+            152
+          ],
+          [
+            31,
+            153
+          ],
+          [
+            36,
+            154
+          ],
+          [
+            41,
+            150
+          ],
+          [
+            46,
+            151
+          ],
+          [
+            51,
+            152
+          ],
+          [
+            56,
+            153
+          ],
+          [
+            61,
+            154
+          ],
+          [
+            66,
+            150
+          ],
+          [
+            71,
+            151
+          ],
+          [
+            76,
+            152
+          ],
+          [
+            81,
+            153
+          ],
+          [
+            86,
+            154
+          ],
+          [
+            91,
+            150
+          ],
+          [
+            96,
+            151
+          ],
+          [
+            101,
+            152
+          ],
+          [
+            106,
+            153
+          ],
+          [
+            111,
+            154
+          ],
+          [
+            116,
+            150
+          ]
+        ],
+        [
+          [
+            4,
+            150
+          ],
+          [
+            9,
+            151
+          ],
+          [
+            14,
+            152
+          ],
+          [
+            19,
+            153
+          ],
+          [
+            24,
+            154
+          ],
+          [
+            29,
+            150
+          ],
+          [
+            34,
+            151
+          ],
+          [
+            39,
+            152
+          ],
+          [
+            44,
+            153
+          ],
+          [
+            49,
+            154
+          ],
+          [
+            54,
+            150
+          ],
+          [
+            59,
+            151
+          ],
+          [
+            64,
+            152
+          ],
+          [
+            69,
+            153
+          ],
+          [
+            74,
+            154
+          ],
+          [
+            79,
+            150
+          ],
+          [
+            84,
+            151
+          ],
+          [
+            89,
+            152
+          ],
+          [
+            94,
+            153
+          ],
+          [
+            99,
+            154
+          ],
+          [
+            104,
+            150
+          ]
+        ],
+        [
+          [
+            5,
+            150
+          ],
+          [
+            15,
+            151
+          ],
+          [
+            25,
+            152
+          ],
+          [
+            35,
+            153
+          ]
+        ],
+        [
+          [
+            10,
+            150
+          ],
+          [
+            40,
+            151
+          ]
+        ]
+      ],
+      "avg": 152
+    }
+  ],
+  "series": {
+    "dStepM": 20,
+    "timeMs": 9000,
+    "speed": [
+      0,
+      40,
+      80,
+      120,
+      150,
+      160,
+      140,
+      90,
+      60,
+      80,
+      110,
+      130
+    ],
+    "readings": [
+      [
+        0,
+        120
+      ],
+      [
+        2.5,
+        131
+      ],
+      [
+        8.9,
+        144
+      ],
+      [
+        9,
+        145
+      ]
+    ],
+    "expected": [
+      {
+        "s": 0,
+        "bpm": 120,
+        "d": 0
+      },
+      {
+        "s": 2.5,
+        "bpm": 131,
+        "d": 16.92963361774825
+      },
+      {
+        "s": 8.9,
+        "bpm": 144,
+        "d": 215.93688793174042
+      },
+      {
+        "s": 9,
+        "bpm": 145,
+        "d": 220
+      }
+    ],
+    "withoutSpeed": []
+  },
+  "pending": [
+    {
+      "name": "just saved",
+      "entry": {
+        "savedAtMs": 1750000000000,
+        "lookedAtMs": null,
+        "sent": 0
+      },
+      "nowMs": 1750000000000,
+      "state": "due"
+    },
+    {
+      "name": "looked 59 minutes ago",
+      "entry": {
+        "savedAtMs": 1750000000000,
+        "lookedAtMs": 1750000000000,
+        "sent": 0
+      },
+      "nowMs": 1750003540000,
+      "state": "wait"
+    },
+    {
+      "name": "looked an hour ago",
+      "entry": {
+        "savedAtMs": 1750000000000,
+        "lookedAtMs": 1750000000000,
+        "sent": 3
+      },
+      "nowMs": 1750003600000,
+      "state": "due"
+    },
+    {
+      "name": "the last moment of the window",
+      "entry": {
+        "savedAtMs": 1750000000000,
+        "lookedAtMs": 1750086400000,
+        "sent": 3
+      },
+      "nowMs": 1751209599999,
+      "state": "due"
+    },
+    {
+      "name": "fourteen days on",
+      "entry": {
+        "savedAtMs": 1750000000000,
+        "lookedAtMs": null,
+        "sent": 0
+      },
+      "nowMs": 1751209600000,
+      "state": "expired"
+    },
+    {
+      "name": "a clock set back",
+      "entry": {
+        "savedAtMs": 1750000000000,
+        "lookedAtMs": 1750432000000,
+        "sent": 0
+      },
+      "nowMs": 1750086400000,
+      "state": "due"
+    }
+  ]
+}

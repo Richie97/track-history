@@ -75,6 +75,12 @@ public data class User(
      * its own maps. Nullable so a `/me` cached before the field still decodes.
      */
     val maps: MapsAvailability? = null,
+    /**
+     * Whether heart rate on laps is turned on (NS-63). Off, or absent from a
+     * `/me` cached before the field, means the app reads no health data and asks
+     * for none.
+     */
+    @SerialName("heart_rate") val heartRate: Boolean = false,
 ) {
     val effectiveUnits: UnitSystem get() = units ?: UnitSystem.IMPERIAL
 }

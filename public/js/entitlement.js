@@ -88,6 +88,12 @@ export const canUseAICoach = (entitlement) => isPro(entitlement);
 // the Pro offer in its place without calling at all.
 export const canViewCornerTrends = (entitlement) => isPro(entitlement);
 
+// Heart rate on laps (NS-63), like every trace beyond the free three. The
+// server enforces it (requireEntitlement on GET /api/events/:id/heart-rate), so
+// this decides whether a client calls the route at all. Turning it on or off,
+// storing it, deleting it and exporting it are never gated.
+export const canViewHeartRate = (entitlement) => isPro(entitlement);
+
 // Where "Manage subscription" goes, by the store that sold it. Legacy has no
 // subscription to manage; free has nothing yet — both return null. So does a
 // web subscription (`stripe`, NS-49): its portal is a session the server mints

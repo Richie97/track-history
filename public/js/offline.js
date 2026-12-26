@@ -237,7 +237,7 @@ function substituteIds(path) {
 // ---------- response cache ---------------------------------------------------
 
 export async function cachePut(path, body) {
-  if (isAiPath(path)) return;
+  if (isAiPath(path) || isHeartRatePath(path)) return;
   await ready();
   await backend.respPut(path, body);
 }
@@ -301,8 +301,12 @@ const QUEUEABLE = [
 // cache — refused here by path, whatever the tables above come to say.
 export const isAiPath = (path) => /^\/ai(\/|$)/.test(String(path));
 
+// Heart rate (NS-63) is kept off the device: read live, never cached, and its
+// deletes are answered by the server or not done at all.
+export const isHeartRatePath = (path) => /\/heart-rate$/.test(String(path));
+
 export function isQueueable(method, path) {
-  if (isAiPath(path)) return false;
+  if (isAiPath(path) || isHeartRatePath(path)) return false;
   return QUEUEABLE.some((q) => q.method === method && q.re.test(path));
 }
 

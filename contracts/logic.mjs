@@ -71,6 +71,7 @@ import {
   lapAxisSeries,
   timeAxisTicks,
 } from "../public/js/lap-axis.js";
+import * as HR from "../public/js/heart-rate.js";
 import { sectorTimes, sessionSectors } from "../public/js/sectors.js";
 import { traceIndexAtFraction } from "../public/js/trackmap.js";
 import {
@@ -341,6 +342,7 @@ import {
   canSaveLapVideo,
   canUseAICoach,
   canViewCornerTrends,
+  canViewHeartRate,
   FREE_CHANNELS,
   canViewChannel,
   isPro,
@@ -497,6 +499,7 @@ const recorderFixture = {
     parsed: {
       kind: parsed.kind,
       needsLine: parsed.needsLine,
+      startedAtMs: parsed.startedAtMs,
       durationS: parsed.durationS,
       gpsCount: parsed.gps.length,
       firstGps: parsed.gps[0],
@@ -2703,6 +2706,7 @@ const entitlementCases = [
     canSaveLapVideo: canSaveLapVideo(c.entitlement),
     canUseAICoach: canUseAICoach(c.entitlement),
     canViewCornerTrends: canViewCornerTrends(c.entitlement),
+    canViewHeartRate: canViewHeartRate(c.entitlement),
     manageUrl: manageUrl(c.entitlement),
     // The date text is locale work; the fixture pins the shape around it.
     summary: entitlementSummary(c.entitlement, (ms) => `<${ms}>`),
@@ -4422,4 +4426,122 @@ console.log("wrote contracts/logic/lap-axis.json");
   };
   writeFileSync(path.join(OUT_DIR, "ai-coach.json"), JSON.stringify(aiCoachFixture, null, 2) + "\n");
   console.log(`wrote contracts/logic/ai-coach.json (${aiCoachFixture.sse.length} streams, ${aiCoachFixture.markdown.length} replies)`);
+}
+
+// ---- heart rate on laps (NS-63) --------------------------------------------------
+//
+// public/js/heart-rate.js: matching a health store's samples to laps by clock
+// time (the phones run it, `HeartRate` in the Kit and :core) and what every
+// client shows. Every sample here is made up.
+{
+  const T0 = 1750000000000;
+  // An out-lap, two timed laps, an in-lap that isn't one (a gap), a last lap,
+  // and a lap typed in by hand with no crossings.
+  const laps = [
+    { timeMs: 121240, startT: 130.5, endT: 251.74 },
+    { timeMs: 122100, startT: 251.74, endT: 373.84 },
+    { timeMs: 123870, startT: 520.25, endT: 644.12 },
+    { timeMs: 125000 },
+  ];
+  const windows = HR.lapWindows(T0, laps);
+  const at = (s, bpm, source = "Apple Watch", lengthS = 0) => ({
+    startMs: T0 + Math.round(s * 1000),
+    endMs: T0 + Math.round((s + lengthS) * 1000),
+    bpm,
+    source,
+  });
+  const every = (stepS, fromS, toS, source, bpm = (i) => 140 + ((i * 7) % 31)) => {
+    const out = [];
+    for (let i = 0, s = fromS; s <= toS; i++, s = fromS + i * stepS) out.push(at(s, bpm(i), source));
+    return out;
+  };
+  const watch = every(5, 100, 700, "Apple Watch");
+  const ring = every(60, 90, 700, "Oura");
+  const samples = {
+    none: [],
+    watch,
+    ring,
+    // Two devices: the one with more readings inside the laps wins, whole.
+    both: [...ring, ...watch],
+    // As many readings each: the name that sorts first.
+    tie: [at(140, 150, "Polar Beat"), at(150, 152, "Garmin"), at(160, 154, "Polar Beat"), at(170, 156, "Garmin")],
+    // More readings than the watch, all between the laps: they don't count.
+    paddock: [...every(1, 380, 500, "Oura"), at(140, 150), at(200, 160)],
+    // On the line, on the last instant before it, off a sensor's range, a
+    // fraction of a bpm, two in one tenth, out of order, an interval counted
+    // at its middle (it starts in lap 1 and belongs to lap 2).
+    edges: [
+      at(251.74, 171),
+      at(251.739, 165),
+      at(130.5, 120.5),
+      at(180, 29.9),
+      at(181, 241),
+      at(300.05, 162),
+      at(300.04, 158),
+      at(290, 155),
+      at(230, 149, "Apple Watch", 60),
+    ],
+  };
+  // A lap's readings by hand, for the summary's rules.
+  const spaced = (stepS, n, from = 0, bpm = (i) => 150 + (i % 5)) => Array.from({ length: n }, (_, i) => [from + i * stepS, bpm(i)]);
+  const summaries = [
+    { name: "no readings", timeMs: 120000, readings: [] },
+    { name: "one reading", timeMs: 120000, readings: [[30, 150]] },
+    { name: "a reading a minute", timeMs: 121240, readings: [[19.5, 152], [79.5, 158]] },
+    { name: "every five seconds", timeMs: 121240, readings: spaced(5, 25) },
+    { name: "a 20 s hole", timeMs: 121240, readings: spaced(5, 25).filter(([s]) => s <= 40 || s >= 60) },
+    { name: "a gap of exactly 15 s", timeMs: 120000, readings: spaced(15, 8, 5.1) },
+    { name: "a gap of 15.1 s", timeMs: 120000, readings: [[14, 150], [29.1, 151], [44, 152], [59, 153], [74, 154], [89, 155], [104, 156], [119, 157]] },
+    { name: "nothing for the first 16 s", timeMs: 120000, readings: spaced(5, 21, 16) },
+    { name: "nothing for the last 16 s", timeMs: 120000, readings: spaced(5, 21, 4) },
+    { name: "four readings close together", timeMs: 40000, readings: spaced(10, 4, 5) },
+    { name: "an average that ends in a half", timeMs: 60000, readings: [[10, 150], [40, 151]] },
+  ];
+  const speed = [0, 40, 80, 120, 150, 160, 140, 90, 60, 80, 110, 130];
+  const DAY = 24 * 60 * 60 * 1000;
+  const entries = [
+    { name: "just saved", entry: { savedAtMs: T0, lookedAtMs: null, sent: 0 }, nowMs: T0 },
+    { name: "looked 59 minutes ago", entry: { savedAtMs: T0, lookedAtMs: T0, sent: 0 }, nowMs: T0 + 59 * 60000 },
+    { name: "looked an hour ago", entry: { savedAtMs: T0, lookedAtMs: T0, sent: 3 }, nowMs: T0 + 60 * 60000 },
+    { name: "the last moment of the window", entry: { savedAtMs: T0, lookedAtMs: T0 + DAY, sent: 3 }, nowMs: T0 + 14 * DAY - 1 },
+    { name: "fourteen days on", entry: { savedAtMs: T0, lookedAtMs: null, sent: 0 }, nowMs: T0 + 14 * DAY },
+    { name: "a clock set back", entry: { savedAtMs: T0, lookedAtMs: T0 + 5 * DAY, sent: 0 }, nowMs: T0 + DAY },
+  ];
+  const heartRateFixture = {
+    description:
+      "Heart rate matched to laps and summarised, from public/js/heart-rate.js. Ports (HeartRate in the iOS Kit and " +
+      "Android :core) must reproduce every value; `series` distances to within 1e-9. All samples are made up. " +
+      "Regenerate with `npm run contracts:logic`.",
+    source: "public/js/heart-rate.js",
+    constants: {
+      BPM_MIN: HR.BPM_MIN,
+      BPM_MAX: HR.BPM_MAX,
+      MIN_READINGS: HR.MIN_READINGS,
+      TRACE_MIN_READINGS: HR.TRACE_MIN_READINGS,
+      TRACE_MAX_GAP_S: HR.TRACE_MAX_GAP_S,
+      LOOK_DAYS: HR.LOOK_DAYS,
+      LOOK_EVERY_MS: HR.LOOK_EVERY_MS,
+    },
+    windows: { startedAtMs: T0, laps, expected: windows },
+    sessions: Object.entries(samples).map(([name, list]) => {
+      const body = HR.sessionHeartRate(list, windows);
+      return { name, samples: list, source: HR.pickSource(list, windows), body, count: HR.readingCount(body) };
+    }),
+    summaries: summaries.map((c) => ({ ...c, summary: HR.heartSummary(c.readings, c.timeMs), text: HR.heartText(c.readings, c.timeMs) })),
+    sessionAverages: [[], [[[10, 150]]], [[[10, 150]], [[20, 161]]], summaries.map((c) => c.readings)].map((list) => ({
+      laps: list,
+      avg: HR.sessionHeartAvg(list),
+    })),
+    series: {
+      dStepM: 20,
+      timeMs: 9000,
+      speed,
+      readings: [[0, 120], [2.5, 131], [8.9, 144], [9, 145]],
+      expected: HR.heartSeries([[0, 120], [2.5, 131], [8.9, 144], [9, 145]], speed, 20, 9000),
+      withoutSpeed: HR.heartSeries([[0, 120]], null, 20, 9000),
+    },
+    pending: entries.map((c) => ({ ...c, state: HR.pendingState(c.entry, c.nowMs) })),
+  };
+  writeFileSync(path.join(OUT_DIR, "heart-rate.json"), JSON.stringify(heartRateFixture, null, 2) + "\n");
+  console.log(`wrote contracts/logic/heart-rate.json (${heartRateFixture.sessions.length} sessions, ${summaries.length} summaries)`);
 }

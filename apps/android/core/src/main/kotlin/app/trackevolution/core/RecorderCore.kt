@@ -189,6 +189,7 @@ public object RecorderCore {
             kind = "live",
             date = DATE_FMT.format(local),
             time = TIME_FMT.format(local),
+            startedAtMs = rec.startedAtMs,
             durationS = durationS,
             laps = emptyList(),
             gps = gps,
@@ -344,6 +345,11 @@ public data class ParsedRecording(
     val kind: String,
     val date: String,
     val time: String,
+    /**
+     * The instant the [gps] times count from. It stays on the phone: heart rate
+     * (NS-63) is matched to the laps by it, and nothing saved carries it.
+     */
+    val startedAtMs: Double,
     val durationS: Double,
     val laps: List<Nothing>,
     val gps: List<GpsPoint>,

@@ -53,6 +53,10 @@ public struct User: Codable, Hashable, Sendable, Identifiable {
     /// server sends it; nothing on this platform reads it — the phone draws
     /// its own maps. Optional so a `/me` cached before the field still decodes.
     public var maps: MapsAvailability?
+    /// Whether heart rate on laps is turned on (NS-63). Off, or absent from a
+    /// `/me` cached before the field, means the app reads no health data and
+    /// asks for none.
+    public var heartRate: Bool?
 
     public enum CodingKeys: String, CodingKey {
         case id, email, name, picture
@@ -65,6 +69,7 @@ public struct User: Codable, Hashable, Sendable, Identifiable {
         case youtube
         case commentsUnread = "comments_unread"
         case maps
+        case heartRate = "heart_rate"
     }
 
     public var effectiveUnits: UnitSystem { units ?? .imperial }

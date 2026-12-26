@@ -1,0 +1,16 @@
+{
+  "method": "GET",
+  "path": "/me/heart-rate",
+  "status": 200,
+  "body": {
+    "last": {
+      "event_id": 1,
+      "session_id": 1,
+      "session_label": "Session 1",
+      "source": "Apple Watch",
+      "start_date": "2026-04-10",
+      "track_name": "Virginia International Raceway (Full)"
+    },
+    "on": true
+  }
+}

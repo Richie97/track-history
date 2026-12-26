@@ -73,6 +73,10 @@ struct GoldenContractTests {
         case "youtube-upload": try roundTrip(YouTubeUpload.self, entry.name)
         // The AI Coach (NS-58): Settings' Verify.
         case "ai-coach-verify": try roundTrip(AICoachVerify.self, entry.name)
+        // Heart rate on laps (NS-63).
+        case "heart-rate-settings": try roundTrip(HeartRateSettings.self, entry.name)
+        case "session-heart-rate-set": try roundTrip(HeartRateStored.self, entry.name)
+        case "event-heart-rate": try roundTrip(EventHeartRate.self, entry.name)
         case "event-create", "session-create", "part-create", "measurement-create":
             try roundTrip(CreatedID.self, entry.name)
         case "event-update", "session-update", "laps-append", "track-update", "vehicle-update",
@@ -80,6 +84,7 @@ struct GoldenContractTests {
              "lap-delete", "session-delete",
              "measurement-delete", "part-delete", "vehicle-delete", "event-delete", "share-clear",
              "checklist-template-set", "leaderboard-opt-in", "units-set", "part-unequip",
+             "heart-rate-set", "heart-rate-delete", "session-heart-rate-delete",
              "coaching-invite-delete", "coaching-coach-delete", "coaching-student-delete",
              "item-share-event-delete", "item-share-session-delete", "comment-delete",
              // Captured as 404s today (answered above as errors); mapped so a

@@ -31,7 +31,7 @@ me.get("/me", async (c) => {
   // batched round trip.
   const [userRes, totalsRes, subsRes, clipsRes, youtubeRes, unreadRes] = await c.env.DB.batch([
     c.env.DB.prepare(
-      "SELECT id, email, name, picture, share_slug, checklist_template, leaderboard_opt_in, leaderboard_share_laps, units FROM users WHERE id = ?"
+      "SELECT id, email, name, picture, share_slug, checklist_template, leaderboard_opt_in, leaderboard_share_laps, units, heart_rate_on_at FROM users WHERE id = ?"
     ).bind(userId),
     userTotalsStmt(c.env.DB, userId),
     subscriptionsForUserStmt(c.env.DB, userId),
@@ -52,8 +52,12 @@ me.get("/me", async (c) => {
   const clips = clipsRes.results[0] as { used_bytes: number; coach_count: number };
   const yt = (youtubeRes.results[0] ?? null) as { status: string; email: string | null; channel_title: string | null } | null;
   const row = (userRes.results[0] ?? null) as Record<string, unknown> | null;
+  // Heart rate (NS-63): only whether the switch is on. When it was turned on is
+  // the server's own record, so it leaves the row before the row is spread.
+  const { heart_rate_on_at: heartRateOnAt, ...rest } = row ?? {};
   const user = row && {
-    ...row,
+    ...rest,
+    heart_rate: heartRateOnAt != null,
     checklist_template: parseTemplate(row.checklist_template),
     leaderboard_opt_in: Boolean(row.leaderboard_opt_in),
     leaderboard_share_laps: Boolean(row.leaderboard_share_laps),

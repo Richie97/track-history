@@ -279,6 +279,7 @@ public struct Recording: Hashable, Sendable {
         return ParsedRecording(
             date: String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0),
             time: String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0),
+            startedAtMs: startedAtMs,
             durationS: durationS,
             gps: gps
         )
@@ -297,6 +298,9 @@ public struct ParsedRecording: Hashable, Sendable {
     public var date: String
     /// Local `HH:mm`.
     public var time: String
+    /// The instant the `gps` times count from. It stays on the phone: heart rate
+    /// (NS-63) is matched to the laps by it, and nothing saved carries it.
+    public var startedAtMs: Double
     public var durationS: Double
     public var laps: [Geo.DerivedLap] = []
     public var gps: [Geo.Point]

@@ -103,6 +103,10 @@ type LapExportJsonRow = {
   clip_lap_offset_ms: number | null;
   clip_size_bytes: number | null;
   clip_created_at: number | null;
+  hr_source: string | null;
+  hr_avg: number | null;
+  hr_max: number | null;
+  hr_readings: string | null;
 };
 
 type SessionRow = {
@@ -158,7 +162,7 @@ async function writeLogbook(db: D1Database, userId: number, telemetry: boolean, 
     db
       .prepare(
         `SELECT name, email, picture, created_at, units, checklist_template, share_slug,
-                leaderboard_opt_in, leaderboard_share_laps, profile
+                leaderboard_opt_in, leaderboard_share_laps, profile, heart_rate_on_at
          FROM users WHERE id = ?`
       )
       .bind(userId),
@@ -183,9 +187,11 @@ async function writeLogbook(db: D1Database, userId: number, telemetry: boolean, 
       .prepare(
         `SELECT l.id, l.session_id, l.lap_num, l.time_ms, l.device_timed,
                 k.duration_ms AS clip_duration_ms, k.lap_offset_ms AS clip_lap_offset_ms,
-                k.size_bytes AS clip_size_bytes, k.created_at AS clip_created_at
+                k.size_bytes AS clip_size_bytes, k.created_at AS clip_created_at,
+                h.source AS hr_source, h.avg_bpm AS hr_avg, h.max_bpm AS hr_max, h.readings AS hr_readings
          FROM laps l JOIN sessions s ON s.id = l.session_id JOIN events e ON e.id = s.event_id
          LEFT JOIN lap_clips k ON k.lap_id = l.id AND k.status = 'ready'
+         LEFT JOIN lap_heart_rate h ON h.lap_id = l.id
          WHERE e.user_id = ? ORDER BY l.session_id, l.lap_num`
       )
       .bind(userId),
@@ -219,6 +225,7 @@ async function writeLogbook(db: D1Database, userId: number, telemetry: boolean, 
       share_slug: user.share_slug,
       leaderboard_opt_in: !!user.leaderboard_opt_in,
       leaderboard_share_laps: !!user.leaderboard_share_laps,
+      heart_rate_on_at: user.heart_rate_on_at,
       driver_profile: parseProfile(user.profile, today),
     })
   );
@@ -290,7 +297,10 @@ async function writeLogbook(db: D1Database, userId: number, telemetry: boolean, 
       // lap page's *Download video*, since video in a JSON stream would make
       // the export unusable.
       const laps = (lapsBySession.get(s.id) ?? []).map(
-        ({ session_id, device_timed, clip_duration_ms, clip_lap_offset_ms, clip_size_bytes, clip_created_at, ...l }) => ({
+        ({
+          session_id, device_timed, clip_duration_ms, clip_lap_offset_ms, clip_size_bytes, clip_created_at,
+          hr_source, hr_avg, hr_max, hr_readings, ...l
+        }) => ({
           ...l,
           device_timed: !!device_timed,
           clip:
@@ -302,6 +312,9 @@ async function writeLogbook(db: D1Database, userId: number, telemetry: boolean, 
                   size_bytes: clip_size_bytes,
                   created_at: clip_created_at,
                 },
+          // Heart rate (NS-63), for a driver who turned it on: theirs, so in
+          // their own file on any plan.
+          heart_rate: hr_source == null ? null : { source: hr_source, avg: hr_avg, max: hr_max, readings: parseStored(hr_readings) },
         })
       );
       const comments = (commentsBySession.get(s.id) ?? []).map(({ session_id, by_you, ...c }) => ({ ...c, by_you: !!by_you }));

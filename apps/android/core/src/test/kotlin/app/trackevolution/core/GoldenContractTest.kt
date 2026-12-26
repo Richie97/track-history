@@ -147,6 +147,10 @@ class GoldenContractTest {
             "youtube-upload" -> roundTrip(entry.name, app.trackevolution.core.model.YouTubeUpload.serializer())
             // The AI Coach (NS-58): Settings' Verify.
             "ai-coach-verify" -> roundTrip(entry.name, app.trackevolution.core.model.AICoachVerify.serializer())
+            // Heart rate on laps (NS-63).
+            "heart-rate-settings" -> roundTrip(entry.name, app.trackevolution.core.model.HeartRateSettings.serializer())
+            "session-heart-rate-set" -> roundTrip(entry.name, app.trackevolution.core.model.HeartRateStored.serializer())
+            "event-heart-rate" -> roundTrip(entry.name, app.trackevolution.core.model.EventHeartRate.serializer())
             "event-create", "session-create", "part-create", "measurement-create" ->
                 roundTrip(entry.name, CreatedId.serializer())
             "event-update", "session-update", "laps-append", "track-update", "vehicle-update",
@@ -154,6 +158,7 @@ class GoldenContractTest {
             "lap-delete", "session-delete",
             "measurement-delete", "part-delete", "vehicle-delete", "event-delete", "share-clear",
             "checklist-template-set", "leaderboard-opt-in", "units-set", "part-unequip",
+            "heart-rate-set", "heart-rate-delete", "session-heart-rate-delete",
             "coaching-invite-delete", "coaching-coach-delete", "coaching-student-delete",
             "item-share-event-delete", "item-share-session-delete", "item-share-lap-delete",
             "item-share-compare-delete", "comment-delete",

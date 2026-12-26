@@ -1,6 +1,6 @@
 # NS-63 — Heart rate on your laps (opt-in)
 
-**Phase:** post-rewrite · **Platform:** Server + web (shows it) + iOS + Android (read it) · **Depends on:** the recorders (NS-17 / NS-18), the lap charts (NS-23 / NS-24), NS-32 (tier) · **Estimate:** three PRs (server + shared logic + web, then iOS, then Android), after a track test · **Issue:** not opened yet · **Status:** specced, not built
+**Phase:** post-rewrite · **Platform:** Server + web (shows it) + iOS + Android (read it) · **Depends on:** the recorders (NS-17 / NS-18), the lap charts (NS-23 / NS-24), NS-32 (tier) · **Estimate:** three PRs (server + shared logic + web, then iOS, then Android), after a track test · **Issue:** not opened yet · **Status:** ticket 1 built (server, shared logic, web); tickets 2 and 3 not; **the track test, ticket 0, has not been run, and nothing here ships to drivers before it**
 
 ## Goal
 
@@ -292,6 +292,34 @@ This is a reading of the agreement, not legal advice.
 - On each phone, against a fake store: a permission that returns nothing, a late
   sync that adds readings, a temp session id, the switch turned off while an
   entry waits, and the 14-day expiry.
+
+## As built — ticket 1
+
+What the server, the shared logic and the web do that the sections above don't
+say, or say differently:
+
+- **`again: true` on `PUT /sessions/:id/heart-rate`.** A phone keeps looking for
+  14 days, so without it a session's heart rate deleted on the web would come
+  back with the next sync. The phone sends `again` on every `PUT` after its
+  first; with it, a session that has nothing stored answers **409** and the
+  phone drops its pending entry. The same 409 covers *Delete my heart rate data*.
+- **`GET /me/heart-rate`** → `{ on, last }`, where `last` is the most recent
+  session that has readings (its event, label, track, date and source) or null,
+  for Settings' line. **`DELETE /me/heart-rate`** is *Delete my heart rate
+  data*: every row goes, the switch stays as it was.
+- The order of a `PUT`'s refusals: 404 for a session that isn't the caller's,
+  409 with the switch off, 400 for a bad body, then `again`'s 409. Limits: 500
+  laps, 3,600 readings a lap, a 1 MiB body.
+- **One reading** on a lap is stored, counts toward the session's average, and
+  shows nothing on the lap.
+- **The web's Settings block shows only while the switch is on.** With it off
+  there is nothing to do there: the web can't turn it on.
+- Heart rate is **never cached and never queued** on the web either:
+  `isHeartRatePath` keeps it out of IndexedDB and the service worker, and the
+  two API clients refuse it a cache and refuse it to a scoped owner (a student,
+  a share, the sample).
+- The Kit's and `:core`'s ports, models and API calls came in this ticket, since
+  the fixtures and goldens they are pinned by are shared. No screen uses them yet.
 
 ## Docs owed (in the same PRs)
 

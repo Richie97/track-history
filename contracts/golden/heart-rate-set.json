@@ -1,0 +1,8 @@
+{
+  "method": "PUT",
+  "path": "/me/heart-rate",
+  "status": 200,
+  "body": {
+    "ok": true
+  }
+}

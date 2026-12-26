@@ -45,6 +45,25 @@ struct OfflineRoutingTests {
         #expect(try await store.syncStatus().offline)
     }
 
+    /// Heart rate (NS-63) is read live or not at all: no copy on the device, no
+    /// write in the queue, and nothing sent from somebody else's logbook.
+    @Test func heartRateIsNeverCachedOrQueued() async throws {
+        let store = try OfflineStore()
+        let online = client(offline: store) { _ in (200, try Goldens.body("event-heart-rate")) }
+        #expect(try await online.eventHeartRate(eventId: 1).laps.count == 2)
+        #expect(try await store.cachedKeys().isEmpty)
+
+        let offline = client(offline: store) { _ in throw Offline() }
+        await #expect(throws: APIError.self) { _ = try await offline.eventHeartRate(eventId: 1) }
+        let body = SessionHeartRate(source: "Apple Watch", laps: [])
+        await #expect(throws: APIError.self) { _ = try await offline.putHeartRate(sessionId: 1, body) }
+        await #expect(throws: APIError.self) { try await offline.setHeartRate(on: false) }
+        #expect(await store.pendingCount() == 0)
+
+        let student = online.scoped(to: .student(id: 7, name: "Sam", pro: true))
+        await #expect(throws: APIError.readOnly) { _ = try await student.eventHeartRate(eventId: 1) }
+    }
+
     /// Corner trends (NS-59) are a plain cached read, one entry per car asked for.
     @Test func cornerTrendsAreServedFromTheCacheWhenOffline() async throws {
         let store = try OfflineStore()

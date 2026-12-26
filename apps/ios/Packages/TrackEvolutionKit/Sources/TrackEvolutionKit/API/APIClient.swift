@@ -812,6 +812,53 @@ public actor APIClient {
         try await get("/clips/\(id)/url", cached: false, as: ClipURL.self)
     }
 
+    // MARK: - Heart rate on laps (NS-63)
+    //
+    // The driver's own, so a student's client refuses every call here before it
+    // is sent, and live only: no answer is cached on the device, and no write
+    // waits in the offline queue (a reading not sent is still in the health
+    // store next time).
+
+    /// Turn it on or off. Off deletes every reading the server has stored.
+    public func setHeartRate(on: Bool) async throws {
+        guard scopePrefix == nil else { throw APIError.readOnly }
+        _ = try await send("PUT", "/me/heart-rate", body: HeartRateSwitch(on: on), cached: false, as: OKResponse.self)
+    }
+
+    /// What Settings shows: the switch, and the latest session with a reading.
+    public func heartRateSettings() async throws -> HeartRateSettings {
+        guard scopePrefix == nil else { throw APIError.readOnly }
+        return try await get("/me/heart-rate", cached: false, as: HeartRateSettings.self)
+    }
+
+    /// Delete every stored reading, leaving the switch as it is.
+    public func deleteHeartRate() async throws {
+        guard scopePrefix == nil else { throw APIError.readOnly }
+        _ = try await send("DELETE", "/me/heart-rate", body: NoBody?.none, cached: false, as: OKResponse.self)
+    }
+
+    /// Store a session's readings, replacing what it had. 409 when the switch is
+    /// off, or when the driver has deleted this session's (`again`); 404 when the
+    /// session is gone. Either way the phone stops looking.
+    public func putHeartRate(sessionId: Int, _ body: SessionHeartRate) async throws -> HeartRateStored {
+        guard scopePrefix == nil else { throw APIError.readOnly }
+        return try await send("PUT", "/sessions/\(sessionId)/heart-rate", body: body, cached: false, as: HeartRateStored.self)
+    }
+
+    /// Delete one session's readings.
+    public func deleteHeartRate(sessionId: Int) async throws {
+        guard scopePrefix == nil else { throw APIError.readOnly }
+        _ = try await send("DELETE", "/sessions/\(sessionId)/heart-rate", body: NoBody?.none, cached: false, as: OKResponse.self)
+    }
+
+    /// An event's laps that have readings (Pro).
+    public func eventHeartRate(eventId: Int) async throws -> EventHeartRate {
+        guard scopePrefix == nil else { throw APIError.readOnly }
+        return try await get("/events/\(eventId)/heart-rate", cached: false, as: EventHeartRate.self)
+    }
+
+    private struct HeartRateSwitch: Encodable { let on: Bool }
+
     // MARK: - Publish to YouTube (NS-46)
 
     /// A single-use, 5-minute address to open in the system browser: the phone

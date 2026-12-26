@@ -851,12 +851,14 @@ input::placeholder, textarea::placeholder { color: var(--text-faint); }
   border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
   transition: var(--transition);
 }
-@media (hover: hover) { .lap-play:hover { background: var(--surface-hover); } }
+@media (hover: hover) { .lap-play:not(.lap-heart):hover { background: var(--surface-hover); } }
 .lap-play.on { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
 .lap-play:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; position: relative; }
 /* A lap's coach-comment marker (NS-52) rides the same slot as its ▶; with
    both, only the last keeps the rounded end. */
 .lap-group > .lap-play:not(:last-child) { border-radius: 0; }
+/* A lap's heart rate (NS-63): a figure in the same slot, not a control. */
+.lap-heart { cursor: default; color: var(--text-muted); font-variant-numeric: tabular-nums; gap: 4px; white-space: nowrap; }
 .lap-note { color: var(--text-muted); font-variant-numeric: tabular-nums; gap: 4px; }
 .lap-note.unread { color: var(--accent-ink); border-color: var(--accent-ring); background: var(--accent-tint); }
 

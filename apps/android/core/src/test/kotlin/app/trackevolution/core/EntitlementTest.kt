@@ -81,6 +81,7 @@ class EntitlementTest {
                 Entitlement.canViewCornerTrends(entitlement),
                 "$name: canViewCornerTrends",
             )
+            assertEquals(flag("canViewHeartRate"), Entitlement.canViewHeartRate(entitlement), "$name: canViewHeartRate")
 
             val manage = expected["manageUrl"]!!
             assertEquals(

@@ -19,6 +19,7 @@ import { maps } from "./routes/maps";
 import { push } from "./routes/push";
 import { apiTokens } from "./routes/apiTokens";
 import { imports } from "./routes/imports";
+import { heartRate } from "./routes/heartRate";
 import { requireApiToken } from "./middleware";
 import { bodyLimit } from "hono/body-limit";
 import { API_TOKEN_SCOPE, MAX_TOKEN_BODY_BYTES, MAX_TOKEN_LAPS } from "./lib/apiTokens";
@@ -37,7 +38,7 @@ const CLIP_PART_PATH = /^\/api\/clips\/[^/]+\/parts\/[^/]+$/;
 export function apiApp(auth: MiddlewareHandler<AppContext>) {
   const api = new Hono<AppContext>();
   api.use("*", auth);
-  for (const routes of [me, tracks, events, sessions, vehicles, carCatalog, share, wrapped, billing, coaching, exportRoutes, clips, itemShare, youtube, comments, maps, push, apiTokens, imports]) {
+  for (const routes of [me, tracks, events, sessions, vehicles, carCatalog, share, wrapped, billing, coaching, exportRoutes, clips, itemShare, youtube, comments, maps, push, apiTokens, imports, heartRate]) {
     api.route("/", routes);
   }
   return api;
