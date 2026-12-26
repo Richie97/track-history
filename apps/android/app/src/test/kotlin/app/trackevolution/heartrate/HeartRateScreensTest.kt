@@ -132,7 +132,7 @@ class HeartRateScreensTest {
     fun `a lap row says its heart rate with the lap`() {
         val lap = Lap(id = 11, sessionId = 1, lapNum = 6, timeMs = 121_240)
         show(Fake(on)) { LapRow(lap = lap, isBest = false, onOpen = {}, onDelete = null, heart = "158 avg · 171 peak") }
-        compose.onNodeWithContentDescription("Lap 6 · 2:01.240, heart rate 158 avg · 171 peak").assertExists()
+        compose.onNodeWithContentDescription("Lap 6 · 2:01.24, heart rate 158 avg · 171 peak").assertExists()
     }
 
     @Test

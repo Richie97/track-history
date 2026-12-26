@@ -140,7 +140,7 @@ class ChannelCursorTest {
         assertTrue(said, said.contains("Marked at") && said.contains("lap 1 15") && !said.contains("lap 2"))
 
         // Neither lit lap has any: no empty chart.
-        compose.onNodeWithContentDescription("Lap 1 · 2:01.900, shown").performClick()
+        compose.onNodeWithContentDescription("Lap 1 · 2:01.9, shown").performClick()
         compose.onNodeWithTag("heartRateChart").assertDoesNotExist()
     }
 
