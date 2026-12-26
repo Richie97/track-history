@@ -43,6 +43,12 @@ final class AnalyticsPathTests: XCTestCase {
             .student(id: 8, page: .sessionCompare(eventId: 12, sessionId: 40, lapId: nil)),
             "/student/:id/event/:id/session/:id/compare"
         ),
+        // The sample logbook (NS-64): the web's own routes.
+        (.sample(page: .home), "/sample"),
+        (.sample(page: .event(12)), "/sample/event/:id"),
+        (.sample(page: .track(3)), "/sample/track/:id"),
+        (.sample(page: .vehicle(4)), "/sample/vehicle/:id"),
+        (.spreadsheetHelp, "/guide/past-track-days"),
         (.trackDaysGuide, "/guide/track-days"),
         (.setupForm(eventId: 12, day: 2, startFrom: nil), "/event/:id/setup/:day"),
         (.setupForm(eventId: 12, day: 3, startFrom: SetupSheet()), "/event/:id/setup/:day"),

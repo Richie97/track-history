@@ -22,10 +22,11 @@ public actor APIClient {
     /// is what the contract tests want.
     private let offline: OfflineStore?
 
-    /// A student's logbook (NS-38), when this client is a coach's read-only view
-    /// of one: every request is sent by `parent` under `/students/<id>`, and a
-    /// write is refused before it is sent. Nil for the ordinary client.
-    public nonisolated let studentId: Int?
+    /// Where somebody else's logbook is read, when this client is a read-only
+    /// view of one: `/students/<id>` for a coach (NS-38), `/sample` for the sample
+    /// (NS-64). Every request is sent by `parent` under it, and a write is refused
+    /// before it is sent. Nil for the ordinary client.
+    public nonisolated let scopePrefix: String?
     private let parent: APIClient?
 
     public init(
@@ -38,18 +39,18 @@ public actor APIClient {
         self.tokens = tokens
         self.session = session
         self.offline = offline
-        self.studentId = nil
+        self.scopePrefix = nil
         self.parent = nil
     }
 
-    private init(parent: APIClient, studentId: Int) {
+    private init(parent: APIClient, scopePrefix: String) {
         // Never used to send: a scoped client hands every request to `parent`,
         // which owns the server URL, the token and the offline store.
         self.baseURL = TrackEvolutionKit.defaultBaseURL
         self.tokens = NoToken()
         self.session = .shared
         self.offline = nil
-        self.studentId = studentId
+        self.scopePrefix = scopePrefix
         self.parent = parent
     }
 
@@ -68,13 +69,14 @@ public actor APIClient {
     /// - nothing it does flushes the queue or warms the cache: those are the
     ///   owner's.
     public nonisolated func scoped(toStudent id: Int) -> APIClient {
-        APIClient(parent: parent ?? self, studentId: id)
+        APIClient(parent: parent ?? self, scopePrefix: LogbookOwner.studentPrefix(id))
     }
 
-    /// ``scoped(toStudent:)`` for a student, this client for your own logbook.
+    /// The client for whoever's logbook this is: a read-only one under their
+    /// prefix, as ``scoped(toStudent:)`` describes, or this one for your own.
     public nonisolated func scoped(to owner: LogbookOwner) -> APIClient {
-        guard let id = owner.studentId else { return parent ?? self }
-        return scoped(toStudent: id)
+        guard owner.isReadOnly else { return parent ?? self }
+        return APIClient(parent: parent ?? self, scopePrefix: owner.apiPrefix)
     }
 
     /// Replay anything queued. Safe to call often — it no-ops on an empty queue.
@@ -336,7 +338,7 @@ public actor APIClient {
     /// something to queue and replay — the next visit to the story sends it —
     /// and never for a coach reading a student, whose share link it isn't.
     public func putWrappedImage(year: Int, jpeg: Data) async throws {
-        guard studentId == nil else { throw APIError.readOnly }
+        guard scopePrefix == nil else { throw APIError.readOnly }
         let response: (status: Int, data: Data)
         do {
             response = try await rawSend(
@@ -777,7 +779,7 @@ public actor APIClient {
     /// ``ClipMissingParts`` carrying the server's list, so exactly those go up
     /// again; a clip already ready answers itself, so a retry is harmless.
     public func completeClip(id: Int) async throws -> LapClip {
-        guard studentId == nil else { throw APIError.readOnly }
+        guard scopePrefix == nil else { throw APIError.readOnly }
         let response = try await rawSend(
             "POST", "/clips/\(id)/complete", query: nil, body: nil, authenticated: true, prefix: "/api"
         )
@@ -828,7 +830,7 @@ public actor APIClient {
     /// The form's pre-filled title, description and visibility (Pro). Past the
     /// cache: a draft read back offline would offer a form that can't be sent.
     public func youTubeDraft(clipId: Int) async throws -> YouTubeDraft {
-        guard studentId == nil else { throw APIError.readOnly }
+        guard scopePrefix == nil else { throw APIError.readOnly }
         return try await get("/clips/\(clipId)/youtube/draft", cached: false, as: YouTubeDraft.self)
     }
 
@@ -840,7 +842,7 @@ public actor APIClient {
 
     /// Where an upload has got to — the lap page's status line, polled.
     public func youTubeUpload(clipId: Int) async throws -> YouTubeUpload {
-        guard studentId == nil else { throw APIError.readOnly }
+        guard scopePrefix == nil else { throw APIError.readOnly }
         return try await get("/clips/\(clipId)/youtube", cached: false, as: YouTubeUpload.self)
     }
 
@@ -866,7 +868,7 @@ public actor APIClient {
     /// own logbook only; `/api/students/:id/ai/coach` is a 404 anyway).
     public func aiCoach(_ body: AICoachRequest, credential: AICoachCredential) -> AsyncStream<AICoachStreamEvent> {
         let prepared: Result<URLRequest, APIError>
-        if studentId != nil {
+        if scopePrefix != nil {
             prepared = .failure(.readOnly)
         } else {
             prepared = Result {
@@ -954,7 +956,7 @@ public actor APIClient {
     /// Live, never cached or queued; a refusal comes back as the sentence to
     /// show (``AICoach/coachErrorText(_:_:_:)``).
     public func verifyAICoachKey(provider: String, key: String?) async -> AICoachVerifyResult {
-        guard studentId == nil else { return .failed(status: 0, error: APIError.readOnly.message) }
+        guard scopePrefix == nil else { return .failed(status: 0, error: APIError.readOnly.message) }
         let response: (status: Int, data: Data)
         do {
             response = try await rawSend(
@@ -979,7 +981,7 @@ public actor APIClient {
     /// transfers that can't go through this actor: a clip part sent by a
     /// background `URLSession` that outlives the app, and a clip download.
     public func authorizedRequest(_ method: String, _ path: String) async throws -> URLRequest {
-        guard studentId == nil else { throw APIError.readOnly }
+        guard scopePrefix == nil else { throw APIError.readOnly }
         var request = URLRequest(url: try url(for: path, query: nil, prefix: "/api"))
         request.httpMethod = method
         if let token = await tokens.currentToken() {
@@ -1072,13 +1074,13 @@ public actor APIClient {
         prefix: String,
         cached: Bool = true
     ) async throws -> Data {
-        // A student's logbook: reads only, sent by the owner's client under the
-        // student's prefix. A write stops here — before a request exists — so
+        // Somebody else's logbook: reads only, sent by the owner's client under
+        // its prefix. A write stops here — before a request exists — so
         // it can neither reach the server nor sit in the queue.
-        if let parent, let studentId {
+        if let parent, let scopePrefix {
             guard method == "GET", prefix == "/api" else { throw APIError.readOnly }
             return try await parent.route(
-                method, LogbookOwner.studentPrefix(studentId) + path, query: query, body: nil,
+                method, scopePrefix + path, query: query, body: nil,
                 authenticated: authenticated, prefix: prefix, cached: cached
             )
         }

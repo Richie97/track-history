@@ -652,7 +652,8 @@ private final class LineMark: NSObject, MKAnnotation {
 // MARK: - The door
 
 /// The track map card's expand control (NS-53): opens the line on a real map.
-/// Hidden on a shared page, whose readers never get the anchor.
+/// Hidden on a shared page, whose readers never get the anchor, and in the
+/// sample logbook (NS-64), whose circuit is nowhere.
 struct OpenOnMapButton: View {
     let route: Route
     /// When set, called instead of pushing — a page presented as a sheet
@@ -664,6 +665,10 @@ struct OpenOnMapButton: View {
     @Environment(\.layout) private var layout
 
     var body: some View {
+        if owner != .sample { button }
+    }
+
+    private var button: some View {
         Button {
             let target = owner.link(route)
             if let onOpen { onOpen(target) } else { router.push(target, at: layout.layoutClass) }

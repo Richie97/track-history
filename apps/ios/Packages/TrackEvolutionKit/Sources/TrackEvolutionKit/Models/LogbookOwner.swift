@@ -1,11 +1,12 @@
 import Foundation
 
-/// Whose logbook a screen is showing (NS-38): your own, or a student's that you
-/// coach — read-only, through `/api/students/<id>`.
+/// Whose logbook a screen is showing: your own, a student's that you coach
+/// (NS-38) — read-only, through `/api/students/<id>` — or the sample (NS-64), a
+/// made-up driver's, read-only through `/api/sample`.
 ///
 /// The native counterpart of the web's three seams in `public/app.js`
 /// (`viewing`, `L()` and `ent()`): the API client prefixes and refuses writes by
-/// it (`APIClient.scoped(toStudent:)`), the app's links keep a student's pages
+/// it (`APIClient.scoped(to:)`), the app's links keep a student's pages
 /// inside their logbook by it, and the channel panel's tier gates read
 /// ``channelEntitlement(viewer:)`` — **the student's tier, not the viewer's**,
 /// because the student is the one who paid for it. A free coach of a Pro
@@ -16,11 +17,18 @@ public enum LogbookOwner: Hashable, Sendable {
     /// `pro` is the student's own tier, from their `/me/profile` under the
     /// coach mount — the one tier fact a coach is given.
     case student(id: Int, name: String?, pro: Bool)
+    /// The sample logbook (NS-64): files the server answers with no account
+    /// behind them, in a student's shapes. Its driver has Pro, so every chart
+    /// opens. There is nobody to comment to and no position on its laps, so a
+    /// page shows neither comments nor the map viewer's button in it.
+    case sample
 
     /// Whether writes are refused — every control that changes something hides.
     public var isReadOnly: Bool {
-        if case .student = self { return true }
-        return false
+        switch self {
+        case .me: false
+        case .student, .sample: true
+        }
     }
 
     public var studentId: Int? {
@@ -34,12 +42,15 @@ public enum LogbookOwner: Hashable, Sendable {
         return isReadOnly ? "This driver" : "You"
     }
 
-    /// The path every read goes through: `/students/<id>` for a student, nothing
-    /// for your own. Paired with the student's own cache keys, which is what keeps
+    /// The path every read goes through: `/students/<id>` for a student,
+    /// `/sample` for the sample, nothing for your own. Paired with the student's own cache keys, which is what keeps
     /// a coach's copy of a student's logbook apart from their own offline.
     public var apiPrefix: String {
-        if case .student(let id, _, _) = self { return Self.studentPrefix(id) }
-        return ""
+        switch self {
+        case .me: ""
+        case .student(let id, _, _): Self.studentPrefix(id)
+        case .sample: "/sample"
+        }
     }
 
     public static func studentPrefix(_ id: Int) -> String { "/students/\(id)" }
@@ -50,12 +61,21 @@ public enum LogbookOwner: Hashable, Sendable {
         switch self {
         case .me: viewer
         case .student(_, _, let pro): Entitlement(tier: pro ? .pro : .free)
+        case .sample: Entitlement(tier: .pro)
         }
     }
 
     /// `Entitlement.canViewChannels` under this owner's tier.
     public func canViewChannels(viewer: Entitlement?) -> Bool {
         Entitlement.canViewChannels(channelEntitlement(viewer: viewer))
+    }
+
+    /// The one line above the sample's channel charts for a viewer without Pro,
+    /// and nil everywhere else: a statement, with no price and no button.
+    /// `sampleProNoteHtml` in `public/app.js`, word for word.
+    public func sampleProNote(viewer: Entitlement?) -> String? {
+        guard self == .sample, !Entitlement.isPro(viewer) else { return nil }
+        return "This sample shows Pro. On the free plan you keep the speed, throttle and brake traces."
     }
 
     /// What a coach is told where the student's channels stop at the free half —

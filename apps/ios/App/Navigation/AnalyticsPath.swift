@@ -41,8 +41,12 @@ extension Route {
         case .profile: "/profile"
         case .coachInvite: "/coach"
         case .student(_, let page): "/student/:id" + page.analyticsPath
+        case .sample(let page): "/sample" + page.analyticsPath
         // A docs-site page, not a web-app route; named in the same idiom.
         case .trackDaysGuide: "/guide/track-days"
+        // The phones' page about the web's `/import/history`, named as a guide so
+        // a report never counts reading about it as using it.
+        case .spreadsheetHelp: "/guide/past-track-days"
         // The web edits a sheet inline on the event page; the phones give it a
         // page, named in the same idiom. The day is a position, not a record id.
         case .setupForm: "/event/:id/setup/:day"
@@ -61,7 +65,7 @@ extension Route {
 }
 
 extension StudentPage {
-    /// The tail after the web's `#/student/:id` prefix.
+    /// The tail after the web's `#/student/:id` or `#/sample` prefix.
     fileprivate var analyticsPath: String {
         switch self {
         case .home: ""

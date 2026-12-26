@@ -47,9 +47,11 @@ final class CommentsModel {
 
     var hasUnread: Bool { comments.contains { !$0.mine && !$0.seen } }
 
-    /// Read them. An event created offline has no server id to ask about yet.
+    /// Read them. An event created offline has no server id to ask about yet,
+    /// and the sample (NS-64) has no coach: its ids are its own, so asking would
+    /// answer with the comments on an event of the viewer's.
     func load() async {
-        guard !OfflineStore.isTemp(eventId) else { return }
+        guard owner != .sample, !OfflineStore.isTemp(eventId) else { return }
         guard let read = try? await api.eventComments(eventId: eventId, owner: owner) else { return }
         comments = read.comments
         coaches = read.coaches ?? []

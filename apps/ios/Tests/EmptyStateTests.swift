@@ -35,17 +35,12 @@ final class EmptyStateTests: XCTestCase {
         XCTAssertNil(compact.action)
     }
 
-    /// First run (#344): the welcome card names the recorder on track — an iPad
-    /// reads it too — and the iPhone on a Mac, which has none (epic #230). The
-    /// words are the web's and Android's.
-    func testTheWelcomeCardPointsAMacAtThePhone() {
+    /// First run (#344, NS-64): the words are the web's and Android's.
+    func testTheWelcomeCardAsksForATrackAndADate() {
         XCTAssertEqual(
-            DashboardScreen.welcomeText(runsOnMac: false),
-            "Start with an event — the track, the date, the car. Then add laps: record them on track, import a file, or type them in."
+            DashboardScreen.welcomeText,
+            "Add a track day, past or coming up. The track and the date are enough to start."
         )
-        XCTAssertTrue(DashboardScreen.welcomeText(runsOnMac: true).contains("record them with the app on your iPhone"))
-        XCTAssertFalse(DashboardScreen.welcomeText(runsOnMac: false).contains("this phone"))
-        XCTAssertFalse(DashboardScreen.welcomeText(runsOnMac: true).contains("this phone"))
     }
 
     /// The welcome card and Settings both open the newcomer's guide on the
