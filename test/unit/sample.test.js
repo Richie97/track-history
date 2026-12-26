@@ -173,6 +173,32 @@ describe("the sample's story", () => {
   });
 });
 
+// Real driving is a brake zone, a corner and a drive out of it. A circuit whose
+// curve ripples makes the simulated driver stab at the pedals mid-corner, and
+// the traces zigzag.
+describe("the sample's driving", () => {
+  // Runs of the brake pedal, and swings of over 5 km/h in the speed.
+  const zones = (brake) => brake.filter((b, i) => b > 8 && !(brake[i - 1] > 8)).length;
+  function swings(speed) {
+    let n = 0, dir = 0, end = speed[0];
+    for (const v of speed) {
+      if (dir >= 0 && v < end - 5) { dir = -1; end = v; n++; }
+      else if (dir <= 0 && v > end + 5) { dir = 1; end = v; n++; }
+      else if (dir >= 0 ? v > end : v < end) end = v;
+    }
+    return n;
+  }
+
+  it("brakes once for a corner, and the speed follows", () => {
+    const laps = details.flatMap((d) => d.sessions).flatMap((s) => s.channels.laps);
+    expect(laps).toHaveLength(24);
+    for (const lap of laps) {
+      expect(zones(lap.brake)).toBeLessThanOrEqual(9);
+      expect(swings(lap.speed)).toBeLessThanOrEqual(14);
+    }
+  });
+});
+
 describe("sampleStarts", () => {
   it("answers null for an empty logbook", () => {
     expect(sampleStarts([], [])).toEqual({ track: null, event: null });
