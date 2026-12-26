@@ -194,12 +194,15 @@ final class AuthController {
     }
 
     /// Heart rate's switch (NS-63), live only: off deletes what is stored, and
-    /// that is not a thing to replay later. The cached account is kept in step.
+    /// that is not a thing to replay later.
     func setHeartRate(on: Bool) async throws {
         try await api.setHeartRate(on: on)
         guard var current = me else { return }
         current.user.heartRate = on
         state = .signedIn(current)
+        // The stored copy of the account follows, so a start with no signal finds
+        // the switch as it was left. The answer isn't used: it may be that copy.
+        _ = try? await api.me()
     }
 
     let api: APIClient

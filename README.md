@@ -1850,8 +1850,8 @@ on the top bar's *Garage* link and the dashboard's next-event hero:
   `sessions.channels`**, which coaches, share links, leaderboards and the MCP
   tools all read; `test/api/heart-rate.test.ts` walks every one of those and
   finds none. `PUT /api/me/heart-rate` `{ on }` is the switch, and off deletes
-  every stored reading. The server, the shared logic (`public/js/heart-rate.js`)
-  and the web's half are built; **no released app reads heart rate yet**
+  every stored reading. The server, the shared logic (`public/js/heart-rate.js`),
+  the web and the iPhone app are built; **no released app reads heart rate yet**
   ([spec](docs/specs/native/NS-63-heart-rate.md)).
 - **Spend** — the vehicle page's *Spent* tile is the car's parts (every
   part ever fitted, retired ones included) plus what its past track days cost
