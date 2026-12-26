@@ -105,10 +105,11 @@ class HeartRateTest {
 
     // ---- cross-language pin ------------------------------------------------
 
+    private val lenient = Json { ignoreUnknownKeys = true }
+
     @Test
     fun `matches the web implementation's reference output`() {
-        val f = Json { ignoreUnknownKeys = true }
-            .decodeFromString(Fixture.serializer(), RepoRoot.path("contracts/logic/heart-rate.json").readText())
+        val f = lenient.decodeFromString(Fixture.serializer(), RepoRoot.path("contracts/logic/heart-rate.json").readText())
         assertEquals(HeartRate.BPM_MIN, f.constants.BPM_MIN)
         assertEquals(HeartRate.BPM_MAX, f.constants.BPM_MAX)
         assertEquals(HeartRate.MIN_READINGS, f.constants.MIN_READINGS)
