@@ -88,5 +88,22 @@ class CommentsModelTest {
         assertEquals(listOf(CommentMark(0, 20.0, false), CommentMark(1, 40.0, true)), marks)
         assertEquals(emptyList<CommentMark>(), sessionCommentMarks(emptyList(), session))
     }
-}
 
+    /** Its ids are its own, so asking would answer about an event of the viewer's (NS-64). */
+    @Test
+    fun `the sample logbook never asks for comments`() {
+        var asked = 0
+        val counting = ApiClient(
+            MockEngine {
+                asked++
+                respond("{}", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+            },
+            baseUrl = "https://example.test",
+            tokens = StaticToken("tok"),
+        )
+        val model = CommentsModel(TestScope(UnconfinedTestDispatcher()), counting, LogbookOwner.Sample, 5)
+        model.load()
+        assertNull(model.data)
+        assertEquals(0, asked)
+    }
+}

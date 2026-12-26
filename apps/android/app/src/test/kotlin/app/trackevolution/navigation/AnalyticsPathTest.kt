@@ -52,6 +52,15 @@ class AnalyticsPathTest {
         Route.Lap(12, 40, 991, student = 8) to "/student/:id/event/:id/lap/:id",
         Route.SessionCompare(12, 40, 991, student = 8) to "/student/:id/event/:id/session/:id/compare",
         Route.TrackDaysGuide to "/guide/track-days",
+        // NS-64: the sample logbook, and the page about the web's import.
+        Route.SpreadsheetHelp to "/guide/past-track-days",
+        Route.Sample to "/sample",
+        Route.SampleVehicle(4) to "/sample/vehicle/:id",
+        Route.Event(12, sample = true) to "/sample/event/:id",
+        Route.Track(3, sample = true) to "/sample/track/:id",
+        Route.CompareLaps(3, sample = true) to "/sample/track/:id/lap-compare",
+        Route.Lap(12, 40, 991, sample = true) to "/sample/event/:id/lap/:id",
+        Route.SessionCompare(12, 40, 991, sample = true) to "/sample/event/:id/session/:id/compare",
         // NS-46: the upload form, a dialog on the web's event page.
         Route.YouTubeUpload(77) to "/event/:id/lap/:id/youtube",
         // NS-53: the web's two map routes.

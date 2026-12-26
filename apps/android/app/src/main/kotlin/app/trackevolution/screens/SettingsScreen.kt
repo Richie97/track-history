@@ -101,6 +101,8 @@ fun SettingsScreen(
     onOpenCoaching: () -> Unit = {},
     /** *Your first track day*, in the app's own web view. */
     onOpenTrackDaysGuide: () -> Unit = {},
+    /** The sample logbook's second door (NS-64); the first is the welcome card. */
+    onOpenSample: () -> Unit = {},
     /**
      * Settings → AI assistants → AI Coach (#320): the provider keys, held by
      * this destination. Null draws no AI section (a test that doesn't care).
@@ -214,6 +216,9 @@ fun SettingsScreen(
 
             item("track-days-header") { TESectionHeader("New to track days?") }
             item("track-days") { TrackDaysCard(onOpenTrackDaysGuide) }
+
+            item("sample-header") { TESectionHeader("Sample logbook") }
+            item("sample") { SampleLogbookCard(onOpenSample) }
 
             item("legal-header") { TESectionHeader("About & legal") }
             item("legal") { LegalCard(onOpenLink) }
@@ -746,6 +751,23 @@ private fun TrackDaysCard(onOpenGuide: () -> Unit) {
         )
         Box(Modifier.testTag("trackDaysGuide")) {
             LegalRow("Your first track day", external = false, onClick = onOpenGuide)
+        }
+    }
+}
+
+/** The sample logbook (NS-64), still there once the welcome card has gone. */
+@Composable
+private fun SampleLogbookCard(onOpen: () -> Unit) {
+    val colors = TrackTheme.colors
+    TrackCard(Modifier.fillMaxWidth()) {
+        Text(
+            "A made-up driver's two seasons, with every chart to open. It's never part of your logbook.",
+            style = TrackTheme.typography.sm,
+            color = colors.textMuted,
+            modifier = Modifier.padding(bottom = 6.dp),
+        )
+        Box(Modifier.testTag("sampleLogbook")) {
+            LegalRow("Open the sample logbook", external = false, onClick = onOpen)
         }
     }
 }

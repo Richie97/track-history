@@ -2,6 +2,7 @@ package app.trackevolution.ui
 
 import android.net.Uri
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -9,6 +10,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.trackevolution.screens.GuidePage
+import app.trackevolution.screens.SPREADSHEET_STEPS
+import app.trackevolution.screens.SpreadsheetHelpScreen
 import app.trackevolution.screens.TRACK_DAYS_GUIDE_LINK
 import app.trackevolution.screens.TRACK_DAYS_GUIDE_URL
 import app.trackevolution.screens.WELCOME_TEXT
@@ -117,18 +120,54 @@ class EmptyStateTest {
     }
 
     @Test
-    fun `the welcome card offers an event and the recorder`() {
+    fun `the welcome card offers an event, the recorder and a look around`() {
         var added = 0
         var recorded = 0
+        var sampled = 0
         compose.setContent {
-            TrackTheme { WelcomeCard(onNewEvent = { added++ }, onRecord = { recorded++ }) }
+            TrackTheme {
+                WelcomeCard(onNewEvent = { added++ }, onRecord = { recorded++ }, onOpenSample = { sampled++ })
+            }
         }
         compose.onNodeWithText("Welcome to Track Evolution").assertIsDisplayed()
         compose.onNodeWithText(WELCOME_TEXT).assertIsDisplayed()
         compose.onNodeWithTag("welcomeAddEvent").performClick()
         compose.onNodeWithTag("welcomeRecord").performClick()
+        compose.onNodeWithText("See a sample logbook").assertIsDisplayed()
+        compose.onNodeWithTag("welcomeSample").performClick()
         assertEquals(1, added)
         assertEquals(1, recorded)
+        assertEquals(1, sampled)
+    }
+
+    @Test
+    fun `the welcome card's lines are for what a driver already has`() {
+        var imported = 0
+        var spreadsheet = 0
+        compose.setContent {
+            TrackTheme {
+                WelcomeCard(
+                    onNewEvent = {},
+                    onRecord = {},
+                    onImport = { imported++ },
+                    onOpenSpreadsheetHelp = { spreadsheet++ },
+                )
+            }
+        }
+        compose.onNodeWithText("Import laps from a file ›").performClick()
+        compose.onNodeWithText("Have past track days in a spreadsheet? ›").performClick()
+        assertEquals(1, imported)
+        assertEquals(1, spreadsheet)
+    }
+
+    /** The import is on the web: the page names the site and links nowhere (NS-64, NS-49). */
+    @Test
+    fun `the spreadsheet page is words, with no link`() {
+        compose.setContent { TrackTheme { SpreadsheetHelpScreen() } }
+        compose.onNodeWithText("Past track days from a spreadsheet").assertIsDisplayed()
+        assertEquals(3, SPREADSHEET_STEPS.size)
+        assertFalse(SPREADSHEET_STEPS.joinToString().contains("https://"))
+        assertTrue(compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().isEmpty())
     }
 
     @Test
@@ -144,10 +183,12 @@ class EmptyStateTest {
     }
 
     @Test
-    fun `a busy recorder leaves the welcome card one button`() {
+    fun `a busy recorder gives its place on the welcome card to the importer`() {
         compose.setContent { TrackTheme { WelcomeCard(onNewEvent = {}, onRecord = null) } }
         compose.onNodeWithTag("welcomeAddEvent").assertIsDisplayed()
         assertTrue(compose.onAllNodesWithTag("welcomeRecord").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithText("Import laps").assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithText("Import laps from a file ›").fetchSemanticsNodes().isEmpty())
     }
 
     /**

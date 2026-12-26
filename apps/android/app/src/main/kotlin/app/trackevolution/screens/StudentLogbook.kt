@@ -35,6 +35,7 @@ import app.trackevolution.core.api.ApiClient
 import app.trackevolution.core.api.ApiException
 import app.trackevolution.core.api.LogbookOwner
 import app.trackevolution.core.model.DriverProfile
+import app.trackevolution.core.model.Entitlement
 import app.trackevolution.core.model.Event
 import app.trackevolution.core.model.ProfileResponse
 import app.trackevolution.core.model.Track
@@ -111,7 +112,8 @@ class StudentGateModel(
  * Whose logbook the [content] reads: the account's own when [studentId] is
  * null — straight through, no request — or a student's, resolved first by a
  * [StudentGateModel] and then handed down as the owner and a client scoped to
- * them (`api.forOwner`), under a banner that says whose logbook it is.
+ * them (`api.forOwner`), under a banner that says whose logbook it is. Or the
+ * [sample]'s (NS-64), which has no grant to ask about: [SampleLogbookScope].
  *
  * This is the one seam every reused owner screen goes through: the event,
  * lap, session-compare, track, two-lap compare and car pages take the client,
@@ -124,8 +126,17 @@ fun LogbookOwnerScope(
     studentId: Int?,
     onOpenStudentHome: (Int) -> Unit,
     onGone: () -> Unit,
+    sample: Boolean = false,
+    /** The viewer's own tier, for the sample's one line about Pro. */
+    viewer: Entitlement? = null,
+    /** Out of the sample; true when the viewer has events of their own. */
+    onLeaveSample: (hasEvents: Boolean) -> Unit = {},
     content: @Composable (owner: LogbookOwner, api: ApiClient) -> Unit,
 ) {
+    if (sample) {
+        SampleLogbookScope(api, viewer, onLeaveSample) { content(LogbookOwner.Sample, it) }
+        return
+    }
     if (studentId == null) {
         content(LogbookOwner.Me, api)
         return
@@ -347,11 +358,7 @@ fun StudentHomeScreen(
             if (model.upcoming.isNotEmpty()) {
                 item("upcoming-header") { TESectionHeader("Upcoming") }
                 items(model.upcoming, key = { "up-${it.id}" }) { event ->
-                    TENavCard(onClick = { onOpenEvent(event.id) }) {
-                        Text(event.trackName, style = TrackTheme.typography.bodyStrong, color = colors.textStrong)
-                        Text(EventDates.fmtCountdown(event.startDate), style = TrackTheme.typography.sm, color = colors.accentInk)
-                        TEMeta(listOf(EventDates.fmtDate(event.startDate), event.club, event.runGroup))
-                    }
+                    ReadOnlyUpcomingCard(event) { onOpenEvent(event.id) }
                 }
             }
             if (!noEvents) {
@@ -360,18 +367,7 @@ fun StudentHomeScreen(
                     item("latest-empty") { TEEmpty("No events logged yet.") }
                 } else {
                     items(past.take(8), key = { "ev-${it.id}" }) { event ->
-                        TENavCard(onClick = { onOpenEvent(event.id) }) {
-                            Row(Modifier.fillMaxWidth()) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(event.trackName, style = TrackTheme.typography.bodyStrong, color = colors.textStrong)
-                                    TEMeta(listOf(EventDates.fmtDate(event.startDate), event.runGroup, event.car))
-                                }
-                                Column {
-                                    Text(LapTime.fmtMs(event.bestMs), style = TrackTheme.typography.lapTime, color = colors.textStrong)
-                                    Text(fmtCount(event.lapCount, "lap"), style = TrackTheme.typography.xxs, color = colors.textFaint)
-                                }
-                            }
-                        }
+                        ReadOnlyEventCard(event) { onOpenEvent(event.id) }
                     }
                 }
                 item("tracks-header") { TESectionHeader("Tracks") }
@@ -379,30 +375,15 @@ fun StudentHomeScreen(
                     item("tracks-empty") { TEEmpty("No tracks yet.") }
                 } else {
                     items(tracks, key = { "tr-${it.id}" }) { track ->
-                        TENavCard(onClick = { onOpenTrack(track.id) }) {
-                            Text(track.name, style = TrackTheme.typography.bodyStrong, color = colors.textStrong)
-                            Text(LapTime.fmtMs(track.bestMs), style = TrackTheme.typography.lapTime, color = colors.textStrong)
-                            TEMeta(
-                                listOf(
-                                    fmtCount(track.eventCount, "event"),
-                                    fmtCount(track.trackDays, "day"),
-                                    EventDates.fmtDate(track.lastDate),
-                                ),
-                            )
-                        }
+                        ReadOnlyTrackCard(track) { onOpenTrack(track.id) }
                     }
                 }
             }
             if (model.vehicles.isNotEmpty()) {
                 item("cars-header") { TESectionHeader("Cars") }
                 items(model.vehicles, key = { "car-${it.id}" }) { vehicle ->
-                    TENavCard(onClick = { onOpenVehicle(vehicle.id) }, modifier = Modifier.testTag("studentCar-${vehicle.id}")) {
-                        Text(vehicle.name, style = TrackTheme.typography.bodyStrong, color = colors.textStrong)
-                        Text(
-                            Garage.vehicleTileLine(Garage.vehicleLogbook(vehicle.id, model.events, today)),
-                            style = TrackTheme.typography.xs,
-                            color = colors.textMuted,
-                        )
+                    ReadOnlyCarCard(vehicle, model.events, today, Modifier.testTag("studentCar-${vehicle.id}")) {
+                        onOpenVehicle(vehicle.id)
                     }
                 }
             }
@@ -410,6 +391,70 @@ fun StudentHomeScreen(
     }
 }
 
+// ---- The cards of someone else's logbook, a student's and the sample's ------
+
+@Composable
+internal fun ReadOnlyUpcomingCard(event: Event, onClick: () -> Unit) {
+    val colors = TrackTheme.colors
+    TENavCard(onClick = onClick) {
+        Text(event.trackName, style = TrackTheme.typography.bodyStrong, color = colors.textStrong)
+        Text(EventDates.fmtCountdown(event.startDate), style = TrackTheme.typography.sm, color = colors.accentInk)
+        TEMeta(listOf(EventDates.fmtDate(event.startDate), event.club, event.runGroup))
+    }
+}
+
+@Composable
+internal fun ReadOnlyEventCard(event: Event, onClick: () -> Unit) {
+    val colors = TrackTheme.colors
+    TENavCard(onClick = onClick) {
+        Row(Modifier.fillMaxWidth()) {
+            Column(Modifier.weight(1f)) {
+                Text(event.trackName, style = TrackTheme.typography.bodyStrong, color = colors.textStrong)
+                TEMeta(listOf(EventDates.fmtDate(event.startDate), event.runGroup, event.car))
+            }
+            Column {
+                Text(LapTime.fmtMs(event.bestMs), style = TrackTheme.typography.lapTime, color = colors.textStrong)
+                Text(fmtCount(event.lapCount, "lap"), style = TrackTheme.typography.xxs, color = colors.textFaint)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ReadOnlyTrackCard(track: Track, onClick: () -> Unit) {
+    val colors = TrackTheme.colors
+    TENavCard(onClick = onClick) {
+        Text(track.name, style = TrackTheme.typography.bodyStrong, color = colors.textStrong)
+        Text(LapTime.fmtMs(track.bestMs), style = TrackTheme.typography.lapTime, color = colors.textStrong)
+        TEMeta(
+            listOf(
+                fmtCount(track.eventCount, "event"),
+                fmtCount(track.trackDays, "day"),
+                EventDates.fmtDate(track.lastDate),
+            ),
+        )
+    }
+}
+
+@Composable
+internal fun ReadOnlyCarCard(
+    vehicle: Vehicle,
+    events: List<Event>,
+    today: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val colors = TrackTheme.colors
+    TENavCard(onClick = onClick, modifier = modifier) {
+        Text(vehicle.name, style = TrackTheme.typography.bodyStrong, color = colors.textStrong)
+        Text(
+            Garage.vehicleTileLine(Garage.vehicleLogbook(vehicle.id, events, today)),
+            style = TrackTheme.typography.xs,
+            color = colors.textMuted,
+        )
+    }
+}
+
 /** "2", "1.5" — a track-day count the way the web prints it. */
-private fun fmtTrackDays(days: Double): String =
+internal fun fmtTrackDays(days: Double): String =
     if (days == Math.rint(days)) days.toLong().toString() else days.toString()

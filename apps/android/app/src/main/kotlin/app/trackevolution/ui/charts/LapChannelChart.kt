@@ -70,6 +70,7 @@ import app.trackevolution.ui.theme.TrackTheme
 import app.trackevolution.core.api.LogbookOwner
 import app.trackevolution.ui.LocalChannelFreeNote
 import app.trackevolution.ui.LocalLogbookOwner
+import app.trackevolution.ui.LocalSampleProNote
 import app.trackevolution.ui.studentFreeNote
 import app.trackevolution.ui.LocalUnitSystem
 import kotlin.math.abs
@@ -327,6 +328,14 @@ fun LapChannelChart(
     val mapTrace = trace?.takeIf { it.size >= 10 && cursorEnabled }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LocalSampleProNote.current?.let { note ->
+            Text(
+                note,
+                style = TrackTheme.typography.sm,
+                color = colors.textMuted,
+                modifier = Modifier.semantics { testTag = "sampleProNote" },
+            )
+        }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(matches.size) { i ->
                 val match = matches[i]

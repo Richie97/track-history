@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
 class CommentsModel(
     private val scope: CoroutineScope,
     private val api: ApiClient,
-    /** Whose logbook — the account's own, or a student's read by their coach. */
+    /** Whose logbook — the account's own, or a student's read by their coach. The sample has none. */
     val owner: LogbookOwner,
     eventId: Int,
     private val saved: SavedStateHandle? = null,
@@ -77,6 +77,8 @@ class CommentsModel(
         private set
 
     fun load() {
+        // Nobody to comment to in the sample (NS-64), and its ids are its own.
+        if (owner == LogbookOwner.Sample) return
         scope.launch {
             try {
                 data = api.eventComments(owner, eventId)
@@ -247,6 +249,7 @@ class CommentsModel(
                         api.own.leaveStudent(owner.id)
                         api.own.forgetStudent(owner.id)
                     }
+                    LogbookOwner.Sample -> return@launch
                 }
                 actionError = null
                 if (owner is LogbookOwner.Student) onGone() else load()

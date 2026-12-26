@@ -188,7 +188,8 @@ public class ApiClient private constructor(
 
     /**
      * The same client reading [owner]'s logbook (NS-38) — this one for
-     * [LogbookOwner.Me], a view over the same transport for a student. Cheap:
+     * [LogbookOwner.Me], a view over the same transport for a student or the
+     * sample (NS-64). Cheap:
      * nothing is opened, so a screen can ask for one on every composition.
      */
     public fun forOwner(owner: LogbookOwner): ApiClient =
@@ -273,6 +274,7 @@ public class ApiClient private constructor(
     public suspend fun warmCache(events: List<Event>) {
         // A student's logbook is never warmed (NS-38): the coach reads what they
         // open, and a grant that ends should leave as little behind as possible.
+        // Nor is the sample (NS-64), which nobody opens in a paddock.
         if (owner != LogbookOwner.Me) return
         val store = offline ?: return
         for (row in events) {
@@ -462,12 +464,15 @@ public class ApiClient private constructor(
     /**
      * The comments on one event's sessions, as [logbook]'s owner may read
      * them: every thread with its coaches for [LogbookOwner.Me], the caller's
-     * own thread for a [LogbookOwner.Student].
+     * own thread for a [LogbookOwner.Student]. The sample (NS-64) has nobody to
+     * comment to, so every route here refuses it unsent: its ids are its own,
+     * and an unscoped read would answer about an event of the caller's.
      */
     public suspend fun eventComments(logbook: LogbookOwner, eventId: Int): EventComments = when (logbook) {
         LogbookOwner.Me -> own.get("/events/$eventId/comments", EventComments.serializer())
         is LogbookOwner.Student ->
             own.get("/coaching/students/${logbook.id}/events/$eventId/comments", EventComments.serializer())
+        LogbookOwner.Sample -> throw ApiException.ReadOnly()
     }
 
     /**
@@ -493,6 +498,7 @@ public class ApiClient private constructor(
         val path = when (logbook) {
             LogbookOwner.Me -> "/sessions/$sessionId/comments"
             is LogbookOwner.Student -> "/coaching/students/${logbook.id}/sessions/$sessionId/comments"
+            LogbookOwner.Sample -> throw ApiException.ReadOnly()
         }
         return own.send("POST", path, json, CommentSaved.serializer())
     }
@@ -502,6 +508,7 @@ public class ApiClient private constructor(
         val path = when (logbook) {
             LogbookOwner.Me -> "/events/$eventId/comments/seen"
             is LogbookOwner.Student -> "/coaching/students/${logbook.id}/events/$eventId/comments/seen"
+            LogbookOwner.Sample -> throw ApiException.ReadOnly()
         }
         return own.send("POST", path, buildJsonObject { }, CommentsSeen.serializer())
     }
@@ -1378,7 +1385,7 @@ public class ApiClient private constructor(
 
     /**
      * The path as [owner] reads it (NS-38): unchanged for the account's own
-     * logbook; under the coach mount for a student's, where anything but a GET
+     * logbook; under the coach mount for a student's, or `/sample` (NS-64), where anything but a GET
      * is refused here — before the offline layer could queue it and before the
      * network could carry it. `/auth` is never scoped: signing in is the
      * viewer's business, not the student's.

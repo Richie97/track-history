@@ -87,6 +87,10 @@ fun DashboardScreen(
     onOpenWrapped: (Int) -> Unit = {},
     /** Open the newcomer's track-day guide — the welcome card's link. */
     onOpenTrackDaysGuide: () -> Unit = {},
+    /** Open the sample logbook (NS-64) — the welcome card's third button. */
+    onOpenSample: () -> Unit = {},
+    /** Say where a spreadsheet of past track days goes (NS-64) — the welcome card's line. */
+    onOpenSpreadsheetHelp: () -> Unit = {},
     /**
      * Import laps with no event picked (NS-57): the files are placed by where
      * they were driven and grouped into events in the review.
@@ -156,6 +160,8 @@ fun DashboardScreen(
                             } else {
                                 null
                             },
+                            onOpenSample = onOpenSample,
+                            onOpenSpreadsheetHelp = onOpenSpreadsheetHelp,
                             onOpenGuide = onOpenTrackDaysGuide,
                             onImport = onImport,
                         )
@@ -251,23 +257,30 @@ internal const val TRACK_DAYS_GUIDE_URL = "https://docs.trackevolution.app/docs/
 /** The welcome card's link to [TRACK_DAYS_GUIDE_URL], in the web's and iOS's words. */
 internal const val TRACK_DAYS_GUIDE_LINK = "New to track days? Start here"
 
-/** The welcome card's sentence — iOS's `welcomeText` for a phone, verbatim. */
+/** The welcome card's sentence, in the web's and iOS's words. */
 internal const val WELCOME_TEXT =
-    "Start with an event — the track, the date, the car. Then add laps: record them on track, import a file, or type them in."
+    "Add a track day, past or coming up. The track and the date are enough to start."
 
 /**
  * The first-run card (#344) — the web's `.panel.welcome`, plus the recorder
  * the web doesn't have. [onRecord] is null while the recorder is busy, for the
  * reason the dashboard's own Record button is idle-only.
+ *
+ * Three buttons at most (NS-64): add, record — or, with no recorder to offer,
+ * import — and look around. What else a new driver may have is a line under
+ * them.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun WelcomeCard(
     onNewEvent: () -> Unit,
     onRecord: (() -> Unit)?,
+    onOpenSample: () -> Unit = {},
+    /** The import is on the web (NS-64), so this opens a page that says where. */
+    onOpenSpreadsheetHelp: () -> Unit = {},
     onOpenGuide: () -> Unit = {},
-    /** *Import laps* (NS-57): start a logbook from files, no event typed first. Null hides it. */
-    onImport: (() -> Unit)? = null,
+    /** Start a logbook from files (NS-57), no event typed first. */
+    onImport: () -> Unit = {},
 ) {
     val colors = TrackTheme.colors
     TrackCard(modifier = Modifier.fillMaxWidth().semantics { testTag = "welcomeCard" }) {
@@ -280,9 +293,9 @@ internal fun WelcomeCard(
                 modifier = Modifier.semantics { heading() },
             )
             Text(WELCOME_TEXT, style = TrackTheme.typography.sm, color = colors.textMuted)
-            // A FlowRow, not a Row: the two labels don't fit side by side on a
+            // A FlowRow, not a Row: the labels don't fit side by side on a
             // narrow phone or in the list pane, and a Row squeezes each one
-            // onto two lines where this drops the second button under the first.
+            // onto two lines where this drops the next button under the first.
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -299,49 +312,54 @@ internal fun WelcomeCard(
                     Text("Add your first event", style = TrackTheme.typography.bodyStrong)
                 }
                 if (onRecord != null) {
-                    OutlinedButton(
-                        onClick = onRecord,
-                        border = BorderStroke(1.dp, colors.borderHairline),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = colors.surfaceCard,
-                            contentColor = colors.textStrong,
-                        ),
-                        modifier = Modifier.semantics {
-                            testTag = "welcomeRecord"
-                            contentDescription = recordLabel(null)
-                        },
-                    ) {
-                        Text("Record laps", style = TrackTheme.typography.bodyStrong)
-                    }
+                    WelcomeButton("Record laps", "welcomeRecord", spoken = recordLabel(null), onClick = onRecord)
+                } else {
+                    WelcomeButton("Import laps", "welcomeImport", onClick = onImport)
                 }
-                if (onImport != null) {
-                    OutlinedButton(
-                        onClick = onImport,
-                        border = BorderStroke(1.dp, colors.borderHairline),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = colors.surfaceCard,
-                            contentColor = colors.textStrong,
-                        ),
-                        modifier = Modifier.semantics { testTag = "welcomeImport" },
-                    ) {
-                        Text("Import laps", style = TrackTheme.typography.bodyStrong)
-                    }
-                }
+                WelcomeButton("See a sample logbook", "welcomeSample", onClick = onOpenSample)
             }
-            // For a driver who has never been on track — the guide on the
-            // docs site, as the web's and iOS's cards link it.
-            Text(
-                // `›`, not `↗`: it opens in the app's own web view now.
-                "$TRACK_DAYS_GUIDE_LINK ›",
-                style = TrackTheme.typography.sm,
-                color = colors.accentInk,
-                modifier = Modifier
-                    .clickable(onClick = onOpenGuide)
-                    .padding(vertical = 6.dp)
-                    .semantics { testTag = "welcomeTrackDaysGuide" },
-            )
+            Column {
+                if (onRecord != null) WelcomeLine("Import laps from a file", "welcomeImport", onImport)
+                WelcomeLine("Have past track days in a spreadsheet?", "welcomeSpreadsheet", onOpenSpreadsheetHelp)
+                // For a driver who has never been on track — the guide on the
+                // docs site, as the web's and iOS's cards link it.
+                WelcomeLine(TRACK_DAYS_GUIDE_LINK, "welcomeTrackDaysGuide", onOpenGuide)
+            }
         }
     }
+}
+
+@Composable
+private fun WelcomeButton(text: String, tag: String, spoken: String? = null, onClick: () -> Unit) {
+    val colors = TrackTheme.colors
+    OutlinedButton(
+        onClick = onClick,
+        border = BorderStroke(1.dp, colors.borderHairline),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = colors.surfaceCard,
+            contentColor = colors.textStrong,
+        ),
+        modifier = Modifier.semantics {
+            testTag = tag
+            if (spoken != null) contentDescription = spoken
+        },
+    ) {
+        Text(text, style = TrackTheme.typography.bodyStrong)
+    }
+}
+
+/** `›`, not `↗`: each opens in the app. */
+@Composable
+private fun WelcomeLine(text: String, tag: String, onClick: () -> Unit) {
+    Text(
+        "$text ›",
+        style = TrackTheme.typography.sm,
+        color = TrackTheme.colors.accentInk,
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp)
+            .semantics { testTag = tag },
+    )
 }
 
 /**

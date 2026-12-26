@@ -1,6 +1,6 @@
 # NS-64 — The first ten minutes: a sample logbook, and past track days from a spreadsheet
 
-**Phase:** post-rewrite · **Platform:** Server + web + iOS + Android (the spreadsheet import is web only at first) · **Depends on:** the welcome card (#344), the read-only logbook (NS-38), the promo's demo logbook, NS-32 (tier), NS-33 (typed times never rank), NS-57 (track matching) · **Estimate:** five PRs · **Issue:** not opened yet · **Status:** tickets 1–4 (the server, the web and iOS) built; Android (5) is not
+**Phase:** post-rewrite · **Platform:** Server + web + iOS + Android (the spreadsheet import is web only at first) · **Depends on:** the welcome card (#344), the read-only logbook (NS-38), the promo's demo logbook, NS-32 (tier), NS-33 (typed times never rank), NS-57 (track matching) · **Estimate:** five PRs · **Issue:** not opened yet · **Status:** tickets 1–5 built; importing on the phones (6) waits for the numbers
 
 ## Goal
 
