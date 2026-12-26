@@ -298,16 +298,16 @@ class RecordingFlow(
     private val scope: CoroutineScope,
     private val api: ApiClient,
     /**
+     * Where a recorded session's laps go, with their clock, once it is saved
+     * (NS-63), to be matched with heart rate. Null in a test that isn't about it.
+     */
+    private val heart: HeartRateSink? = null,
+    /**
      * Where best-lap clips go once their session is saved (NS-45) —
      * `ClipUploads`, which cuts and uploads them outside the save. Null in a
      * test that isn't about clips.
      */
     private val clips: ClipSink? = null,
-    /**
-     * Where a recorded session's laps go, with their clock, once it is saved
-     * (NS-63), to be matched with heart rate. Null in a test that isn't about it.
-     */
-    private val heart: HeartRateSink? = null,
 ) {
     private val _state = MutableStateFlow(ReviewUiState())
     val state: StateFlow<ReviewUiState> = _state.asStateFlow()
