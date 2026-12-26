@@ -318,6 +318,11 @@ say, or say differently:
   `isHeartRatePath` keeps it out of IndexedDB and the service worker, and the
   two API clients refuse it a cache and refuse it to a scoped owner (a student,
   a share, the sample).
+- **A service worker older than the route can't keep it either.** It stores
+  every `GET` under `/api`, and it runs the page until the new one takes over,
+  so both reads answer `Vary: *`, which Cache Storage refuses. The new `sw.js`
+  also deletes any copy it finds as it takes over, and the page does after each
+  of the three deletes. A browser test of this pull request found the copy.
 - The Kit's and `:core`'s ports, models and API calls came in this ticket, since
   the fixtures and goldens they are pinned by are shared. No screen uses them yet.
 

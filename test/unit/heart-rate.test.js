@@ -8,7 +8,7 @@ import {
 import {
   HEART_KEY, heartAt, heartByLap, heartChartSvg, heartPanelChart, heartSettingsHtml, heartStatItem, heartTraces, lapHeartHtml,
 } from "../../public/js/heart-rate-view.js";
-import { cachePut, cachedGet, isQueueable, resetOfflineForTests } from "../../public/js/offline.js";
+import { cachePut, cachedGet, forgetHeartRate, isQueueable, resetOfflineForTests } from "../../public/js/offline.js";
 
 // Heart rate on laps (NS-63). Every reading here is made up.
 
@@ -196,7 +196,77 @@ describe("where heart rate is never kept", () => {
     expect(isQueueable("DELETE", "/sessions/3/heart-rate")).toBe(false);
     expect(isQueueable("PUT", "/sessions/3/heart-rate")).toBe(false);
     expect(isQueueable("DELETE", "/sessions/3")).toBe(true);
-    expect(readFileSync(new URL("../../public/sw.js", import.meta.url), "utf8")).toContain("heart-rate$/.test(url.pathname)) return;");
+  });
+
+  // Cache Storage as far as the worker and the page use it, by address.
+  const cacheStorage = (stored) => {
+    const all = new Map(Object.entries(stored).map(([name, paths]) => [name, new Set(paths)]));
+    const origin = "https://trackevolution.app";
+    return {
+      left: () => Object.fromEntries([...all].map(([name, paths]) => [name, [...paths]])),
+      keys: async () => [...all.keys()],
+      delete: async (name) => all.delete(name),
+      open: async (name) => {
+        if (!all.has(name)) all.set(name, new Set());
+        const paths = all.get(name);
+        return {
+          keys: async () => [...paths].map((path) => ({ url: origin + path })),
+          delete: async (req) => paths.delete(req.url.slice(origin.length)),
+        };
+      },
+    };
+  };
+  // What the worker before heart rate leaves: every GET under /api it saw.
+  const OLD_COPIES = {
+    "th-shell-v1": ["/login", "/js/heart-rate.js"],
+    "th-data-v1": ["/api/me", "/api/events/1", "/api/events/1/heart-rate", "/api/me/heart-rate"],
+  };
+  const CLEARED = { ...OLD_COPIES, "th-data-v1": ["/api/me", "/api/events/1"] };
+
+  const worker = (caches) => {
+    const on = {};
+    const self = {
+      location: { origin: "https://trackevolution.app" },
+      addEventListener: (type, fn) => (on[type] = fn),
+      clients: { claim: async () => {} },
+    };
+    const source = readFileSync(new URL("../../public/sw.js", import.meta.url), "utf8");
+    new Function("self", "caches", "fetch", source)(self, caches, () => new Promise(() => {}));
+    return on;
+  };
+
+  it("is cleared out of the old service worker's cache when the new one takes over, and nothing else is", async () => {
+    const caches = cacheStorage(OLD_COPIES);
+    let done;
+    worker(caches).activate({ waitUntil: (p) => (done = p) });
+    await done;
+    expect(caches.left()).toEqual(CLEARED);
+  });
+
+  it("is left to the network by the service worker, which answers the event itself", () => {
+    const on = worker(cacheStorage({}));
+    const answers = (path) => {
+      let answered = false;
+      on.fetch({
+        request: { method: "GET", url: `https://trackevolution.app${path}`, mode: "cors" },
+        respondWith: () => (answered = true),
+      });
+      return answered;
+    };
+    expect(answers("/api/events/1")).toBe(true);
+    expect(answers("/api/events/1/heart-rate")).toBe(false);
+    expect(answers("/api/me/heart-rate")).toBe(false);
+  });
+
+  it("is cleared by the page when the driver deletes it, and nothing else is", async () => {
+    const caches = cacheStorage(OLD_COPIES);
+    await forgetHeartRate(caches);
+    expect(caches.left()).toEqual(CLEARED);
+    await forgetHeartRate(undefined); // no Cache Storage
+    await forgetHeartRate({ keys: () => Promise.reject(new Error("private mode")) });
+    // Every delete in the page does it: a session's, all of it, and turning off.
+    const app = readFileSync(new URL("../../public/app.js", import.meta.url), "utf8");
+    expect(app.match(/await forgetHeartRate\(\);/g)).toHaveLength(2);
   });
 
   it("is not a channel, so nothing that copies channels by name can copy it", () => {
