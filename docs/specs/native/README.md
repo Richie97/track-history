@@ -769,7 +769,7 @@ change* rule does not apply — see the spec for why.
 | NS-61 | [The car's setup: a dated baseline in the Garage](NS-61-car-setup-baseline.md) — built on all three | Shared (server, web, iOS, Android) | NS-29, NS-31, NS-37, NS-40, NS-32 |
 | NS-60 | [Import sessions from a Garmin Catalyst](NS-60-garmin-catalyst-import.md) — specced, not built; waits on a real export | Web only (no server change, no port) | the web importer, NS-57, NS-32 |
 | NS-62 | [Sessions from a paired device land where they belong](NS-62-paired-device-sessions.md) — the driver's event and car, no duplicates, telemetry filled in; built | Server + web (no phone change) | device pairing, the token mount, NS-57 |
-| NS-63 | [Heart rate on your laps (opt-in)](NS-63-heart-rate.md) — read from Apple Health and Health Connect; the server, the shared logic, the web and the iPhone are built; Android and the track test are not | Server + web + iOS + Android | NS-17, NS-18, NS-23, NS-24, NS-32 |
+| NS-63 | [Heart rate on your laps (opt-in)](NS-63-heart-rate.md) — read from Apple Health and Health Connect; built on all three, not released: the track test comes first | Server + web + iOS + Android | NS-17, NS-18, NS-23, NS-24, NS-32 |
 | NS-64 | [The first ten minutes: a sample logbook, and past track days from a spreadsheet](NS-64-first-ten-minutes.md) — built on the server, the web, iOS and Android (tickets 1–5); importing on the phones (ticket 6) is for later | Shared (server, web, iOS, Android); the spreadsheet import web only at first | #344, NS-38, NS-32, NS-33, NS-57 |
 | — | iPhone Duo, epic #277 (the epic is the spec) | iOS | NS-34 |
 

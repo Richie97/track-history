@@ -1,6 +1,6 @@
 # NS-63 — Heart rate on your laps (opt-in)
 
-**Phase:** post-rewrite · **Platform:** Server + web (shows it) + iOS + Android (read it) · **Depends on:** the recorders (NS-17 / NS-18), the lap charts (NS-23 / NS-24), NS-32 (tier) · **Estimate:** three PRs (server + shared logic + web, then iOS, then Android), after a track test · **Issue:** not opened yet · **Status:** ticket 1 built (server, shared logic, web); ticket 2 built (iOS), not yet seen on a phone; ticket 3 not; **the track test, ticket 0, has not been run, and nothing here ships to drivers before it**
+**Phase:** post-rewrite · **Platform:** Server + web (shows it) + iOS + Android (read it) · **Depends on:** the recorders (NS-17 / NS-18), the lap charts (NS-23 / NS-24), NS-32 (tier) · **Estimate:** three PRs (server + shared logic + web, then iOS, then Android), after a track test · **Issue:** not opened yet · **Status:** ticket 1 built (server, shared logic, web); tickets 2 and 3 built (iOS, Android), neither seen on a phone yet; **the track test, ticket 0, has not been run, and nothing here ships to drivers before it**
 
 ## Goal
 
@@ -350,6 +350,32 @@ What the iPhone does that the sections above don't say, or say differently:
 - **Left for the release**, not this pull request: the recorder's page on the docs
   site and `llms.txt`. That site deploys on merge, and it should not describe a
   setting no released app has.
+
+## As built — ticket 3
+
+Android is ticket 2 over Health Connect, rule for rule (`HeartRateSync` in
+`:core`, with the iPhone's tests one for one). What differs:
+
+- **Android says whether the app is allowed**, so a refusal is told apart from no
+  data. Settings shows *Let this phone read heart rate* until it is, and after a
+  second no, when the system's own screen stops appearing, *Open Health Connect*.
+  The empty state asks the driver to check that their watch or ring's app shares
+  heart rate with Health Connect.
+- **Read from 12 hours before the laps.** An app may write a whole workout as one
+  record, which counts as being where it *starts*. The samples are cut to the laps
+  afterwards.
+- **A source is an app and a device**, so two watches that share an app are never
+  mixed, and it is named by the app's own label ("Oura", "Samsung Health"). A
+  label can be read only for an app this one can see, which is what the manifest's
+  `<queries>` are for. Never the device's name.
+- **What waits** is in `files/heart-rate/pending.json`, excluded in both backup
+  XMLs.
+- The permission screen's privacy link opens the policy at `#heart-rate`
+  (`HealthPrivacyActivity`, and its alias from Android 14).
+- *Delete heart rate* for one session is in the session's *Edit* form.
+- **Before it merges:** a merge uploads a signed build to Play's internal track,
+  the first that declares a health permission. The Health apps declaration and the
+  Data safety form come first.
 
 ## Docs owed (in the same PRs)
 
