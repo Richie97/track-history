@@ -16,6 +16,7 @@ apps/ios/
   App/                         app target — SwiftUI views, scenes, platform services
     Import/                    video telemetry import: pickers, file byte source
     Billing/                   StoreKit 2: purchase, restore, listener, paywall (NS-32)
+    HeartRate/                 Apple Health, the switch and the looking (NS-63)
     Info.plist                 hand-maintained (GENERATE_INFOPLIST_FILE is off)
     TrackEvolution.entitlements
     Assets.xcassets/
@@ -24,6 +25,7 @@ apps/ios/
       Models/                  Codable models + LapTime formatting
       API/                     APIClient, APIError, request bodies
       Billing/                 tier predicates and gates (port of public/js/entitlement.js)
+      HeartRate/               when to look for heart rate, and what a chart draws of it
       Recorder/                lap geometry, recorder core
       Telemetry/               PDR, SmartyCam + GoPro parsers, per-lap channels, lap recovery
     Tests/TrackEvolutionKitTests/
@@ -239,6 +241,16 @@ missing on a real phone:
 
 `SignInUITests.testSignInScreenDoesNotWaitOnTheProvidersFetch` pins the first by
 pointing the app at a black-hole address; it needs no dev server, so it runs in CI.
+
+**Heart rate (NS-63) needs the HealthKit capability** on the App ID
+(`com.apple.developer.healthkit` in `App/TrackEvolution.entitlements`). A
+simulator build runs without it; a signed one is refused by a profile that
+doesn't carry it. A simulator's Health app has no heart rate in it, so a debug
+build has a made-up watch, a reading every five seconds:
+
+```sh
+xcrun simctl launch <device> app.trackevolution -fakeHeartRate
+```
 
 Pointing the app at a dev server needs no test hook, because `UserDefaults` reads
 launch arguments:
