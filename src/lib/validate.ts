@@ -13,6 +13,27 @@ export function sanitizeLaps(laps: unknown): number[] {
     .map((ms) => Math.round(ms));
 }
 
+// Where in its recording each lap began, in ms, beside `laps` (NS-63). Anything
+// that isn't one plausible start per lap as sent, each later than the last, is
+// no starts at all rather than a refusal: they are not worth a session.
+export const MAX_LAP_START_MS = 24 * 60 * 60 * 1000;
+export function sanitizeLapStarts(starts: unknown, laps: unknown): (number | null)[] {
+  if (!Array.isArray(starts) || !Array.isArray(laps) || starts.length !== laps.length) return [];
+  // sanitizeLaps drops a bad time, which would shift every start after it.
+  if (sanitizeLaps(laps).length !== laps.length) return [];
+  let last = -1;
+  const out: (number | null)[] = [];
+  for (const s of starts) {
+    if (s == null) {
+      out.push(null);
+      continue;
+    }
+    if (typeof s !== "number" || !Number.isFinite(s) || s < 0 || s > MAX_LAP_START_MS || Math.round(s) <= last) return [];
+    out.push((last = Math.round(s)));
+  }
+  return out;
+}
+
 // A goal is either cleared (null/undefined) or a positive finite number of ms.
 export const isValidGoal = (g: unknown): g is number | null | undefined =>
   g == null || (typeof g === "number" && Number.isFinite(g) && g > 0);

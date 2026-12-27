@@ -177,7 +177,7 @@ async function writeLogbook(db: D1Database, userId: number, telemetry: boolean, 
     db.prepare("SELECT id, created_at FROM events WHERE user_id = ?").bind(userId),
     db
       .prepare(
-        `SELECT s.id, s.event_id, s.label, s.notes, s.sort, s.trace, s.trace_geo, s.ambient_c, s.elevation_m, s.odometer_km,
+        `SELECT s.id, s.event_id, s.label, s.notes, s.sort, s.trace, s.trace_geo, s.ambient_c, s.elevation_m, s.odometer_km, s.clock_shift_min,
                 (s.channels IS NOT NULL) AS has_channels
          FROM sessions s JOIN events e ON e.id = s.event_id
          WHERE e.user_id = ? ORDER BY e.start_date, e.id, s.sort, s.id`
@@ -185,7 +185,7 @@ async function writeLogbook(db: D1Database, userId: number, telemetry: boolean, 
       .bind(userId),
     db
       .prepare(
-        `SELECT l.id, l.session_id, l.lap_num, l.time_ms, l.device_timed,
+        `SELECT l.id, l.session_id, l.lap_num, l.time_ms, l.start_ms, l.device_timed,
                 k.duration_ms AS clip_duration_ms, k.lap_offset_ms AS clip_lap_offset_ms,
                 k.size_bytes AS clip_size_bytes, k.created_at AS clip_created_at,
                 h.source AS hr_source, h.avg_bpm AS hr_avg, h.max_bpm AS hr_max, h.readings AS hr_readings

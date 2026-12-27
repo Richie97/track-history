@@ -151,6 +151,8 @@ class GoldenContractTest {
             "heart-rate-settings" -> roundTrip(entry.name, app.trackevolution.core.model.HeartRateSettings.serializer())
             "session-heart-rate-set" -> roundTrip(entry.name, app.trackevolution.core.model.HeartRateStored.serializer())
             "event-heart-rate" -> roundTrip(entry.name, app.trackevolution.core.model.EventHeartRate.serializer())
+            "heart-rate-past" -> roundTrip(entry.name, app.trackevolution.core.model.HeartRatePastSessions.serializer())
+            "session-lap-starts-set" -> roundTrip(entry.name, app.trackevolution.core.model.HeartRateStored.serializer())
             "event-create", "session-create", "part-create", "measurement-create" ->
                 roundTrip(entry.name, CreatedId.serializer())
             "event-update", "session-update", "laps-append", "track-update", "vehicle-update",

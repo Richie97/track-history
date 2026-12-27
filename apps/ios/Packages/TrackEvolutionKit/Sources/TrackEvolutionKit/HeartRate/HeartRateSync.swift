@@ -16,16 +16,19 @@ public struct HeartRatePending: Codable, Hashable, Sendable {
     public var lookedAtMs: Double?
     /// How many readings the server was last sent. 0: nothing found yet.
     public var sentReadings: Int
+    /// For an import: minutes its clock was moved by, sent with the readings.
+    public var clockShiftMin: Int?
 
     public init(
         sessionId: Int, savedAtMs: Double, windows: [HeartRate.Window], lookedAtMs: Double? = nil,
-        sentReadings: Int = 0
+        sentReadings: Int = 0, clockShiftMin: Int? = nil
     ) {
         self.sessionId = sessionId
         self.savedAtMs = savedAtMs
         self.windows = windows
         self.lookedAtMs = lookedAtMs
         self.sentReadings = sentReadings
+        self.clockShiftMin = clockShiftMin
     }
 
     /// The store answered and had nothing inside the laps. A refused permission
@@ -38,6 +41,7 @@ public struct HeartRatePending: Codable, Hashable, Sendable {
         case windows
         case lookedAtMs = "looked_at_ms"
         case sentReadings = "sent_readings"
+        case clockShiftMin = "clock_shift_min"
     }
 }
 
@@ -140,10 +144,12 @@ public final class HeartRateSync {
 
     /// A recorded session was saved. Kept only while the switch is on and this
     /// phone has been asked; a session with no timed lap has nothing to match.
-    public func sessionSaved(id: Int, windows: [HeartRate.Window]) {
+    public func sessionSaved(id: Int, windows: [HeartRate.Window], clockShiftMin: Int? = nil) {
         guard effects.permission() == .on, !windows.isEmpty else { return }
         entries.removeAll { $0.sessionId == id }
-        entries.append(HeartRatePending(sessionId: id, savedAtMs: effects.nowMs(), windows: windows))
+        entries.append(HeartRatePending(
+            sessionId: id, savedAtMs: effects.nowMs(), windows: windows, clockShiftMin: clockShiftMin
+        ))
         persist()
     }
 
@@ -246,6 +252,7 @@ public final class HeartRateSync {
         // After the first send, the server answers 409 rather than bring back
         // readings the driver has deleted since.
         body?.again = entry.sentReadings > 0 ? true : nil
+        body?.clockShiftMin = entry.clockShiftMin
         guard let body else { return nil }
         do {
             try await effects.send(id, body)

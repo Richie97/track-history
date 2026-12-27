@@ -321,15 +321,16 @@ export function withHoursSessions<E extends { id: number }>(
 // inside each INSERT so no separate lookup round trip is needed. db.batch runs
 // its statements in order inside one transaction, so consecutive laps see the
 // rows inserted before them and number sequentially.
-export async function insertLaps(db: D1Database, sessionId: number, laps: number[]) {
+// `starts` is where in its recording each lap began (ms), for an import (NS-63).
+export async function insertLaps(db: D1Database, sessionId: number, laps: number[], starts: (number | null)[] = []) {
   if (!laps.length) return;
   await db.batch(
-    laps.map((ms) =>
+    laps.map((ms, i) =>
       db
         .prepare(
-          "INSERT INTO laps (session_id, lap_num, time_ms) VALUES (?1, (SELECT COALESCE(MAX(lap_num), 0) + 1 FROM laps WHERE session_id = ?1), ?2)"
+          "INSERT INTO laps (session_id, lap_num, time_ms, start_ms) VALUES (?1, (SELECT COALESCE(MAX(lap_num), 0) + 1 FROM laps WHERE session_id = ?1), ?2, ?3)"
         )
-        .bind(sessionId, ms)
+        .bind(sessionId, ms, starts[i] ?? null)
     )
   );
 }

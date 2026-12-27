@@ -1,0 +1,36 @@
+{
+  "method": "GET",
+  "path": "/me/heart-rate/past",
+  "status": 200,
+  "body": {
+    "sessions": [
+      {
+        "clock_shift_min": 3,
+        "days": 2,
+        "event_id": 1,
+        "file": "260502_091500_00001_.mp4",
+        "has_heart_rate": true,
+        "id": 1,
+        "label": "PDR 09:15:00",
+        "laps": [
+          {
+            "lap_num": 1,
+            "start_ms": 141200,
+            "time_ms": 128900
+          },
+          {
+            "lap_num": 2,
+            "start_ms": null,
+            "time_ms": 127300
+          }
+        ],
+        "recorded": {
+          "date": "2026-05-02",
+          "time": "09:15:00"
+        },
+        "start_date": "2026-04-10",
+        "track_name": "Virginia International Raceway (Full)"
+      }
+    ]
+  }
+}

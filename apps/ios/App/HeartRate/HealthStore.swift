@@ -15,6 +15,14 @@ protocol HealthReading {
     func ask() async throws
     /// Every heart-rate reading between two instants, epoch ms.
     func heartRate(from startMs: Double, to endMs: Double) async throws -> HeartRateReadout
+    /// The first moment this app may read, where the driver has limited it. Nil for
+    /// no limit, or none that can be told: anything before it is unknown, which is
+    /// not the same as empty.
+    func earliestReadable() async -> Date?
+}
+
+extension HealthReading {
+    func earliestReadable() async -> Date? { nil }
 }
 
 /// Apple Health, for reading heart rate and nothing else. The app writes nothing
@@ -35,6 +43,17 @@ struct AppleHealth: HealthReading {
 
     func ask() async throws {
         try await store.requestAuthorization(toShare: [], read: [Self.heartRate])
+    }
+
+    /// From iOS 27 a driver can share only the most recent part of their history.
+    func earliestReadable() async -> Date? {
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, *) {
+            let dates = try? await store.earliestAuthorizedSampleDate(for: [Self.heartRate])
+            return dates?[Self.heartRate]
+        }
+        #endif
+        return nil
     }
 
     /// Read as a series, not as plain samples: Apple rewrites older workouts as

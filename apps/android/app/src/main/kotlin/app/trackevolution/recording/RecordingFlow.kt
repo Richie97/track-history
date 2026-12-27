@@ -8,6 +8,7 @@ import app.trackevolution.core.Units
 import app.trackevolution.core.Gate
 import app.trackevolution.core.GeoTrace
 import app.trackevolution.core.GpsPoint
+import app.trackevolution.core.HeartRate
 import app.trackevolution.core.LineReview
 import app.trackevolution.core.NewEventDates
 import app.trackevolution.core.RecorderCore
@@ -1040,6 +1041,13 @@ class RecordingFlow(
         // Where that line lies (NS-53), so the map viewer can lay it on the
         // circuit. Only with a trace: an anchor describes one.
         traceGeo = if (parsed.bestLapTrace != null) parsed.traceGeo else null,
+        // How far into the file each lap began, so heart rate can be looked for
+        // later (NS-63). A phone recording's own clock never leaves the phone.
+        lapStarts = if (parsed.kind == ParsedTelemetry.Kind.LIVE) {
+            null
+        } else {
+            HeartRate.lapStarts(parsed.laps.map { HeartRate.TimedLap(it.timeMs, it.startT, it.endT) })
+        },
     )
 
     /**

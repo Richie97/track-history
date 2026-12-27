@@ -122,7 +122,7 @@ export function heartSettingsHtml(info, { pro, dayText }) {
       : info.failed
         ? "Couldn't load the last reading."
         : "No session has a reading yet.";
-  return `<div class="hint" style="margin:0 0 10px">On. Your phone adds the heart rate your watch, ring or strap recorded to laps you time with it. Only you can see it.</div>
+  return `<div class="hint" style="margin:0 0 10px">On. Your phone adds the heart rate your watch, ring or strap recorded to laps you time with it, and an iPhone can add it to imported videos too. Only you can see it.</div>
     <div class="hint" style="margin:0 0 10px">${where}</div>
     ${pro ? "" : `<div class="hint" style="margin:0 0 10px">It shows on your laps while you have Pro.</div>`}
     <div class="btn-row">

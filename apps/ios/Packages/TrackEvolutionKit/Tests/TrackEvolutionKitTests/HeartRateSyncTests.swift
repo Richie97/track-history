@@ -80,6 +80,19 @@ struct HeartRateSyncTests {
         #expect(sync.entries.first?.cameUpEmpty == false)
     }
 
+    /// An import's clock was moved by hand, and the server is told by how much.
+    @Test func anImportsMovedClockGoesWithItsReadings() async {
+        let world = World()
+        world.readout = watch()
+        let sync = world.sync()
+        sync.sessionSaved(id: 7, windows: windows, clockShiftMin: 3)
+        await sync.look()
+        #expect(world.sent.map(\.body.clockShiftMin) == [3])
+        sync.sessionSaved(id: 8, windows: windows)
+        await sync.look()
+        #expect(world.sent.last?.body.clockShiftMin == nil)
+    }
+
     @Test func withTheSwitchOffNothingIsKeptReadOrSent() async {
         let world = World()
         world.permission = .off

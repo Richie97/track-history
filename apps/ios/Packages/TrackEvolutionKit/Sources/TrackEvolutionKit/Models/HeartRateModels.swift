@@ -56,11 +56,20 @@ public struct SessionHeartRate: Codable, Hashable, Sendable {
     /// True once this session has been sent before: the server then answers 409
     /// rather than bring back readings the driver has since deleted.
     public var again: Bool?
+    /// Minutes the driver moved an import's clock by. Nil for a recording, whose
+    /// clock is the phone's.
+    public var clockShiftMin: Int?
 
-    public init(source: String, laps: [Lap], again: Bool? = nil) {
+    public init(source: String, laps: [Lap], again: Bool? = nil, clockShiftMin: Int? = nil) {
         self.source = source
         self.laps = laps
         self.again = again
+        self.clockShiftMin = clockShiftMin
+    }
+
+    public enum CodingKeys: String, CodingKey {
+        case source, laps, again
+        case clockShiftMin = "clock_shift_min"
     }
 }
 
