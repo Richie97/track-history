@@ -41,7 +41,7 @@ import { bindWrappedStory, wrappedStoryHtml } from "./js/wrapped-story.js";
 import { PREVIEW_TYPE, downloadBlob, posterBlob, posterFileName, previewBlob, previewSignature, sharePosterBlob } from "./js/wrapped-image.js";
 import { COST_FIELDS, centsToDollars, dollarsToCents, fmtPerSecond, fmtSpend, spendSummary } from "./js/costs.js";
 import { api as apiFetch, ApiError, OFFLINE_UNCACHED, OfflineError } from "./js/api.js";
-import { clearFailed, clearOffline, onSyncChange, pendingCount, removeCachedPrefix, resolveId, syncStatus, tempIdState } from "./js/offline.js";
+import { clearFailed, clearOffline, forgetHeartRate, onSyncChange, pendingCount, removeCachedPrefix, resolveId, syncStatus, tempIdState } from "./js/offline.js";
 import { scheduleWarm } from "./js/prefetch.js";
 import { confettiBurst, detectPB } from "./js/celebrate.js";
 import { DEFAULT_CHECKLIST } from "./js/checklist.js";
@@ -3274,6 +3274,7 @@ async function loadHeartRate(view, e) {
       if (!confirm(HEART_SESSION_QUESTION)) return;
       try {
         await api(`/sessions/${s.id}/heart-rate`, { method: "DELETE" });
+        await forgetHeartRate();
         route();
       } catch (err) {
         const msg = view.querySelector(`[data-session-edit-msg="${CSS.escape(String(s.id))}"]`);
@@ -5484,6 +5485,7 @@ async function viewSettings(params = new URLSearchParams()) {
         btn.disabled = true;
         try {
           await send();
+          await forgetHeartRate();
           done();
         } catch (err) {
           btn.disabled = false;

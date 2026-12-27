@@ -176,6 +176,26 @@ describe("a session's readings", () => {
     expect((await user.api("DELETE", `/sessions/${sessionId}/heart-rate`)).status).toBe(200);
   });
 
+  it("can't be stored by a service worker, one from before heart rate included", async () => {
+    const user = await signedInProUser();
+    const { eventId, sessionId } = await session(user);
+    await switchOn(user);
+    await user.api("PUT", `/sessions/${sessionId}/heart-rate`, bodyFor(LAPS));
+    // What public/sw.js does with every other GET under /api: `cache.put(req, res.clone())`.
+    const store = async (path: string) => {
+      const url = `https://example.com/api${path}`;
+      const res = await SELF.fetch(url, { headers: { Cookie: `session=${user.token}` } });
+      expect(res.status).toBe(200);
+      const cache = await caches.open("th-data-v1");
+      return cache.put(url, res.clone());
+    };
+    await expect(store(`/events/${eventId}`)).resolves.toBeUndefined();
+    for (const path of [`/events/${eventId}/heart-rate`, "/me/heart-rate"]) {
+      await expect(store(path)).rejects.toThrow(/Vary/);
+      expect((await user.api("GET", path)).headers.get("Cache-Control")).toBe("no-store");
+    }
+  });
+
   it("go with their lap and their event, and bump the event's updated_at", async () => {
     const user = await signedInProUser();
     const { eventId, sessionId } = await session(user);

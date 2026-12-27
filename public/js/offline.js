@@ -305,6 +305,23 @@ export const isAiPath = (path) => /^\/ai(\/|$)/.test(String(path));
 // deletes are answered by the server or not done at all.
 export const isHeartRatePath = (path) => /\/heart-rate$/.test(String(path));
 
+// The service worker's cache, cleared of any copy of heart rate when the
+// driver deletes it. sw.js keeps none and clears what an older worker left as
+// it takes over; this covers a browser where that hasn't happened yet.
+export async function forgetHeartRate(store = globalThis.caches) {
+  if (!store) return;
+  try {
+    for (const name of (await store.keys()).filter((k) => k.startsWith("th-data"))) {
+      const cache = await store.open(name);
+      for (const req of await cache.keys()) {
+        if (isHeartRatePath(new URL(req.url).pathname)) await cache.delete(req, { ignoreVary: true });
+      }
+    }
+  } catch {
+    // Cache Storage unavailable (private mode): nothing was kept there.
+  }
+}
+
 export function isQueueable(method, path) {
   if (isAiPath(path) || isHeartRatePath(path)) return false;
   return QUEUEABLE.some((q) => q.method === method && q.re.test(path));
