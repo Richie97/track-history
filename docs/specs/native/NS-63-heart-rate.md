@@ -342,6 +342,8 @@ What the iPhone does that the sections above don't say, or say differently:
   or a 5xx keeps it.
 - *Save to a new event* hands the laps' clock over with the draft: it waits until
   the New Event form has posted the session.
+- **Apple's sheet comes before the account's switch.** A phone that can't show it
+  leaves the switch as it was, and the page stays open and says why.
 - The empty state has two wordings: for the first hour, that the watch may still be
   syncing; after it, the two things a driver can check.
 - **Both** purpose strings are in Info.plist. The app writes nothing to Health,

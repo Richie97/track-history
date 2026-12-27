@@ -1029,19 +1029,14 @@ struct LapChannelPanel: View {
             let cursorPlaces = places(cursor, f)
             let readout = cursor.map { heartReadout(cursorPlaces.map { (chIdx: $0.chIdx, k: $0.k) }, at: LapAxis.fmtAxisValue($0.x, f.mode, units), f) }
             VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("Heart rate (bpm)")
-                        .teStyle(.eyebrow)
-                        .foregroundStyle(Color(.textMuted))
-                    Spacer()
+                HeartHeading {
                     if let readout {
                         Text(readout)
                             .teStyle(.xs)
                             .foregroundStyle(Color(.textStrong))
-                            .lineLimit(1)
                             .minimumScaleFactor(0.8)
                     } else if let playhead {
-                        PlayheadReadout(playhead: playhead) { k in
+                        PlayheadReadout(playhead: playhead, inheritsLineLimit: true) { k in
                             heartReadout(lit.map { (chIdx: $0, k: k) }, at: Units.fmtDist(k * f.dStepM, units), f)
                         }
                     }
@@ -1763,6 +1758,28 @@ struct PlayheadLayer: View {
     }
 }
 
+/// The heart rate chart's title and what it reads at the marked place: on one line,
+/// or one under the other at the largest text sizes, where a line can't hold both
+/// and the bpm at its end was what got cut.
+private struct HeartHeading<Readout: View>: View {
+    @ViewBuilder let readout: Readout
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        layout {
+            Text("Heart rate (bpm)")
+                .teStyle(.eyebrow)
+                .foregroundStyle(Color(.textMuted))
+            if !stacked { Spacer() }
+            readout.lineLimit(stacked ? nil : 1)
+        }
+    }
+}
+
 /// `PlayheadLayer` for heart rate, whose readings aren't on the grid. Its own view
 /// for the same reason: it is the only thing under it that reads the playhead.
 private struct HeartPlayheadLayer: View {
@@ -1783,14 +1800,17 @@ private struct HeartPlayheadLayer: View {
 /// `PlayheadLayer` — it is the only thing that reads the playhead.
 struct PlayheadReadout: View {
     let playhead: LapPlayhead
+    /// Takes the line limit of what it is in, rather than one line.
+    var inheritsLineLimit = false
     let text: (Double) -> String
+    @Environment(\.lineLimit) private var lineLimit
 
     var body: some View {
         if let mark = playhead.mark {
             Text(text(mark.k))
                 .teStyle(.xs)
                 .foregroundStyle(Color(.textStrong))
-                .lineLimit(1)
+                .lineLimit(inheritsLineLimit ? lineLimit : 1)
                 .minimumScaleFactor(0.8)
         }
     }

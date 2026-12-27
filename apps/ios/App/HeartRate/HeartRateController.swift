@@ -101,11 +101,14 @@ final class HeartRateController {
 
     // MARK: - The switch
 
-    /// The account's switch first, then the system's own sheet: the page the
-    /// driver has just read is what they are agreeing to.
+    /// The system's own sheet first, then the account's switch, so a phone that
+    /// can't ask leaves the switch as it was. (A driver who says no there is not
+    /// told apart from one who says yes: Apple keeps that from the app.)
     func turnOn() async throws {
+        try await health.ask()
         try await auth.setHeartRate(on: true)
-        try await allowOnThisPhone()
+        phoneAsked = await health.hasBeenAsked()
+        await look()
     }
 
     /// *Let this phone read heart rate*: the switch is the account's, the
@@ -276,7 +279,7 @@ struct HeartRateLine: View {
     let text: String
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
             Image(systemName: "heart.fill").imageScale(.small)
             Text(text).monospacedDigit()
         }
