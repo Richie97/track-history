@@ -193,6 +193,18 @@ final class AuthController {
         state = .signedIn(current)
     }
 
+    /// Heart rate's switch (NS-63), live only: off deletes what is stored, and
+    /// that is not a thing to replay later.
+    func setHeartRate(on: Bool) async throws {
+        try await api.setHeartRate(on: on)
+        guard var current = me else { return }
+        current.user.heartRate = on
+        state = .signedIn(current)
+        // The stored copy of the account follows, so a start with no signal finds
+        // the switch as it was left. The answer isn't used: it may be that copy.
+        _ = try? await api.me()
+    }
+
     let api: APIClient
     let server: ServerSettings
     /// The AI Coach's provider keys, in this device's Keychain (#320).
@@ -367,6 +379,7 @@ final class AuthController {
         // unsent writes — nor their lap videos waiting to upload.
         await api.clearOffline()
         AppServices.clips.clear()
+        AppServices.heart.clear()
         youtubeUploads = [:]
         // …nor the AI Coach keys they pay for (#320).
         aiCoach.clear()
@@ -396,6 +409,7 @@ final class AuthController {
         // user's data under another's account.
         await api.clearOffline()
         AppServices.clips.clear()
+        AppServices.heart.clear()
         aiCoach.clear()
         state = .signedOut
         // Another server, another set of buttons — drop to its own last known

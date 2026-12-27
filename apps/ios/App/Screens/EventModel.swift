@@ -29,6 +29,9 @@ final class EventModel {
     /// pressure loop. Read only when the notebook is shown, and its failure is
     /// swallowed — a sheet reads fine without part names.
     private(set) var garage: [GarageVehicle]?
+    /// The driver's heart rate by lap id (NS-63). Read apart from the event and
+    /// never cached: empty offline, and wherever it isn't shown.
+    private(set) var heart: [Int: EventHeartRate.Lap] = [:]
 
     init(api: APIClient, eventId: Int) {
         self.api = api
@@ -73,6 +76,16 @@ final class EventModel {
         }
     }
 
+    /// Its failure is swallowed: a page without heart rate is the page as it was.
+    func loadHeartRate(shows: Bool) async {
+        guard shows else {
+            heart = [:]
+            return
+        }
+        guard !OfflineStore.isTemp(eventId), let fresh = try? await api.eventHeartRate(eventId: eventId) else { return }
+        heart = HeartRate.heartByLap(fresh.laps)
+    }
+
     // MARK: - Sessions and laps
 
     /// Add a session, with any lap times typed into the same form.
@@ -113,7 +126,10 @@ final class EventModel {
 
     @discardableResult
     func deleteSession(id: Int) async -> Bool {
-        await write { try await api.deleteSession(id: id) }
+        let deleted = await write { try await api.deleteSession(id: id) }
+        // Nothing to look for heart rate for any more (NS-63).
+        if deleted { AppServices.heart.sessionDeleted(id: id) }
+        return deleted
     }
 
     /// Append lap times to a session. Lap numbers continue from the last stored one,

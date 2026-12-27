@@ -81,6 +81,7 @@ struct ReviewScreen: View {
                 model.entitlement = auth.entitlement
                 model.clipStorage = auth.me?.user.clips
                 model.clipUploader = isRecording ? nil : AppServices.clips
+                model.heart = isRecording ? AppServices.heart : nil
                 self.model = model
                 await model.load()
             }
@@ -118,6 +119,7 @@ struct ReviewScreen: View {
         guard let router else { return }
         router.stagedSessions = model.stagedDrafts()
         model.stageClips()
+        model.stageHeartRate()
         newEventSpan = NewEventDates.span(model.stagedDates())
         creatingEvent = true
     }
@@ -733,6 +735,9 @@ final class ReviewModel {
     /// Where a saved import's best laps are cut and uploaded. Nil for a
     /// recording, which has no video.
     var clipUploader: ClipUploader?
+    /// Where a saved recording's clock goes, for heart rate (NS-63). Nil for an
+    /// import, whose clock isn't this phone's.
+    var heart: HeartRateController?
     /// *Save best-lap video*: on every time a review opens (NS-45 — the
     /// default the driver asked for always holds, so it is never remembered
     /// as off).
@@ -946,6 +951,21 @@ final class ReviewModel {
             let requests = clipRequests(for: item)
             guard !requests.isEmpty else { continue }
             clipUploader.stage(requests, for: sessionDraft(for: item, parsed))
+        }
+    }
+
+    /// The reviewed recording's laps on the clock, which is gone once the
+    /// recording is saved. Empty for an import.
+    private func heartWindows(_ parsed: ParsedTelemetry) -> [HeartRate.Window] {
+        HeartRateController.windows(parsed, startedAtMs: recorder?.recording?.startedAtMs)
+    }
+
+    /// *Save to a new event*: the clock waits with the draft, as a clip does.
+    func stageHeartRate() {
+        guard let heart else { return }
+        for item in items {
+            guard let parsed = item.parsed, !parsed.laps.isEmpty else { continue }
+            heart.stage(heartWindows(parsed), for: sessionDraft(for: item, parsed))
         }
     }
 
@@ -1517,6 +1537,9 @@ final class ReviewModel {
                 for request in clipRequests(for: item) {
                     clipUploader?.cutAndQueue(request, sessionId: sessionId)
                 }
+                // Heart rate is looked for behind the save too, and does nothing
+                // at all with its switch off (NS-63).
+                heart?.sessionSaved(id: sessionId, windows: heartWindows(parsed))
             } catch let error as APIError {
                 saveError = error.message
                 Haptics.warn()

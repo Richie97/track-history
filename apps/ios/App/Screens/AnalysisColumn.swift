@@ -20,6 +20,8 @@ struct AnalysisColumn: View {
     /// The event's coach comments (NS-52), for the ◆ marks on the map and
     /// the charts. nil draws none.
     var comments: CommentsModel? = nil
+    /// The driver's heart rate by lap id (NS-63), for the panel's chart.
+    var heart: [Int: EventHeartRate.Lap] = [:]
 
     @Environment(AuthController.self) private var auth
     /// Whose logbook: the student's in a coach's view (NS-38), which decides both
@@ -129,7 +131,8 @@ struct AnalysisColumn: View {
                     pro: owner.canViewChannels(viewer: auth.entitlement),
                     onHit: { hit = $0 },
                     onCursor: { dots = $0 },
-                    commentMarks: comments?.panelMarks(session) ?? []
+                    commentMarks: comments?.panelMarks(session) ?? [],
+                    heart: HeartRate.heartTraces(session.laps, channels, heart)
                 )
                     // Keyed by session: `lit` holds *channel-lap indexes*, which
                     // mean different laps in a different session, so carrying them

@@ -21,6 +21,7 @@ struct TrackEvolutionApp: App {
     @State private var store = AppServices.store
     @State private var clips = AppServices.clips
     @State private var push = AppServices.push
+    @State private var heart = AppServices.heart
     @Environment(\.scenePhase) private var scenePhase
     /// For one UIKit callback: a best-lap clip's background upload session
     /// waking the app to deliver its answers (NS-45).
@@ -58,6 +59,7 @@ struct TrackEvolutionApp: App {
                 .environment(store)
                 .environment(clips)
                 .environment(push)
+                .environment(heart)
                 // The account's unit system, as one environment *value*: the
                 // charts read it without an `AuthController`, which the
                 // `-channelGraphs` launch opens them without.
@@ -66,6 +68,11 @@ struct TrackEvolutionApp: App {
                 // A recording the app died on is offered back on next launch.
                 .task { recorder.recoverIfNeeded() }
                 .task { await auth.restore() }
+                // The account has loaded, or its switch has moved: whether to
+                // look for heart rate is known now (NS-63).
+                .onChange(of: heart.isOn) { _, _ in
+                    Task { await heart.becameActive() }
+                }
         }
         .onChange(of: scenePhase) { _, phase in
             // Back in the foreground: a purchase that met no network, or a legacy
@@ -81,6 +88,10 @@ struct TrackEvolutionApp: App {
                 Task {
                     await push.becameActive()
                     await auth.refreshAccount()
+                    // After the account, whose switch may have gone off on
+                    // another device: a watch or a ring that has synced since
+                    // is found now (NS-63), at most hourly.
+                    await heart.becameActive()
                 }
             }
         }

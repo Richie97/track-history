@@ -21,6 +21,7 @@ struct SettingsScreen: View {
     @Environment(AppRouter.self) private var router
     @Environment(StoreController.self) private var store
     @Environment(PushController.self) private var push
+    @Environment(HeartRateController.self) private var heart
     @Environment(\.openURL) private var openURL
 
     @State private var model: SettingsModel?
@@ -177,6 +178,11 @@ struct SettingsScreen: View {
 
             TESectionHeader("Lap videos")
             lapVideosCard
+
+            if HeartRateSettingsCard.isShown(available: heart.isAvailable, on: heart.isOn) {
+                TESectionHeader("Heart rate")
+                HeartRateSettingsCard()
+            }
 
             // Publishing lap videos to YouTube (NS-46) — invisible wherever
             // the server says the feature isn't available to this account.

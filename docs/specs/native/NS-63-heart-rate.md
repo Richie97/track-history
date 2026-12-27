@@ -1,6 +1,6 @@
 # NS-63 — Heart rate on your laps (opt-in)
 
-**Phase:** post-rewrite · **Platform:** Server + web (shows it) + iOS + Android (read it) · **Depends on:** the recorders (NS-17 / NS-18), the lap charts (NS-23 / NS-24), NS-32 (tier) · **Estimate:** three PRs (server + shared logic + web, then iOS, then Android), after a track test · **Issue:** not opened yet · **Status:** ticket 1 built (server, shared logic, web); tickets 2 and 3 not; **the track test, ticket 0, has not been run, and nothing here ships to drivers before it**
+**Phase:** post-rewrite · **Platform:** Server + web (shows it) + iOS + Android (read it) · **Depends on:** the recorders (NS-17 / NS-18), the lap charts (NS-23 / NS-24), NS-32 (tier) · **Estimate:** three PRs (server + shared logic + web, then iOS, then Android), after a track test · **Issue:** not opened yet · **Status:** ticket 1 built (server, shared logic, web); ticket 2 built (iOS), not yet seen on a phone; ticket 3 not; **the track test, ticket 0, has not been run, and nothing here ships to drivers before it**
 
 ## Goal
 
@@ -325,6 +325,38 @@ say, or say differently:
   of the three deletes. A browser test of this pull request found the copy.
 - The Kit's and `:core`'s ports, models and API calls came in this ticket, since
   the fixtures and goldens they are pinned by are shared. No screen uses them yet.
+
+## As built — ticket 2
+
+What the iPhone does that the sections above don't say, or say differently:
+
+- **Read as a series.** `HKQuantitySeriesSampleQueryDescriptor` with
+  `.includeSample`, since a reading without its sample has no source to keep
+  apart from another device's.
+- **What a source is called.** Apple names a watch after its owner ("Alex's
+  Apple Watch"), so an Apple source is stored as the kind of thing it is, *Apple
+  Watch*, and any other as the name of the app that wrote it. The owner's name
+  never leaves the phone.
+- **Not told apart: off and not answered yet.** An account that hasn't loaded, or
+  a phone that hasn't been asked, reads nothing *and deletes nothing*. Only an
+  account whose switch is off clears what waits. The 14 days run whatever the
+  switch says.
+- **A read that failed isn't an answer.** A locked phone can't be read; the entry
+  isn't stamped, so the next opening asks again rather than in an hour.
+- **Refused for good** (400, 404, 409, 413) drops the entry. No connection, a 401
+  or a 5xx keeps it.
+- *Save to a new event* hands the laps' clock over with the draft: it waits until
+  the New Event form has posted the session.
+- **Apple's sheet comes before the account's switch.** A phone that can't show it
+  leaves the switch as it was, and the page stays open and says why.
+- The empty state has two wordings: for the first hour, that the watch may still be
+  syncing; after it, the two things a driver can check.
+- **Both** purpose strings are in Info.plist. The app writes nothing to Health,
+  but App Store Connect has refused binaries that link HealthKit without the
+  update one.
+- **Left for the release**, not this pull request: the recorder's page on the docs
+  site and `llms.txt`. That site deploys on merge, and it should not describe a
+  setting no released app has.
 
 ## Docs owed (in the same PRs)
 

@@ -23,5 +23,12 @@
 	     capability must be on the app.trackevolution App ID. -->
 	<key>aps-environment</key>
 	<string>$(APS_ENVIRONMENT)</string>
+	<!-- Heart rate on laps (NS-63), read from Apple Health and only once the
+	     driver turns it on. The HealthKit capability must be on the
+	     app.trackevolution App ID, or every signed build fails for want of a
+	     profile that carries this key. No clinical records, so no
+	     com.apple.developer.healthkit.access; no background delivery either. -->
+	<key>com.apple.developer.healthkit</key>
+	<true/>
 </dict>
 </plist>

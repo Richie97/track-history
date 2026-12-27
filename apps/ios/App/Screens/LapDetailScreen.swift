@@ -81,6 +81,7 @@ struct LapDetailScreen: View {
                 }
             }
         }
+        .loadsHeartRate(model)
         .background(Color(.bgPage))
         .navigationTitle("Lap")
         .navigationBarTitleDisplayMode(.inline)
@@ -285,7 +286,8 @@ struct LapDetailScreen: View {
                         playhead: stage.playhead,
                         onSeek: { stage.seek(toGridA: $0) },
                         memory: stage.panelMemory,
-                        commentMarks: commentMarks(view)
+                        commentMarks: commentMarks(view),
+                        heart: HeartRate.heartTraces(staged.laps, staged.channels, model?.heart ?? [:])
                     )
                     if let entry = view.channels?.laps.first {
                         facts(CompareLaps.lapMetrics(entry))
@@ -488,6 +490,9 @@ struct LapDetailScreen: View {
             Text(Self.subtitle(view))
                 .teStyle(.sm)
                 .foregroundStyle(Color(.textMuted))
+            if let text = EventScreen.heartText(view.lap, model?.heart ?? [:]) {
+                HeartRateLine(text: text)
+            }
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("lapDetail")

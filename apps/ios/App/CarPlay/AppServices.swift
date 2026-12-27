@@ -34,4 +34,7 @@ enum AppServices {
     /// and where a tapped notification goes. One per process, because the
     /// notification centre and Messaging each take exactly one delegate.
     static let push = PushController(auth: auth)
+    /// Heart rate on laps (NS-63): the looking goes on after the screen that
+    /// saved the session has closed, so it is one object for the app.
+    static let heart = HeartRateController(auth: auth)
 }
