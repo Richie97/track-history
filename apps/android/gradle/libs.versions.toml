@@ -61,6 +61,9 @@ ksp = "2.3.2"
 # Replay scheduling. A CoroutineWorker with a CONNECTED constraint survives
 # process death, which a coroutine in a ViewModel does not.
 work = "2.10.0"
+# Health Connect (NS-63), for reading heart rate and nothing else. The first
+# stable line; 1.2 is still alpha. `:app` only.
+healthConnect = "1.1.0"
 # :app's JVM tests. Robolectric runs both Room against real SQLite and Compose
 # itself without an emulator — so CI proves the queue survives a restart (NS-22)
 # and the charts render their degenerate datasets (NS-24), on the same runner.
@@ -155,6 +158,7 @@ play-services-location = { module = "com.google.android.gms:play-services-locati
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+androidx-health-connect-client = { module = "androidx.health.connect:connect-client", version.ref = "healthConnect" }
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigation" }
 

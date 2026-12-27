@@ -35,6 +35,7 @@ import app.trackevolution.ui.LocalUnitSystem
 import app.trackevolution.auth.CustomTabs
 import app.trackevolution.core.api.ApiClient
 import app.trackevolution.core.api.LogbookOwner
+import app.trackevolution.heartrate.LocalHeartRate
 import app.trackevolution.core.model.Entitlement
 import app.trackevolution.BuildConfig
 import app.trackevolution.ai.AICoachAccess
@@ -293,7 +294,10 @@ fun AppNavHost(
             pageComposable<Route.Event> { entry ->
                 val route = entry.toRoute<Route.Event>()
                 OwnerScope(route.student, route.sample) { owner, api ->
-                val model = rememberScreenModel { scope, _ -> EventModel(scope, api, route.id) }
+                val heartRate = LocalHeartRate.current
+                val model = rememberScreenModel { scope, _ ->
+                    EventModel(scope, api, route.id, onSessionDeleted = heartRate::sessionDeleted)
+                }
                 // Coach comments (NS-52): their own model, keyed apart from the
                 // event's in this entry's store, with its drafts in the entry's
                 // saved state.

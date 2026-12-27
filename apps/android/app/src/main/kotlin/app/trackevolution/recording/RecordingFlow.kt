@@ -29,6 +29,7 @@ import app.trackevolution.core.telemetry.LapClips
 import app.trackevolution.core.telemetry.ParsedTelemetry
 import app.trackevolution.core.telemetry.Telemetry
 import app.trackevolution.core.telemetry.asTelemetry
+import app.trackevolution.heartrate.HeartRateSink
 import app.trackevolution.videoimport.ImportedClip
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -297,6 +298,11 @@ class RecordingFlow(
     private val scope: CoroutineScope,
     private val api: ApiClient,
     /**
+     * Where a recorded session's laps go, with their clock, once it is saved
+     * (NS-63), to be matched with heart rate. Null in a test that isn't about it.
+     */
+    private val heart: HeartRateSink? = null,
+    /**
      * Where best-lap clips go once their session is saved (NS-45) —
      * `ClipUploads`, which cuts and uploads them outside the save. Null in a
      * test that isn't about clips.
@@ -368,6 +374,12 @@ class RecordingFlow(
      * posts unchanged; dropped with the drafts if the form never posts them.
      */
     private var stagedClips: List<Pair<SessionDraft, List<PendingClip>>> = emptyList()
+
+    /**
+     * The laps' clock of a recording staged on the New Event form (NS-63), waiting
+     * for its session's id as [stagedClips] does.
+     */
+    private var stagedHeart: List<Pair<SessionDraft, List<HeartRate.Window>>> = emptyList()
 
     /**
      * A clip whose session hasn't been posted yet. [lapNum] is the lap's place
@@ -907,6 +919,7 @@ class RecordingFlow(
                     if (withClips) {
                         clipsFor(item, clipScope).forEach { clip -> enqueueClip(clip, sessionId = sessionId, eventId = eventId) }
                     }
+                    heart?.sessionSaved(sessionId, heartWindows(parsed))
                 }
                 // Only now is it safe to forget: the session exists server-side.
                 if (recording != null) Recorder.consumeFinished(context)
@@ -959,6 +972,13 @@ class RecordingFlow(
      * no clip matches nothing.
      */
     fun sessionsPosted(eventId: Int, posted: List<SessionDraft>, sessionIds: List<Int>) {
+        posted.zip(sessionIds).forEach { (draft, sessionId) ->
+            val clock = stagedHeart.firstOrNull { it.first === draft } ?: stagedHeart.firstOrNull { it.first == draft }
+            if (clock != null) {
+                stagedHeart = stagedHeart - clock
+                heart?.sessionSaved(sessionId, clock.second)
+            }
+        }
         if (stagedClips.isEmpty()) return
         for ((draft, sessionId) in posted.zip(sessionIds)) {
             val match = stagedClips.firstOrNull { it.first === draft } ?: stagedClips.firstOrNull { it.first == draft } ?: continue
@@ -986,6 +1006,9 @@ class RecordingFlow(
         if (!current.offersNewEvent || current.selectedCount == 0) return
         val drafts = draftsFor(current, units)
         if (clipOffer == LapClips.ClipOffer.ON && current.saveClips) holdClips(current, drafts, clipScope)
+        // A recording is one item, and so one draft.
+        val clock = current.items.firstOrNull { it.include && it.hasLaps }?.parsed?.let(::heartWindows).orEmpty()
+        if (clock.isNotEmpty()) stagedHeart = drafts.take(1).map { it to clock }
         handedToNewEvent = drafts
         stagedSpan = NewEventDates.span(current.items.filter { it.include && it.hasLaps }.map { it.parsed?.date })
         _staged.value = drafts
@@ -1002,6 +1025,7 @@ class RecordingFlow(
         if (!_state.value.awaitingNewEvent) return
         val delivered = posted.any { it in handedToNewEvent }
         handedToNewEvent = emptyList()
+        stagedHeart = emptyList()
         if (recording != null && !delivered) {
             _state.value = _state.value.copy(awaitingNewEvent = false)
             loadEvents()
@@ -1021,11 +1045,22 @@ class RecordingFlow(
         if (!_state.value.awaitingNewEvent) return
         // Staged again on the next Save to a new event, with the switch as it is then.
         stagedClips = stagedClips.filterNot { (draft, _) -> handedToNewEvent.any { it === draft } }
+        stagedHeart = emptyList()
         handedToNewEvent = emptyList()
         _staged.value = emptyList()
         stagedSpan = null
         _state.value = _state.value.copy(awaitingNewEvent = false)
         loadEvents()
+    }
+
+    /**
+     * The laps' clock windows, from a phone recording only: an import's clock
+     * isn't this phone's.
+     */
+    private fun heartWindows(parsed: ParsedTelemetry): List<HeartRate.Window> {
+        val startedAtMs = recording?.startedAtMs ?: return emptyList()
+        if (parsed.kind != ParsedTelemetry.Kind.LIVE) return emptyList()
+        return HeartRate.lapWindows(startedAtMs, parsed.laps.map { HeartRate.TimedLap(it.timeMs, it.startT, it.endT) })
     }
 
     /** One reviewed item as the body of `POST /events/:id/sessions`. */

@@ -40,13 +40,17 @@ import app.trackevolution.core.TraceSample
 import app.trackevolution.core.Units
 import app.trackevolution.core.api.ApiClient
 import app.trackevolution.core.api.LogbookOwner
+import app.trackevolution.core.heartrate.HeartTraces
 import app.trackevolution.core.model.Entitlement
 import app.trackevolution.core.model.EventDetail
+import app.trackevolution.core.model.EventHeartRate
 import app.trackevolution.core.model.Lap
 import app.trackevolution.core.model.Session
 import app.trackevolution.core.model.SessionChannels
 import app.trackevolution.core.model.UnitSystem
 import app.trackevolution.core.offline.OfflineStore
+import app.trackevolution.heartrate.HeartRateLine
+import app.trackevolution.heartrate.LoadsHeartRate
 import app.trackevolution.ui.LoadState
 import app.trackevolution.ui.LocalUnitSystem
 import app.trackevolution.ui.TEEmpty
@@ -238,6 +242,7 @@ fun LapDetailScreen(
     val units = LocalUnitSystem.current
 
     LaunchedEffect(Unit) { if (model.state == LoadState.Loading) model.load() }
+    LoadsHeartRate(model)
     LaunchedEffect(comments) { if (comments != null && comments.data == null) comments.load() }
 
     TELoadable(state = model.state, onRetry = model::load, modifier = modifier) {
@@ -279,6 +284,7 @@ fun LapDetailScreen(
                 studentName = studentName,
                 onOpenMap = onOpenMap,
                 onYouTubeUpload = onYouTubeUpload,
+                heart = model.heart,
             )
             return@TELoadable
         }
@@ -296,7 +302,7 @@ fun LapDetailScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(vertical = 12.dp),
         ) {
-            item("head") { LapHead(view) }
+            item("head") { LapHead(view, model.heart) }
 
             if (videoApi != null) {
                 // Above the trace (NS-45): the video is what a debrief opens on.
@@ -357,6 +363,9 @@ fun LapDetailScreen(
                         commentMarks = marks,
                         onParked = { parked = it },
                         parkRequest = parkRequest,
+                        heart = remember(view.lap, channels, model.heart) {
+                            HeartTraces.heartTraces(listOf(view.lap), channels, model.heart)
+                        },
                     )
                 }
                 item("facts") { Facts(CompareLaps.lapMetrics(entry), units) }
@@ -396,7 +405,7 @@ fun LapDetailScreen(
 }
 
 @Composable
-private fun LapHead(view: LapDetail) {
+private fun LapHead(view: LapDetail, heart: Map<Int, EventHeartRate.Lap> = emptyMap()) {
     val colors = TrackTheme.colors
     val spoken = "${LapTime.fmtMs(view.lap.timeMs)}, ${view.subtitle}"
     Column(
@@ -405,6 +414,7 @@ private fun LapHead(view: LapDetail) {
     ) {
         Text(LapTime.fmtMs(view.lap.timeMs), style = TrackTheme.typography.h1, color = TrackTheme.colors.textStrong)
         Text(view.subtitle, style = TrackTheme.typography.sm, color = colors.textMuted)
+        HeartTraces.heartText(view.lap, heart)?.let { HeartRateLine(it) }
     }
 }
 
@@ -450,6 +460,8 @@ private fun StagedLap(
     studentName: String? = null,
     onOpenMap: (() -> Unit)? = null,
     onYouTubeUpload: (clipId: Int) -> Unit = {},
+    /** The driver's heart rate by lap id (NS-63). */
+    heart: Map<Int, EventHeartRate.Lap> = emptyMap(),
 ) {
     val colors = TrackTheme.colors
     val units = LocalUnitSystem.current
@@ -518,7 +530,7 @@ private fun StagedLap(
         stepper = stepper,
         notice = notice,
         header = {
-            item("head") { LapHead(view) }
+            item("head") { LapHead(view, heart) }
             if (view.canCompare || onShare != null) {
                 item("actions") { LapActions(onCompare.takeIf { view.canCompare }, onShare) }
             }
@@ -556,6 +568,7 @@ private fun StagedLap(
                 onSeek = holder::seekGrid,
                 onScrub = holder::scrubGrid,
                 commentMarks = marks,
+                heart = remember(view.lap, channels, heart) { HeartTraces.heartTraces(listOf(view.lap), channels, heart) },
             )
         }
         item("facts") { Facts(CompareLaps.lapMetrics(entry), units) }

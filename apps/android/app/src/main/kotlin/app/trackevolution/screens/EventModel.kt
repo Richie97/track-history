@@ -14,8 +14,10 @@ import app.trackevolution.core.Units
 import app.trackevolution.core.Sectors
 import app.trackevolution.core.api.ApiClient
 import app.trackevolution.core.api.ApiException
+import app.trackevolution.core.heartrate.HeartTraces
 import app.trackevolution.core.model.ChecklistItem
 import app.trackevolution.core.model.EventDetail
+import app.trackevolution.core.model.EventHeartRate
 import app.trackevolution.core.model.EventPatch
 import app.trackevolution.core.model.GarageVehicle
 import app.trackevolution.core.model.Patch
@@ -25,6 +27,8 @@ import app.trackevolution.core.model.UnitSystem
 import app.trackevolution.core.model.SessionPatch
 import app.trackevolution.core.model.SetupSheet
 import app.trackevolution.core.model.Track
+import app.trackevolution.core.offline.OfflineStore
+import app.trackevolution.heartrate.heartRateFailure
 import app.trackevolution.ui.LoadState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -48,6 +52,8 @@ class EventModel(
     private val scope: CoroutineScope,
     private val api: ApiClient,
     eventId: Int,
+    /** A session of this event was deleted: nothing to look for heart rate for any more (NS-63). */
+    private val onSessionDeleted: (Int) -> Unit = {},
 ) {
     /**
      * Mutable: an event created offline carries a temp id, and when the queue
@@ -80,6 +86,27 @@ class EventModel(
      */
     var garage by mutableStateOf<List<GarageVehicle>?>(null)
         private set
+
+    /**
+     * The driver's heart rate by lap id (NS-63). Read apart from the event and
+     * never cached: empty offline, and wherever it isn't shown.
+     */
+    var heart by mutableStateOf<Map<Int, EventHeartRate.Lap>>(emptyMap())
+        private set
+
+    /** Its failure is swallowed: a page without heart rate is the page as it was. */
+    suspend fun loadHeartRate(shows: Boolean) {
+        if (!shows) {
+            heart = emptyMap()
+            return
+        }
+        if (OfflineStore.isTemp(eventId)) return
+        try {
+            heart = HeartTraces.heartByLap(api.eventHeartRate(eventId).laps)
+        } catch (_: ApiException) {
+            // What the page had, if anything, still stands.
+        }
+    }
 
     fun load() {
         scope.launch {
@@ -162,7 +189,25 @@ class EventModel(
         load()
     }
 
-    fun deleteSession(id: Int) = write { api.deleteSession(id) }
+    fun deleteSession(id: Int) = write {
+        api.deleteSession(id)
+        onSessionDeleted(id)
+    }
+
+    /**
+     * Deletes one session's heart rate through [delete], `HeartRateControl`'s,
+     * which also stops the phone looking for it again.
+     */
+    fun deleteHeartRate(sessionId: Int, delete: suspend (Int) -> Unit) {
+        scope.launch {
+            writeError = null
+            try {
+                delete(sessionId)
+            } catch (e: ApiException) {
+                writeError = heartRateFailure(e)
+            }
+        }
+    }
 
     fun appendLaps(sessionId: Int, laps: List<Int>) = write { api.appendLaps(sessionId, laps) }
 
@@ -257,7 +302,7 @@ data class SessionStat(
  * under the same labels as the web's and iOS's. It used to be one " · "-joined
  * sentence.
  */
-fun Session.statItems(units: UnitSystem): List<SessionStat> {
+fun Session.statItems(units: UnitSystem, heart: Map<Int, EventHeartRate.Lap> = emptyMap()): List<SessionStat> {
     val laps = lapTimesMs
     val items = mutableListOf<SessionStat>()
     LapStats.bestNAvg(laps, 3)?.let { items += SessionStat("best3", "Best 3 avg", LapTime.fmtMs(it)) }
@@ -278,6 +323,11 @@ fun Session.statItems(units: UnitSystem): List<SessionStat> {
         Balance.balanceTendency(ch)?.let { items += SessionStat("balance", "Balance", it.value, it.note) }
         // Where the car hit its limit (`Limits`, #188), as a short sentence.
         Limits.limitSummary(ch)?.let { items += SessionStat("limits", "Limits", it, text = true) }
+    }
+    // Its average heart rate (NS-63) last: the figure a once-a-minute source is
+    // good for, with where it came from.
+    HeartTraces.heartStat(this.laps, heart)?.let {
+        items += SessionStat("heart", "Heart rate", "${it.avg} avg", it.source)
     }
     return items
 }

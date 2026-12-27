@@ -56,11 +56,17 @@ import app.trackevolution.core.LapTime
 import app.trackevolution.core.Limits
 import app.trackevolution.core.SessionConditions
 import app.trackevolution.core.Units
+import app.trackevolution.core.heartrate.HeartTraces
 import app.trackevolution.core.model.ChecklistItem
+import app.trackevolution.core.model.EventHeartRate
 import app.trackevolution.core.model.ItemShareKind
 import app.trackevolution.core.model.Lap
 import app.trackevolution.core.model.Session
 import app.trackevolution.core.model.SetupSheet
+import app.trackevolution.heartrate.HeartRateLine
+import app.trackevolution.heartrate.HeartRateNote
+import app.trackevolution.heartrate.LoadsHeartRate
+import app.trackevolution.heartrate.LocalHeartRate
 import app.trackevolution.core.TraceSample
 import app.trackevolution.ui.LoadState
 import app.trackevolution.ui.LocalLayoutMetrics
@@ -161,6 +167,8 @@ fun EventScreen(
     LaunchedEffect(comments?.data) { if (comments?.data != null) comments.markSeen() }
     var confirmDeleteEvent by remember { mutableStateOf(false) }
     var confirmDeleteSession by remember { mutableStateOf<Int?>(null) }
+    // The session whose heart rate is about to be deleted (NS-63).
+    var confirmDeleteHeartRate by remember { mutableStateOf<Int?>(null) }
     // Which item's share dialog is open (NS-48) — by id, saveable, so a
     // rotation reopens the same dialog (which re-asks, and gets the same link).
     var sharingEvent by rememberSaveable { mutableStateOf(false) }
@@ -181,6 +189,8 @@ fun EventScreen(
     // wrote to this event (a day's setup form, NS-61) it shows what was saved.
     // A refresh that fails over real content leaves the content.
     LaunchedEffect(Unit) { model.load() }
+    LoadsHeartRate(model)
+    val heartRate = LocalHeartRate.current
     // The notebook names its part references from the garage, and the loop
     // reads the car's target hot pressure there.
     LaunchedEffect(canUseSetups, readOnly) { if (canUseSetups && !readOnly) model.loadGarage() }
@@ -399,6 +409,8 @@ fun EventScreen(
                             onCompare = { onCompareLaps(session.id) },
                             onSave = { label, notes -> model.updateSession(session.id, label, notes) },
                             onShare = { sharingSession = session.id },
+                            heart = model.heart,
+                            onDeleteHeartRate = { confirmDeleteHeartRate = session.id },
                             readOnly = readOnly,
                             // The AI Coach's session debrief (#320): a session
                             // with laps that the server knows by id.
@@ -460,6 +472,7 @@ fun EventScreen(
                         onSubscribe = onSubscribe,
                         comments = comments,
                         onOpenMap = onOpenMap,
+                        heart = model.heart,
                     )
                 }
             }
@@ -491,6 +504,16 @@ fun EventScreen(
             confirm = "Delete",
             onConfirm = { confirmDeleteSession = null; model.deleteSession(id) },
             onDismiss = { confirmDeleteSession = null },
+        )
+    }
+
+    confirmDeleteHeartRate?.let { id ->
+        TEConfirmDialog(
+            text = "Delete this session's heart rate? Your phone won't add it again. The originals stay in " +
+                "Apple Health or Health Connect.",
+            confirm = "Delete heart rate",
+            onConfirm = { confirmDeleteHeartRate = null; model.deleteHeartRate(id, heartRate::delete) },
+            onDismiss = { confirmDeleteHeartRate = null },
         )
     }
 }
@@ -679,6 +702,9 @@ private fun SessionCard(
     /** The AI Coach's *Debrief this session* (#320); null offers none. */
     onDebrief: (() -> Unit)? = null,
     aiOffline: Boolean = false,
+    /** The driver's heart rate by lap id (NS-63). Empty wherever it isn't shown. */
+    heart: Map<Int, EventHeartRate.Lap> = emptyMap(),
+    onDeleteHeartRate: () -> Unit = {},
 ) {
     val colors = TrackTheme.colors
     var lapDraft by rememberSaveable(session.id) { mutableStateOf("") }
@@ -794,14 +820,23 @@ private fun SessionCard(
                 TextButton(onClick = { editing = false }) {
                     Text("Cancel", style = TrackTheme.typography.sm, color = colors.textMuted)
                 }
+                if (session.laps.any { it.id in heart }) {
+                    TextButton(
+                        onClick = onDeleteHeartRate,
+                        modifier = Modifier.testTag("deleteHeartRate-${session.id}"),
+                    ) {
+                        Text("Delete heart rate", style = TrackTheme.typography.sm, color = colors.danger)
+                    }
+                }
             }
         }
 
         SessionStatsStrip(
-            items = session.statItems(LocalUnitSystem.current),
+            items = session.statItems(LocalUnitSystem.current, heart),
             laps = session.lapTimesMs,
             modifier = Modifier.padding(top = 8.dp),
         )
+        HeartRateNote(session.id, Modifier.padding(top = 6.dp))
 
         session.notes?.takeIf { it.isNotBlank() }?.let {
             Text(
@@ -824,6 +859,7 @@ private fun SessionCard(
                 onOpen = { onOpenLap(lap.id) },
                 onDelete = if (readOnly) null else ({ onDeleteLap(lap.id) }),
                 comments = lapComments[lap.id],
+                heart = HeartTraces.heartText(lap, heart),
             )
         }
         val channels = session.channels
@@ -883,13 +919,16 @@ internal fun LapRow(
     onDelete: (() -> Unit)?,
     /** Its coach comments (NS-52): a 💬 seen, "2 comments, 1 unread" heard. */
     comments: Comments.Count? = null,
+    /** Its heart rate as worded (NS-63), "158 avg · 171 peak". */
+    heart: String? = null,
 ) {
     val colors = TrackTheme.colors
     val label = "Lap ${lap.lapNum} · ${LapTime.fmtMs(lap.timeMs)}" + if (isBest) " ★" else ""
     // A lap with a best-lap video (NS-45) says so: a ▶ seen, "has video" heard.
     val commentText = Comments.commentCountText(comments)
     val spoken = label + (if (lap.clip != null) ", has video" else "") +
-        if (commentText.isNotEmpty()) ", $commentText" else ""
+        (if (commentText.isNotEmpty()) ", $commentText" else "") +
+        if (heart != null) ", heart rate $heart" else ""
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -900,12 +939,16 @@ internal fun LapRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            label,
-            style = TrackTheme.typography.sm,
-            color = colors.textStrong,
-            modifier = Modifier.weight(1f).semantics { contentDescription = spoken },
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                label,
+                style = TrackTheme.typography.sm,
+                color = colors.textStrong,
+                modifier = Modifier.semantics { contentDescription = spoken },
+            )
+            // Already said with the lap, so only drawn here.
+            heart?.let { HeartRateLine(it, Modifier.clearAndSetSemantics { }) }
+        }
         if (commentText.isNotEmpty() && comments != null) {
             Text(
                 "💬 ${comments.count}",

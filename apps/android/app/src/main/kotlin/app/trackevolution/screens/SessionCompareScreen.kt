@@ -21,8 +21,10 @@ import app.trackevolution.core.TraceSample
 import app.trackevolution.core.VideoSync
 import app.trackevolution.core.api.ApiClient
 import app.trackevolution.core.api.LogbookOwner
+import app.trackevolution.core.heartrate.HeartTraces
 import app.trackevolution.core.model.Entitlement
 import app.trackevolution.core.model.Session
+import app.trackevolution.heartrate.LoadsHeartRate
 import app.trackevolution.ui.LoadState
 import app.trackevolution.ui.TEEmpty
 import app.trackevolution.ui.TELoadable
@@ -74,6 +76,7 @@ fun SessionCompareScreen(
     val colors = TrackTheme.colors
 
     LaunchedEffect(Unit) { if (model.state == LoadState.Loading) model.load() }
+    LoadsHeartRate(model)
     LaunchedEffect(comments) { if (comments != null && comments.data == null) comments.load() }
 
     TELoadable(state = model.state, onRetry = model::load, modifier = modifier) {
@@ -108,6 +111,9 @@ fun SessionCompareScreen(
         ItemShareHost(model.sharing, shareTarget.takeIf { sharing }, onDismiss = { sharing = false })
         val commentMarks = rememberSessionCommentMarks(comments, session)
         val pins = sessionCommentPins(comments, session)
+        val heart = remember(session.laps, channels, model.heart) {
+            HeartTraces.heartTraces(session.laps, channels, model.heart)
+        }
         val panel: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
             item("charts") {
                 LapChannelChart(
@@ -126,6 +132,7 @@ fun SessionCompareScreen(
                     onLitChange = { lit = it },
                     commentMarks = commentMarks,
                     mapPins = pins,
+                    heart = heart,
                 )
             }
         }

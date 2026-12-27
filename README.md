@@ -1856,7 +1856,7 @@ on the top bar's *Garage* link and the dashboard's next-event hero:
   every import since migration `0050`, and read back from the recording for
   older ones), and the driver lines the car's clock up against that day's heart
   rate before anything is stored. The server, the shared logic (`public/js/heart-rate.js`),
-  the web and the iPhone app are built; **no released app reads heart rate yet**
+  the web and both phone apps are built; **no released app reads heart rate yet**
   ([spec](docs/specs/native/NS-63-heart-rate.md)).
 - **Spend** — the vehicle page's *Spent* tile is the car's parts (every
   part ever fitted, retired ones included) plus what its past track days cost

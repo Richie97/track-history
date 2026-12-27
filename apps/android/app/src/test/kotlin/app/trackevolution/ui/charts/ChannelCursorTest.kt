@@ -3,12 +3,14 @@ package app.trackevolution.ui.charts
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTouchInput
 import app.trackevolution.core.ChannelGraphs
+import app.trackevolution.core.HeartRate
 import app.trackevolution.core.TraceSample
 import app.trackevolution.core.model.Lap
 import app.trackevolution.core.model.LapChannels
@@ -117,6 +119,29 @@ class ChannelCursorTest {
         compose.onNodeWithTag("channelCursorBar").assertDoesNotExist()
         compose.waitForIdle()
         assertEquals(null, reported)
+    }
+
+    // ---- heart rate (NS-63) --------------------------------------------------
+
+    @Test
+    fun `heart rate is drawn for the lit laps that have it, on the same cursor`() {
+        val heart = mapOf(0 to (0..7).map { HeartRate.Point(it * 5.0, 150 + it, it * 100.0) })
+        compose.setContent {
+            TrackTheme {
+                LapChannelChart(channels = channels, laps = laps, initialSelection = listOf(0, 1), heart = heart)
+            }
+        }
+        assertTrue(description("heartRateChart").contains("Lap 1, 150 to 157 beats per minute"))
+        // The chart says that the numbers trail the driving.
+        compose.onNodeWithText("Heart rate lags effort", substring = true).assertExists()
+
+        compose.onNodeWithTag("channelChart:throttle").performTouchInput { click(center) }
+        val said = description("heartRateChart")
+        assertTrue(said, said.contains("Marked at") && said.contains("lap 1 15") && !said.contains("lap 2"))
+
+        // Neither lit lap has any: no empty chart.
+        compose.onNodeWithContentDescription("Lap 1 · 2:01.9, shown").performClick()
+        compose.onNodeWithTag("heartRateChart").assertDoesNotExist()
     }
 
     @Test

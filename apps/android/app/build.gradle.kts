@@ -246,6 +246,10 @@ dependencies {
     implementation(libs.play.services.maps)
     implementation(libs.maps.compose)
 
+    // Heart rate on laps (NS-63): Health Connect, read by heartrate/HealthConnect.kt
+    // alone, and only once the driver has turned it on.
+    implementation(libs.androidx.health.connect.client)
+
     // Google Analytics for Firebase: screen views by route shape, nothing else
     // (analytics/AppAnalytics.kt). The manifest switches off advertising ids,
     // ad signals and automatic screen reporting.

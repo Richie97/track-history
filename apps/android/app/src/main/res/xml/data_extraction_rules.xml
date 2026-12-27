@@ -12,7 +12,8 @@
     manifest, NS-45 — see backup_rules.xml).
     `push.xml` (the notification choice, NS-54) is excluded from both too,
     and so is `ai_coach.xml` (the AI Coach's provider keys, #320 — see
-    backup_rules.xml).
+    backup_rules.xml), and `heart-rate/` (the laps' clock while heart rate is
+    looked for, NS-63 — see backup_rules.xml).
 -->
 <data-extraction-rules>
     <cloud-backup>
@@ -20,6 +21,7 @@
         <exclude domain="sharedpref" path="coaching.xml" />
         <exclude domain="sharedpref" path="push.xml" />
         <exclude domain="file" path="clips/" />
+        <exclude domain="file" path="heart-rate/" />
         <exclude domain="sharedpref" path="ai_coach.xml" />
     </cloud-backup>
     <device-transfer>
@@ -27,6 +29,7 @@
         <exclude domain="sharedpref" path="coaching.xml" />
         <exclude domain="sharedpref" path="push.xml" />
         <exclude domain="file" path="clips/" />
+        <exclude domain="file" path="heart-rate/" />
         <exclude domain="sharedpref" path="ai_coach.xml" />
     </device-transfer>
 </data-extraction-rules>

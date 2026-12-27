@@ -57,6 +57,9 @@ import app.trackevolution.ui.TEEmpty
 import app.trackevolution.ui.TEErrorBanner
 import app.trackevolution.ui.TEField
 import app.trackevolution.ui.TELoadable
+import app.trackevolution.heartrate.HeartRateSettingsCard
+import app.trackevolution.heartrate.LocalHeartRate
+import app.trackevolution.heartrate.showsHeartRateSettings
 import app.trackevolution.youtube.LocalYouTube
 import app.trackevolution.ui.TESectionHeader
 import app.trackevolution.ui.theme.ThemeChoice
@@ -118,6 +121,9 @@ fun SettingsScreen(
 
     val youtubeAccount by LocalYouTube.current.account.collectAsState()
     val youtubeAvailable = youtubeAccount?.available == true
+
+    val heartRate by LocalHeartRate.current.state.collectAsState()
+    val showsHeartRate = showsHeartRateSettings(heartRate)
 
     LaunchedEffect(Unit) { if (model.state == LoadState.Loading) model.load() }
 
@@ -181,6 +187,12 @@ fun SettingsScreen(
 
             item("lap-videos-header") { TESectionHeader("Lap videos") }
             item("lap-videos") { LapVideosCard(LapClips.clipStorageLine(model.user?.clips)) }
+            // Heart rate on laps (NS-63): the one place it is ever mentioned
+            // before a driver turns it on.
+            if (showsHeartRate) {
+                item("heart-rate-header") { TESectionHeader("Heart rate") }
+                item("heart-rate") { HeartRateSettingsCard(onOpenLink) }
+            }
             // Beside the cellular switch: both are this phone's, not the account's.
             // Settings → YouTube (NS-46): only while the feature is on for this
             // account, header and all.

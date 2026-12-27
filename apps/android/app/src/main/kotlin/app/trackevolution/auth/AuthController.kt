@@ -272,6 +272,15 @@ class AuthController(
     }
 
     /**
+     * Heart rate's switch was changed (NS-63, `HeartRateController`, which has
+     * already told the server): the account every screen reads follows it.
+     */
+    fun heartRateIs(on: Boolean) {
+        val current = _state.value as? AuthState.SignedIn ?: return
+        _state.value = current.copy(user = current.user.copy(heartRate = on))
+    }
+
+    /**
      * A billing write answered with a fresh entitlement (a purchase, a restore,
      * the legacy claim). Kept on the auth state so the gates, Settings and the
      * paywall all read one value — the same reason the checklist template
