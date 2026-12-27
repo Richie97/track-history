@@ -148,7 +148,7 @@ final class HeartRateController {
     // MARK: - A recorded session is saved
 
     /// The laps' clock windows, from a phone recording only: an import's clock
-    /// isn't this phone's.
+    /// isn't this phone's, so its come from `HeartRateImportModel`.
     static func windows(_ parsed: ParsedTelemetry, startedAtMs: Double?) -> [HeartRate.Window] {
         guard parsed.kind == .live, let startedAtMs else { return [] }
         return HeartRate.lapWindows(
@@ -166,8 +166,9 @@ final class HeartRateController {
     /// A review that hands its session to the New Event form: the windows wait
     /// with the draft until the form has posted it.
     func stage(_ windows: [HeartRate.Window], for draft: SessionDraft) {
-        guard permission == .on, !windows.isEmpty else { return }
-        staged[draft] = windows
+        guard permission == .on else { return }
+        // Staged again with none is a driver who went back and turned it off.
+        staged[draft] = windows.isEmpty ? nil : windows
     }
 
     func sessionPosted(_ draft: SessionDraft, id: Int) {

@@ -103,10 +103,14 @@ final class HeartRatePastModel {
         return "Moved \(size) \(minutes > 0 ? "later" : "earlier")"
     }
 
+    static func moved(_ shift: Int, by minutes: Int) -> Int {
+        let limit = MAX_SHIFT_H * 60
+        return min(limit, max(-limit, shift + minutes))
+    }
+
     /// Within half a day either way.
     func move(_ eventId: Int, by minutes: Int) {
-        let limit = Self.MAX_SHIFT_H * 60
-        shift[eventId] = min(limit, max(-limit, (shift[eventId] ?? 0) + minutes))
+        shift[eventId] = Self.moved(shift[eventId] ?? 0, by: minutes)
         results[eventId] = nil
     }
 
@@ -123,9 +127,11 @@ final class HeartRatePastModel {
             return
         }
         do {
-            found[event.id] = .read(try await heart.pastHeartRate(from: span.lowerBound - margin, to: span.upperBound + margin))
+            let readout = try await heart.pastHeartRate(from: span.lowerBound - margin, to: span.upperBound + margin)
+            // Left halfway: what came isn't all of it, so the next visit asks again.
+            found[event.id] = Task.isCancelled ? nil : .read(readout)
         } catch {
-            found[event.id] = .failed(error.localizedDescription)
+            found[event.id] = Task.isCancelled ? nil : .failed(error.localizedDescription)
         }
     }
 

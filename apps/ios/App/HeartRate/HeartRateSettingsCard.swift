@@ -181,7 +181,7 @@ struct HeartRatePage: View {
                     .foregroundStyle(Color(.textBody))
                 TECard {
                     VStack(alignment: .leading, spacing: 16) {
-                        fact("What the app reads", "Your heart rate from Apple Health, for the time your laps took. If you use Sync rates for past sessions, also the hours around them, so you can check the car's clock. Nothing else is read, and nothing is written there.")
+                        fact("What the app reads", "Your heart rate from Apple Health, for the time your laps took. For a recording you import, and for past sessions in Sync rates, also the hours around it, so you can check the car's clock. Nothing else is read, and nothing is written there.")
                         fact("Where it's stored", "With your Track Evolution account, so you can see it on the web too. For laps you record, the time of day stays on this phone.")
                         fact("Who sees it", "Only you. Never a coach, a shared page, a leaderboard or an AI assistant.")
                         fact("Before you go out", "Start a workout on your watch, or an activity in your ring's app. Without one, most watches and rings read too rarely to say much about a lap.")

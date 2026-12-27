@@ -4546,6 +4546,13 @@ console.log("wrote contracts/logic/lap-axis.json");
       laps: list,
       expected: HR.lapStarts(list),
     })),
+    // The date and time in a recording's file name; every name is made up.
+    clocks: [
+      "260502_091500_00001_.mp4", "recording-2026-06-06-09-53-45.vbo", "20260606_095345.mp4", "Lap 2026-06-06 09.53.45.mov",
+      "2026.06.06T09:53:45.csv", "GX010042.MP4", "", "260231_091500_00001_.mp4", "261302_091500_00001_.mp4",
+      "260502_251500_00001_.mp4", "260502_096000_00001_.mp4", "1260502_091500.mp4", "260502_0915001.mp4",
+      "copy 260502_091500.mp4", "2026-06-06.vbo", "2026-02-31_09-15-00.mp4", "2026-0606_095345.mp4",
+    ].map((name) => ({ name, expected: HR.recordingClock(name) })),
     pending: entries.map((c) => ({ ...c, state: HR.pendingState(c.entry, c.nowMs) })),
   };
   writeFileSync(path.join(OUT_DIR, "heart-rate.json"), JSON.stringify(heartRateFixture, null, 2) + "\n");

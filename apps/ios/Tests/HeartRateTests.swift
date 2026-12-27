@@ -144,6 +144,67 @@ final class HeartRateTests: XCTestCase {
         XCTAssertNil(ReviewModel.lapStarts(recorded))
     }
 
+    // MARK: - An import's review
+
+    private func minutes(_ from: Double, _ count: Int, bpm: Double = 150) -> HeartRateReadout {
+        .init(
+            samples: (0..<count).map { .init(startMs: from + Double($0) * 5000, endMs: from + Double($0) * 5000, bpm: bpm, source: "w") },
+            names: ["w": "Apple Watch"]
+        )
+    }
+
+    func testAnImportGetsHeartRateWhereItsFileSaysItWas() throws {
+        let model = HeartRateImportModel(zone: TimeZone(identifier: "UTC")!)
+        let session = past(1)
+        let day = try XCTUnwrap(model.days([session]).first)
+        XCTAssertEqual(day.id, "2026-05-02")
+        let start = day.startMs + (9 * 60 + 15) * 60_000
+        XCTAssertEqual(model.range(session)?.lowerBound, start)
+
+        // Nothing read yet, so nothing is promised to the save.
+        XCTAssertTrue(model.windows(1, of: [session]).isEmpty)
+        // Its lap began a minute in and took two.
+        let readout = minutes(start + 60_000, 24)
+        model.found[day.id] = .read(readout)
+        XCTAssertEqual(model.count(day, readout), 1)
+        XCTAssertEqual(model.windows(1, of: [session]).map(\.startMs), [start + 60_000])
+        XCTAssertTrue(model.windows(2, of: [session]).isEmpty)
+
+        model.isOn = false
+        XCTAssertTrue(model.windows(1, of: [session]).isEmpty)
+    }
+
+    func testMovingTheClockMovesWhatAnImportSaves() throws {
+        let model = HeartRateImportModel(zone: TimeZone(identifier: "UTC")!)
+        let session = past(1)
+        let day = try XCTUnwrap(model.days([session]).first)
+        // The watch says an hour after the file does.
+        let there = day.startMs + (10 * 60 + 16) * 60_000
+        let readout = minutes(there, 24)
+        model.found[day.id] = .read(readout)
+        XCTAssertEqual(model.count(day, readout), 0)
+        XCTAssertTrue(model.windows(1, of: [session]).isEmpty)
+        model.move(by: 60)
+        XCTAssertEqual(model.windows(1, of: [session]).map(\.startMs), [there])
+        // The day it was read for hasn't moved.
+        XCTAssertEqual(model.days([session]).map(\.id), [day.id])
+    }
+
+    func testABatchIsReadADayAtATime() {
+        let model = HeartRateImportModel(zone: TimeZone(identifier: "UTC")!)
+        var later = past(2)
+        later.recorded.date = "2026-05-03"
+        // A car that thinks it is 2019, on a one-day event.
+        var wrong = past(3)
+        wrong.recorded.date = "2019-01-01"
+        let days = model.days([later, past(1), wrong])
+        XCTAssertEqual(days.map(\.id), ["2026-05-02", "2026-05-03"])
+        XCTAssertEqual(days[0].sessions.map(\.id), [1, 3])
+        XCTAssertEqual(days.map(\.usesEventDate), [true, false])
+        XCTAssertEqual(HeartRateImportModel.foundText(2, of: 2), "Heart rate found for all 2 recordings.")
+        XCTAssertEqual(HeartRateImportModel.foundText(1, of: 2), "Heart rate found for 1 of 2 recordings.")
+    }
+
     // MARK: - The file
 
     private func folder() -> URL {

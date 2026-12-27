@@ -155,31 +155,11 @@ private struct HeartRatePastEventScreen: View {
                     // The heart rate stays where it is while the blocks move.
                     base: model.span(event, shifted: false), zone: model.zone
                 )
-                Text(HeartRatePastModel.shiftText(model.shift[eventId] ?? 0))
-                    .teStyle(.bodyStrong)
-                    .foregroundStyle(Color(.textStrong))
-                    .accessibilityIdentifier("heartRatePastShift")
-                stepper("Hours", 60)
-                stepper("Minutes", 1)
-                Text("Times are \(model.zone.localizedName(for: .generic, locale: .current) ?? model.zone.identifier). Averages hold up if the clock is still a minute out. Where on the lap your heart rate rose doesn't.")
-                    .teStyle(.xs)
-                    .foregroundStyle(Color(.textFaint))
-                    .fixedSize(horizontal: false, vertical: true)
+                HeartRateClockControl(shift: model.shift[eventId] ?? 0, zone: model.zone, disabled: model.isWorking) {
+                    model.move(eventId, by: $0)
+                }
             }
         }
-    }
-
-    private func stepper(_ name: String, _ minutes: Int) -> some View {
-        Stepper {
-            Text(name).teStyle(.sm).foregroundStyle(Color(.textBody))
-        } onIncrement: {
-            model.move(eventId, by: minutes)
-        } onDecrement: {
-            model.move(eventId, by: -minutes)
-        }
-        .disabled(model.isWorking)
-        .accessibilityValue(HeartRatePastModel.shiftText(model.shift[eventId] ?? 0))
-        .accessibilityIdentifier("heartRatePast\(name)")
     }
 
     // MARK: - The recordings
@@ -246,6 +226,42 @@ private struct HeartRatePastEventScreen: View {
     static func addTitle(_ sessions: [HeartRatePast.Session]) -> String {
         let verb = sessions.allSatisfy(\.hasHeartRate) ? "Replace" : "Add"
         return "\(verb) heart rate for \(HeartRatePastModel.count(sessions.count, "session"))"
+    }
+}
+
+/// Moves the recordings by hours and minutes, for a car's clock that was off.
+struct HeartRateClockControl: View {
+    let shift: Int
+    let zone: TimeZone
+    var disabled = false
+    let move: (Int) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(HeartRatePastModel.shiftText(shift))
+                .teStyle(.bodyStrong)
+                .foregroundStyle(Color(.textStrong))
+                .accessibilityIdentifier("heartRatePastShift")
+            stepper("Hours", 60)
+            stepper("Minutes", 1)
+            Text("Times are \(zone.localizedName(for: .generic, locale: .current) ?? zone.identifier). Averages hold up if the clock is still a minute out. Where on the lap your heart rate rose doesn't.")
+                .teStyle(.xs)
+                .foregroundStyle(Color(.textFaint))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func stepper(_ name: String, _ minutes: Int) -> some View {
+        Stepper {
+            Text(name).teStyle(.sm).foregroundStyle(Color(.textBody))
+        } onIncrement: {
+            move(minutes)
+        } onDecrement: {
+            move(-minutes)
+        }
+        .disabled(disabled)
+        .accessibilityValue(HeartRatePastModel.shiftText(shift))
+        .accessibilityIdentifier("heartRatePast\(name)")
     }
 }
 

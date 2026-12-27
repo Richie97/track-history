@@ -385,6 +385,17 @@ and time, and sends only their starts (`PUT /sessions/:id/lap-starts`). A record
 whose laps came from a start/finish line the driver picked can't be placed this
 way.
 
+**A video being imported now** needs no second visit (asked for by the owner,
+2026-12-27). On the iPhone, with heart rate on, the import's review has an *Add heart
+rate* card above *Save*: the same chart, a day at a time, and the same clock control,
+one for the batch. It is on when the review opens, since heart rate is, and what was
+found is there to see before saving. The laps' clock then goes the way a recorded
+session's does, so it works offline and with *Save to a new event*. A file with
+nothing found at its times is saved without: the driver hasn't seen that clock against
+anything, so nothing is looked for by it later, and the card points to *Sync rates*.
+The web and Android can't read Apple Health; a video imported there keeps its lap
+starts, so *Sync rates* on the iPhone needs only the clock checked.
+
 **The clock may be wrong.** It is the car's, set by hand, with no time zone. Nothing
 is stored until the driver has seen it:
 
@@ -405,10 +416,10 @@ is stored until the driver has seen it:
 so an event before that date says the app can't tell, not that there is none. The
 sparse-data rules are the same: with no workout running, a watch may have nothing.
 
-**What is read and sent.** Opening an event reads heart rate for thirteen hours on each
+**What is read and sent.** Opening an event, or reviewing an import, reads heart rate for thirteen hours on each
 side of its recordings, so moving the clock needs no second read. It stays in memory.
 Only readings inside laps are sent, by the route a recorded session uses, when the
-driver taps *Add*; doing it again replaces them.
+driver taps *Add*, or saves the import; doing it again replaces them.
 
 | Route | |
 |---|---|

@@ -90,6 +90,8 @@ struct HeartRateTests {
             let got = HeartRate.lapStarts(c.laps.map { .init(timeMs: $0.timeMs, startT: $0.startT, endT: $0.endT) })
             #expect(got == c.expected)
         }
+        #expect(f.clocks.count >= 15)
+        for c in f.clocks { #expect(HeartRatePast.clock(c.name) == c.expected, Comment(rawValue: c.name)) }
         for c in f.pending {
             let got = HeartRate.pendingState(savedAtMs: c.entry.savedAtMs, lookedAtMs: c.entry.lookedAtMs, nowMs: c.nowMs)
             #expect(got == c.state, Comment(rawValue: c.name))
@@ -103,6 +105,7 @@ struct HeartRateTests {
         }
         struct Lap: Decodable { var timeMs: Int; var startT, endT: Double? }
         struct Windows: Decodable { var startedAtMs: Double; var laps: [Lap]; var expected: [HeartRate.Window] }
+        struct Clock: Decodable { var name: String; var expected: HeartRatePast.Session.Recorded? }
         struct Session: Decodable {
             var name: String
             var samples: [HeartRate.Sample]
@@ -135,6 +138,7 @@ struct HeartRateTests {
         var sessionAverages: [Average]
         var series: Series
         var starts: [Starts]
+        var clocks: [Clock]
         var pending: [Pending]
     }
 }

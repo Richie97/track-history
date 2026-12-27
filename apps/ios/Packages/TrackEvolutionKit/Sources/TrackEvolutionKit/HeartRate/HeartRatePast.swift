@@ -111,6 +111,48 @@ public enum HeartRatePast {
         }
     }
 
+    // MARK: - The file name
+
+    /// The date and time in a recording's file name, as the recorder's own clock had
+    /// them: `recordingClock` of `public/js/heart-rate.js`, for a file being imported
+    /// (for a saved session the server reads the name). Nil for a name with none.
+    public static func clock(_ name: String) -> Session.Recorded? {
+        let p: [String]
+        if let g = groups(FULL_DATE, name) {
+            p = [g[1], g[3], g[4], g[5], g[7], g[8]]
+        } else if let g = groups(SHORT_DATE, name) {
+            p = ["20" + g[1], g[2], g[3], g[4], g[5], g[6]]
+        } else {
+            return nil
+        }
+        let n = p.compactMap { Int($0) }
+        guard n.count == 6, n[3] <= 23, n[4] <= 59, n[5] <= 59 else { return nil }
+        // A real day of the calendar: a 31st of February rolls into March.
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        guard let date = calendar.date(from: DateComponents(year: n[0], month: n[1], day: n[2])) else { return nil }
+        let real = calendar.dateComponents([.month, .day], from: date)
+        guard real.month == n[1], real.day == n[2] else { return nil }
+        return .init(date: "\(p[0])-\(p[1])-\(p[2])", time: "\(p[3]):\(p[4]):\(p[5])")
+    }
+
+    /// A full year, with any or no separators: `recording-2026-06-06-09-53-45`.
+    private static let FULL_DATE =
+        "(?:^|[^0-9])(20[0-9][0-9])([-_.]?)([0-9][0-9])\\2([0-9][0-9])[-_. T]+([0-9][0-9])([-_.:]?)([0-9][0-9])\\6([0-9][0-9])(?![0-9])"
+    /// A Corvette's, at the front: `260502_091500_…`.
+    private static let SHORT_DATE =
+        "^([0-9][0-9])([0-9][0-9])([0-9][0-9])_([0-9][0-9])([0-9][0-9])([0-9][0-9])(?![0-9])"
+
+    /// The first match's groups, the whole match first.
+    private static func groups(_ pattern: String, _ text: String) -> [String]? {
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text))
+        else { return nil }
+        return (0..<match.numberOfRanges).map { i in
+            Range(match.range(at: i), in: text).map { String(text[$0]) } ?? ""
+        }
+    }
+
     // MARK: - When a recording began
 
     /// How far outside its event a file's date may be and still be believed: an
