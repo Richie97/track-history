@@ -368,7 +368,7 @@ describe("past sessions", () => {
     expect(await past(user)).toEqual([
       {
         id: sessionId, label: "PDR 09:15:00", event_id: eventId, track_name: "Heart Ring", start_date: "2026-05-01", days: 1,
-        file: FILE, recorded: { date: "2026-05-01", time: "09:15:00" }, has_heart_rate: false,
+        file: FILE, recorded: { date: "2026-05-01", time: "09:15:00" }, has_heart_rate: false, clock_shift_min: null,
         laps: LAPS.map((t, i) => ({ lap_num: i + 1, time_ms: t, start_ms: [60_000, 166_000, 270_500][i] })),
       },
     ]);
@@ -376,6 +376,24 @@ describe("past sessions", () => {
     await user.api("PUT", `/sessions/${sessionId}/heart-rate`, bodyFor(LAPS));
     expect((await past(user))[0].has_heart_rate).toBe(true);
     expect((await apiClient()("GET", "/me/heart-rate/past")).status).toBe(401);
+  });
+
+  it("remember how far the driver moved the car's clock", async () => {
+    const user = await signedInUser();
+    const { eventId, sessionId } = await imported(user);
+    const put = (over: object) => user.api("PUT", `/sessions/${sessionId}/heart-rate`, { ...bodyFor(LAPS), ...over });
+    await switchOn(user);
+    expect((await put({ clock_shift_min: -63 })).status).toBe(200);
+    expect((await past(user))[0].clock_shift_min).toBe(-63);
+    // A send that doesn't say leaves it, and so does deleting the readings.
+    await put({});
+    await user.api("DELETE", `/sessions/${sessionId}/heart-rate`);
+    expect((await past(user))[0].clock_shift_min).toBe(-63);
+    await put({ clock_shift_min: 0 });
+    expect((await past(user))[0].clock_shift_min).toBe(0);
+    for (const bad of [1.5, "3", 721, -721, true]) expect((await put({ clock_shift_min: bad })).status, String(bad)).toBe(400);
+    expect(JSON.stringify((await user.api("GET", `/events/${eventId}`)).body)).not.toContain("clock_shift");
+    expect(JSON.stringify((await user.api("GET", "/export/logbook.json")).body)).toContain('"clock_shift_min":0');
   });
 
   it("keep starts only when there is one plausible start per lap", async () => {

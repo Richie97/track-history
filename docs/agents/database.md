@@ -58,7 +58,7 @@ Catalog rows are matched **by name** in every later migration (`0026`, `0040`, `
 
 `0049_heart_rate.sql` (NS-63 ticket 1) adds `users.heart_rate_on_at` (ms, NULL = off: the driver's consent, and what the server checks before it stores a reading) and `lap_heart_rate` — one row per lap, `lap_id` the key and `ON DELETE CASCADE`, so readings go with their lap, session, event or account. `avg_bpm` / `max_bpm` are derived by the server from `readings`, never taken from the client. Insert and delete triggers bump the session's and event's `updated_at`, as `laps` does. **It is a table of its own on purpose**: anything in `sessions.channels` reaches coaches, share links, the leaderboard lap and the MCP tools.
 
-`0050_lap_starts.sql` (NS-63 ticket 4) adds `laps.start_ms`: ms from the start of an imported recording to the lap's start, NULL when it isn't known (typed in, recorded with the phone, sent by a device, or imported before it was kept). With the time in the file's name it dates a lap to the second, so it is read only by `GET /me/heart-rate/past` and the owner's export.
+`0050_lap_starts.sql` (NS-63 ticket 4) adds `sessions.clock_shift_min` (minutes the driver moved an imported recording's clock by to line it up with their heart rate, NULL until they have) and `laps.start_ms`: ms from the start of an imported recording to the lap's start, NULL when it isn't known (typed in, recorded with the phone, sent by a device, or imported before it was kept). With the time in the file's name it dates a lap to the second, so it is read only by `GET /me/heart-rate/past` and the owner's export.
 
 `0034_stripe.sql` (NS-49)
 

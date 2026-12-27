@@ -402,6 +402,11 @@ is stored until the driver has seen it:
 - An event's recordings are drawn as blocks over that day's heart rate. They should
   sit on its raised parts. If they don't, the driver moves them, by hours and by
   minutes, up to twelve hours either way, and the averages follow.
+- How far it was moved is kept with the session (`sessions.clock_shift_min`, sent with
+  the readings), so opening the event again, or importing another recording onto it,
+  starts from there. Without that a second look would put the uncorrected readings
+  back. Sessions that have heart rate are left alone by *Add* unless the clock is
+  moved or there is nothing else to add.
 - Times are read in the phone's zone by its rules on that day. Another zone is a
   move of an hour or more.
 - A file dated more than two days outside its event is a car with the wrong date:

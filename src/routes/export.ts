@@ -177,7 +177,7 @@ async function writeLogbook(db: D1Database, userId: number, telemetry: boolean, 
     db.prepare("SELECT id, created_at FROM events WHERE user_id = ?").bind(userId),
     db
       .prepare(
-        `SELECT s.id, s.event_id, s.label, s.notes, s.sort, s.trace, s.trace_geo, s.ambient_c, s.elevation_m, s.odometer_km,
+        `SELECT s.id, s.event_id, s.label, s.notes, s.sort, s.trace, s.trace_geo, s.ambient_c, s.elevation_m, s.odometer_km, s.clock_shift_min,
                 (s.channels IS NOT NULL) AS has_channels
          FROM sessions s JOIN events e ON e.id = s.event_id
          WHERE e.user_id = ? ORDER BY e.start_date, e.id, s.sort, s.id`

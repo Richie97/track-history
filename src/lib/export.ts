@@ -39,6 +39,7 @@ export const UNITS_LEGEND = {
   channels:
     "per-lap traces on a driven-distance grid every dStepM metres: speed km/h, rpm, latG/longG in g, throttle/brake %, steering degrees, yaw °/s",
   start_ms: "milliseconds from the start of the imported recording to the lap's start; null when it isn't known",
+  clock_shift_min: "minutes the driver moved an imported recording's clock by to line it up with their heart rate; null when they never have",
   heart_rate: "beats per minute (a lap's avg, max and readings: [seconds into the lap, bpm]); null when none is stored",
   dates: "ISO yyyy-mm-dd; *_at timestamps are milliseconds since the epoch",
 } as const;

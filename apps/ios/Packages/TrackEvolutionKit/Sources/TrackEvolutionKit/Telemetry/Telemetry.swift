@@ -42,6 +42,19 @@ public enum Telemetry {
     public static func parseTelemetryFile(
         _ source: some TelemetryByteSource, name: String? = nil
     ) throws -> ParsedTelemetry {
+        var parsed = try parseByKind(source, name: name)
+        // A file that doesn't say inside when it was recorded may say so in its
+        // name. Without that, an import with no event picked dates its event today.
+        if parsed.date == nil, let clock = name.flatMap(HeartRatePast.clock) {
+            parsed.date = clock.date
+            parsed.time = parsed.time ?? clock.time
+        }
+        return parsed
+    }
+
+    private static func parseByKind(
+        _ source: some TelemetryByteSource, name: String?
+    ) throws -> ParsedTelemetry {
         if isVbo(name) {
             // A .vbo is a text log of a few MB, so it is read whole — `Blob.text()`.
             var vbo = try VBO.parseVboText(decodeText(try source.read(at: 0, count: source.size)), fileName: name)

@@ -198,6 +198,36 @@ public object HeartRate {
         return readings.map { Point(it.s, it.bpm, VideoSync.gridAtElapsed(t, it.s) * dStepM) }
     }
 
+    // ---- a recording's file name -------------------------------------------
+
+    /** The recorder's own clock as a file name has it, with no time zone. */
+    @Serializable
+    public data class RecordingClock(val date: String, val time: String)
+
+    /** A full year, with any or no separators: `recording-2026-06-06-09-53-45`. */
+    private val FULL_DATE = Regex(
+        "(?:^|[^0-9])(20[0-9][0-9])([-_.]?)([0-9][0-9])\\2([0-9][0-9])[-_. T]+" +
+            "([0-9][0-9])([-_.:]?)([0-9][0-9])\\6([0-9][0-9])(?![0-9])",
+    )
+
+    /** A Corvette's, at the front: `260502_091500_...`. */
+    private val SHORT_DATE =
+        Regex("^([0-9][0-9])([0-9][0-9])([0-9][0-9])_([0-9][0-9])([0-9][0-9])([0-9][0-9])(?![0-9])")
+
+    /** The date and time in a recording's file name, or null for a name with none. */
+    public fun recordingClock(name: String?): RecordingClock? {
+        val s = name ?: return null
+        val p = FULL_DATE.find(s)?.groupValues?.let { g -> listOf(g[1], g[3], g[4], g[5], g[7], g[8]) }
+            ?: SHORT_DATE.find(s)?.groupValues?.let { g -> listOf("20" + g[1]) + g.subList(2, 7) }
+            ?: return null
+        val (hour, minute, second) = p.subList(3, 6).map { it.toInt() }
+        if (hour > 23 || minute > 59 || second > 59) return null
+        // A real day of the calendar.
+        val date = "${p[0]}-${p[1]}-${p[2]}"
+        if (runCatching { java.time.LocalDate.parse(date) }.isFailure) return null
+        return RecordingClock(date, "${p[3]}:${p[4]}:${p[5]}")
+    }
+
     // ---- looking again -----------------------------------------------------
     // A watch or a ring can sync hours after the session, so the phone reads the
     // store again when the app is opened: at most hourly, for LOOK_DAYS.

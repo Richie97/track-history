@@ -987,7 +987,7 @@ final class ReviewModel {
         guard let heart else { return }
         for i in items.indices {
             guard let parsed = items[i].parsed, !parsed.laps.isEmpty else { continue }
-            heart.stage(heartWindows(i), for: sessionDraft(for: items[i], parsed))
+            heart.stage(heartWindows(i), clockShiftMin: heartImport?.shift, for: sessionDraft(for: items[i], parsed))
         }
     }
 
@@ -1494,7 +1494,7 @@ final class ReviewModel {
                     for request in clipRequests(for: item) {
                         clipUploader?.cutAndQueue(request, sessionId: sessionId)
                     }
-                    heart?.sessionSaved(id: sessionId, windows: heartWindows(i))
+                    heart?.sessionSaved(id: sessionId, windows: heartWindows(i), clockShiftMin: heartImport?.shift)
                     items[i].savedTo = eventId
                 }
                 groupErrors[g.key] = nil
@@ -1590,7 +1590,7 @@ final class ReviewModel {
                 }
                 // Heart rate is looked for behind the save too, and does nothing
                 // at all with its switch off (NS-63).
-                heart?.sessionSaved(id: sessionId, windows: heartWindows(i))
+                heart?.sessionSaved(id: sessionId, windows: heartWindows(i), clockShiftMin: heartImport?.shift)
             } catch let error as APIError {
                 saveError = error.message
                 Haptics.warn()

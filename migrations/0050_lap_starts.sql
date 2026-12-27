@@ -11,3 +11,8 @@
 -- what a phone needs to look for heart rate in a past session. It is read by
 -- GET /me/heart-rate/past and the driver's own export, and by nothing else.
 ALTER TABLE laps ADD COLUMN start_ms INTEGER;
+
+-- How far the driver moved the car's clock, in minutes, when they lined an
+-- imported session up with their heart rate. NULL until they have. It is what
+-- keeps a second look at the session from starting again at the wrong time.
+ALTER TABLE sessions ADD COLUMN clock_shift_min INTEGER;

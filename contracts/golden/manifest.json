@@ -115,7 +115,7 @@
       "method": "GET",
       "path": "/me/heart-rate/past",
       "status": 200,
-      "description": "Imported sessions whose recording's file name carries a date and time, for a phone to look for heart rate in. `recorded` is the recorder's own clock, with no zone; `start_ms` is where in the recording the lap began, null when it isn't known.",
+      "description": "Imported sessions whose recording's file name carries a date and time, for a phone to look for heart rate in. `recorded` is the recorder's own clock, with no zone; `start_ms` is where in the recording the lap began, null when it isn't known, and `clock_shift_min` how far the driver last moved that clock, null if never.",
       "source": "src/routes/heartRate.ts"
     },
     {

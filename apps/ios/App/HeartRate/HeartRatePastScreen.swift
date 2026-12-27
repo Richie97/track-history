@@ -42,7 +42,7 @@ struct HeartRatePastScreen: View {
                 Text("Choose an event to compare its recordings with your heart rate that day, then add it to the laps.")
                     .teStyle(.body)
                     .foregroundStyle(Color(.textBody))
-                if !model.unplaced.isEmpty { HeartRateRecordingsCard(model: model) }
+                HeartRateRecordingsCard(model: model, asks: !model.unplaced.isEmpty)
                 ForEach(events) { event in
                     NavigationLink(value: event.id) { row(event) }
                         .buttonStyle(.plain)
@@ -112,7 +112,7 @@ private struct HeartRatePastEventScreen: View {
                 .foregroundStyle(Color(.textBody))
         }
         switch model.found[eventId] {
-        case nil where model.span(event, shifted: false) == nil:
+        case nil where model.span(event) == nil:
             Text("The file names have a date this event can't have, and it ran more than one day, so nothing says which day each recording was.")
                 .teStyle(.sm)
                 .foregroundStyle(Color(.textBody))
@@ -131,7 +131,7 @@ private struct HeartRatePastEventScreen: View {
             clock(event, readout)
             sessions(event)
             add(event)
-            if event.sessions.contains(where: { !$0.isReady }) { HeartRateRecordingsCard(model: model) }
+            HeartRateRecordingsCard(model: model, asks: event.sessions.contains { !$0.isReady })
         }
     }
 
@@ -153,9 +153,9 @@ private struct HeartRatePastEventScreen: View {
                         model.startMs(s).map { $0...($0 + max(HeartRatePast.spanMs(s), 1)) }
                     },
                     // The heart rate stays where it is while the blocks move.
-                    base: model.span(event, shifted: false), zone: model.zone
+                    base: model.span(event), zone: model.zone
                 )
-                HeartRateClockControl(shift: model.shift[eventId] ?? 0, zone: model.zone, disabled: model.isWorking) {
+                HeartRateClockControl(shift: model.shift(eventId), zone: model.zone, disabled: model.isWorking) {
                     model.move(eventId, by: $0)
                 }
             }
@@ -269,37 +269,48 @@ struct HeartRateClockControl: View {
 /// file each lap began.
 private struct HeartRateRecordingsCard: View {
     let model: HeartRatePastModel
+    /// Whether anything on this page still needs one.
+    let asks: Bool
     @Environment(HeartRateController.self) private var heart
     @State private var showingFiles = false
     @State private var showingPhotos = false
 
     var body: some View {
-        TECard {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("\(HeartRatePastModel.count(model.unplaced.count, "session")) \(model.unplaced.count == 1 ? "needs its" : "need their") recording")
-                    .teStyle(.h3)
-                    .foregroundStyle(Color(.textStrong))
-                Text("These were imported before the app kept where in the video each lap began. Choose the videos again and it finds the laps in them. They're read on this phone and not uploaded.")
-                    .teStyle(.sm)
-                    .foregroundStyle(Color(.textMuted))
-                    .fixedSize(horizontal: false, vertical: true)
-                if let progress = model.progress {
-                    HStack(spacing: 10) {
-                        ProgressView()
-                        Text(progress).teStyle(.sm).foregroundStyle(Color(.textMuted))
+        // What came of the last pick outlives the need for one: with every lap
+        // found, the note is all that's left to say.
+        if asks || model.pickedNote != nil || model.pickError != nil {
+            TECard {
+                VStack(alignment: .leading, spacing: 12) {
+                    if asks { ask }
+                    if let note = model.pickedNote {
+                        Text(note)
+                            .teStyle(.sm)
+                            .foregroundStyle(Color(.textBody))
+                            .accessibilityIdentifier("heartRatePastPicked")
                     }
-                } else {
-                    filesButton
-                    photosButton
+                    if let error = model.pickError { TEErrorBanner(message: error) }
                 }
-                if let note = model.pickedNote {
-                    Text(note)
-                        .teStyle(.sm)
-                        .foregroundStyle(Color(.textBody))
-                        .accessibilityIdentifier("heartRatePastPicked")
-                }
-                if let error = model.pickError { TEErrorBanner(message: error) }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var ask: some View {
+        Text("\(HeartRatePastModel.count(model.unplaced.count, "session")) \(model.unplaced.count == 1 ? "needs its" : "need their") recording")
+            .teStyle(.h3)
+            .foregroundStyle(Color(.textStrong))
+        Text("These were imported before the app kept where in the video each lap began. Choose the videos again and it finds the laps in them. They're read on this phone and not uploaded.")
+            .teStyle(.sm)
+            .foregroundStyle(Color(.textMuted))
+            .fixedSize(horizontal: false, vertical: true)
+        if let progress = model.progress {
+            HStack(spacing: 10) {
+                ProgressView()
+                Text(progress).teStyle(.sm).foregroundStyle(Color(.textMuted))
+            }
+        } else {
+            filesButton
+            photosButton
         }
     }
 
@@ -362,11 +373,19 @@ struct HeartRateDayChart: View {
     /// A hole longer than this is a hole in the line.
     private static let BREAK_MS = 5 * 60_000.0
 
-    /// An hour each side of where the blocks were and where they are now.
+    /// Hours on each side of where the files put the recordings. Few sizes, so that
+    /// moving the clock moves the blocks and leaves the line where it is.
+    private static let MARGINS_H = [2.0, 4, 8, 13]
+
+    /// The narrowest that shows the blocks with half an hour to spare.
     static func domain(base: ClosedRange<Double>?, recordings: [ClosedRange<Double>]) -> ClosedRange<Double>? {
-        let all = recordings + [base].compactMap { $0 }
-        guard let low = all.map(\.lowerBound).min(), let high = all.map(\.upperBound).max() else { return nil }
-        return (low - HOUR)...(high + HOUR)
+        guard let low = recordings.map(\.lowerBound).min(), let high = recordings.map(\.upperBound).max() else { return base }
+        let base = base ?? low...high
+        for hours in MARGINS_H {
+            let out = (base.lowerBound - hours * HOUR)...(base.upperBound + hours * HOUR)
+            if out.lowerBound <= low - HOUR / 2, out.upperBound >= high + HOUR / 2 { return out }
+        }
+        return min(base.lowerBound, low - HOUR)...max(base.upperBound, high + HOUR)
     }
 
     var body: some View {

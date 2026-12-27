@@ -6,7 +6,7 @@ import { BPM_MAX, BPM_MIN, heartSummary } from "../../public/js/heart-rate.js";
 
 export type HeartReading = [seconds: number, bpm: number];
 export type LapHeartRate = { lap_num: number; time_ms: number; avg: number; max: number; readings: HeartReading[] };
-export type SessionHeartRate = { source: string; laps: LapHeartRate[]; again: boolean };
+export type SessionHeartRate = { source: string; laps: LapHeartRate[]; again: boolean; clockShiftMin: number | null };
 
 // The writing app's name, or a chosen one for a device named after its owner.
 export const HEART_SOURCE_MAX = 40;
@@ -14,6 +14,8 @@ export const HEART_SOURCE_MAX = 40;
 // anything a watch writes; the caps only keep a body from being unbounded.
 export const MAX_LAP_READINGS = 3600;
 export const MAX_HEART_LAPS = 500;
+// The phones let a recording's clock be moved half a day either way.
+export const MAX_CLOCK_SHIFT_MIN = 12 * 60;
 
 const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
 
@@ -24,6 +26,9 @@ export function parseHeartRate(body: unknown): { ok: true; value: SessionHeartRa
   const source = typeof o.source === "string" ? o.source.trim().slice(0, HEART_SOURCE_MAX).trim() : "";
   if (!source) return bad("source required");
   if (o.again !== undefined && typeof o.again !== "boolean") return bad("again must be true or false");
+  const shift = o.clock_shift_min ?? null;
+  if (shift !== null && !(isInt(shift) && Math.abs(shift) <= MAX_CLOCK_SHIFT_MIN))
+    return bad(`clock_shift_min must be a whole number of minutes, at most ${MAX_CLOCK_SHIFT_MIN} either way`);
   if (!Array.isArray(o.laps) || !o.laps.length) return bad("laps required");
   if (o.laps.length > MAX_HEART_LAPS) return bad(`at most ${MAX_HEART_LAPS} laps`);
   const laps: LapHeartRate[] = [];
@@ -48,7 +53,7 @@ export function parseHeartRate(body: unknown): { ok: true; value: SessionHeartRa
     const summary = heartSummary(readings, l.time_ms)!;
     laps.push({ lap_num: l.lap_num, time_ms: l.time_ms, avg: summary.avg, max: summary.max, readings });
   }
-  return { ok: true, value: { source, laps, again: o.again === true } };
+  return { ok: true, value: { source, laps, again: o.again === true, clockShiftMin: shift } };
 }
 
 export type LapStart = { lap_num: number; time_ms: number; start_ms: number };

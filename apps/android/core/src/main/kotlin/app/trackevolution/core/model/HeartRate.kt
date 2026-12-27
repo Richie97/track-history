@@ -111,6 +111,7 @@ public data class HeartRatePastSession(
     val file: String,
     val recorded: Recorded,
     @SerialName("has_heart_rate") val hasHeartRate: Boolean,
+    @SerialName("clock_shift_min") val clockShiftMin: Int? = null,
     val laps: List<Lap>,
 ) {
     /** The recorder's own clock as the file name has it, with no zone. */

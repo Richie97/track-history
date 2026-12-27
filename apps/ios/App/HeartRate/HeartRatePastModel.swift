@@ -28,8 +28,9 @@ final class HeartRatePastModel {
     private(set) var found: [Int: Found] = [:]
     /// Where the driver has limited how far back the app may read, that moment.
     private(set) var earliest: Date?
-    /// Minutes each event's recordings are moved by, for a car's clock that was off.
-    var shift: [Int: Int] = [:]
+    /// Minutes each event's recordings have been moved by on this visit, on top of
+    /// what was saved with them.
+    private(set) var moved: [Int: Int] = [:]
 
     private(set) var progress: String?
     private(set) var results: [Int: String] = [:]
@@ -48,16 +49,23 @@ final class HeartRatePastModel {
     static let MARGIN_H = 13.0
     static let MAX_SHIFT_H = 12
 
-    func load(_ heart: HeartRateController) async {
+    @discardableResult
+    func load(_ heart: HeartRateController) async -> Bool {
         do {
-            events = Self.group(try await heart.pastSessions())
+            show(try await heart.pastSessions())
             loadError = nil
+            return true
         } catch is CancellationError {
-            return
+            return false
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else { return false }
             loadError = (error as? APIError)?.message ?? error.localizedDescription
+            return false
         }
+    }
+
+    func show(_ sessions: [HeartRatePast.Session]) {
+        events = Self.group(sessions)
     }
 
     /// The server's order kept: newest event first.
@@ -77,15 +85,27 @@ final class HeartRatePastModel {
 
     // MARK: - The clock
 
+    /// Minutes an event's recordings are moved by, as its clock control says it.
+    func shift(_ eventId: Int) -> Int {
+        Self.limited(saved(eventId) + (moved[eventId] ?? 0))
+    }
+
+    private func saved(_ eventId: Int) -> Int { HeartRatePast.clockShift(event(eventId)?.sessions ?? []) ?? 0 }
+
+    /// One recording's: from where it was left if it has been lined up before, so
+    /// two that were lined up apart stay apart.
+    func shift(of session: HeartRatePast.Session) -> Int {
+        Self.limited((session.clockShiftMin ?? saved(session.eventId)) + (moved[session.eventId] ?? 0))
+    }
+
     func startMs(_ session: HeartRatePast.Session) -> Double? {
-        HeartRatePast.start(of: session, in: zone, shiftMinutes: shift[session.eventId] ?? 0)?.ms
+        HeartRatePast.start(of: session, in: zone, shiftMinutes: shift(of: session))?.ms
     }
 
     /// From the first recording to the end of the last, as the files have them.
-    func span(_ event: Event, shifted: Bool) -> ClosedRange<Double>? {
-        let moved = shifted ? shift[event.id] ?? 0 : 0
+    func span(_ event: Event) -> ClosedRange<Double>? {
         let ranges = event.sessions.compactMap { s in
-            HeartRatePast.start(of: s, in: zone, shiftMinutes: moved).map { ($0.ms, $0.ms + HeartRatePast.spanMs(s)) }
+            HeartRatePast.start(of: s, in: zone).map { ($0.ms, $0.ms + HeartRatePast.spanMs(s)) }
         }
         guard let low = ranges.map(\.0).min(), let high = ranges.map(\.1).max(), high > low else { return nil }
         return low...high
@@ -103,14 +123,14 @@ final class HeartRatePastModel {
         return "Moved \(size) \(minutes > 0 ? "later" : "earlier")"
     }
 
-    static func moved(_ shift: Int, by minutes: Int) -> Int {
+    /// Within half a day either way.
+    static func limited(_ shift: Int) -> Int {
         let limit = MAX_SHIFT_H * 60
-        return min(limit, max(-limit, shift + minutes))
+        return min(limit, max(-limit, shift))
     }
 
-    /// Within half a day either way.
     func move(_ eventId: Int, by minutes: Int) {
-        shift[eventId] = Self.moved(shift[eventId] ?? 0, by: minutes)
+        moved[eventId] = Self.limited(shift(eventId) + minutes) - saved(eventId)
         results[eventId] = nil
     }
 
@@ -118,7 +138,7 @@ final class HeartRatePastModel {
 
     func read(_ event: Event, _ heart: HeartRateController) async {
         if case .read = found[event.id] { return }
-        guard let span = span(event, shifted: false) else { return }
+        guard let span = span(event) else { return }
         found[event.id] = .reading
         let margin = Self.MARGIN_H * 3_600_000
         earliest = await heart.earliestReadable()
@@ -153,13 +173,17 @@ final class HeartRatePastModel {
         return start < earliest.timeIntervalSince1970 * 1000
     }
 
-    /// The sessions *Add* would send: placed laps, and readings inside them.
+    /// The sessions *Add* would send: placed laps, and readings inside them. With the
+    /// clock where it was left, the ones that have heart rate already are left alone
+    /// unless there is nothing else to do.
     func addable(_ event: Event) -> [HeartRatePast.Session] {
         guard let readout = readout(event.id) else { return [] }
-        return event.sessions.filter { s in
+        let all = event.sessions.filter { s in
             guard let start = startMs(s) else { return false }
             return HeartRate.pickSource(readout.samples, HeartRatePast.windows(s, startedAtMs: start)) != nil
         }
+        let new = all.filter { !$0.hasHeartRate }
+        return (moved[event.id] ?? 0) != 0 || new.isEmpty ? all : new
     }
 
     // MARK: - Adding
@@ -173,7 +197,7 @@ final class HeartRatePastModel {
         for session in addable(event) {
             guard let start = startMs(session) else { continue }
             do {
-                if try await heart.addPast(session, startedAtMs: start, from: readout) { added += 1 }
+                if try await heart.addPast(session, startedAtMs: start, clockShiftMin: shift(of: session), from: readout) { added += 1 }
             } catch {
                 // The rest would fail the same way: say what happened once.
                 problem = heartRateFailure(error)
@@ -182,7 +206,9 @@ final class HeartRatePastModel {
         }
         let done = added == 0 ? nil : "Heart rate is on the laps of \(Self.count(added, "session"))."
         results[event.id] = [done, problem].compactMap { $0 }.joined(separator: " ")
-        await load(heart)
+        // The sessions come back with the clock they were just given, so what was
+        // moved on this visit is in them now.
+        if await load(heart), added > 0 { moved[event.id] = nil }
     }
 
     static func count(_ n: Int, _ noun: String) -> String { "\(n) \(noun)\(n == 1 ? "" : "s")" }

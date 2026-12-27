@@ -24,6 +24,10 @@ final class HeartRateImportModel {
     var isOn = true
     /// Minutes the recordings are moved by. One for the batch: one car, one clock.
     private(set) var shift = 0
+    /// The driver has moved it here, so nothing else does.
+    private var touched = false
+    /// The event whose other recordings were last asked about.
+    private var asked = 0
     /// What Apple Health answered, by day.
     var found: [String: HeartRatePastModel.Found] = [:]
 
@@ -34,7 +38,17 @@ final class HeartRateImportModel {
     }
 
     func move(by minutes: Int) {
-        shift = HeartRatePastModel.moved(shift, by: minutes)
+        touched = true
+        shift = HeartRatePastModel.limited(shift + minutes)
+    }
+
+    /// The same car's clock was lined up for this event before: start from there.
+    func remember(eventId: Int, _ clockShift: @MainActor (Int) async -> Int?) async {
+        guard eventId != asked, !touched else { return }
+        asked = eventId
+        let saved = eventId == 0 ? nil : await clockShift(eventId)
+        guard eventId == asked, !touched else { return }
+        shift = saved ?? 0
     }
 
     /// The recordings by day, in order. One whose day can't be told is in none.
@@ -128,6 +142,7 @@ struct HeartRateImportCard: View {
     let disabled: Bool
 
     private struct Key: Hashable {
+        var eventId: Int
         var days: [String]
         var isOn: Bool
     }
@@ -163,9 +178,13 @@ struct HeartRateImportCard: View {
                 }
             }
             // Not a `.task(id:)`: a day more would cancel the read of the others.
-            .onChange(of: Key(days: days.map(\.id), isOn: model.isOn), initial: true) {
+            .onChange(of: Key(eventId: sessions[0].eventId, days: days.map(\.id), isOn: model.isOn), initial: true) {
                 guard model.isOn else { return }
-                Task { for day in days { await model.read(day, heart) } }
+                let eventId = sessions[0].eventId
+                Task {
+                    await model.remember(eventId: eventId) { await heart.clockShift(eventId: $0) }
+                    for day in days { await model.read(day, heart) }
+                }
             }
         }
     }

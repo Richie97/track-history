@@ -678,10 +678,13 @@ async function captureAll(api, anon, f) {
     label: "PDR 09:15:00", notes: "Imported from 260502_091500_00001_.mp4", laps: [128_900, 127_300],
   });
   await api("PUT", `/sessions/${past.body.id}/lap-starts`, { laps: [{ lap_num: 1, time_ms: 128_900, start_ms: 141_200 }] });
+  await api("PUT", `/sessions/${past.body.id}/heart-rate`, {
+    source: "Apple Watch", clock_shift_min: 3, laps: [{ lap_num: 1, time_ms: 128_900, readings: [[10, 150], [70, 155]] }],
+  });
   record("heart-rate-past", "GET", "/me/heart-rate/past",
     "Imported sessions whose recording's file name carries a date and time, for a phone to look for heart rate in. " +
     "`recorded` is the recorder's own clock, with no zone; `start_ms` is where in the recording the lap began, null " +
-    "when it isn't known.",
+    "when it isn't known, and `clock_shift_min` how far the driver last moved that clock, null if never.",
     "src/routes/heartRate.ts", await api("GET", "/me/heart-rate/past"));
   record("session-lap-starts-set", "PUT", "/sessions/:id/lap-starts",
     "Store where in its recording each lap began, read from the file on the phone: `laps` is how many matched one of " +

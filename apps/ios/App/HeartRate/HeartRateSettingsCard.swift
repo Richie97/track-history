@@ -55,7 +55,7 @@ struct HeartRateSettingsCard: View {
 
     @ViewBuilder
     private var onState: some View {
-        Text("On. The app adds the heart rate your watch, ring or strap recorded to laps you time with a phone. Only you can see it.")
+        Text("On. The app adds the heart rate your watch, ring or strap recorded to laps you time with a phone, and to videos you import on this one whose file names have a date and time. Only you can see it.")
             .teStyle(.sm)
             .foregroundStyle(Color(.textBody))
             .accessibilityIdentifier("heartRateOn")

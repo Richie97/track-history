@@ -122,13 +122,35 @@ final class HeartRateTests: XCTestCase {
         XCTAssertEqual(HeartRatePastModel.shiftText(-61), "Moved 1 h 1 min earlier")
         let model = HeartRatePastModel()
         for _ in 0..<20 { model.move(1, by: 60) }
-        XCTAssertEqual(model.shift[1], HeartRatePastModel.MAX_SHIFT_H * 60)
+        XCTAssertEqual(model.shift(1), HeartRatePastModel.MAX_SHIFT_H * 60)
+    }
+
+    /// Reopening an event starts from the clock it was left with, for a recording
+    /// that hasn't been lined up yet too.
+    func testTheClockIsRememberedWithItsSessions() {
+        let model = HeartRatePastModel()
+        var first = past(1, has: true), second = past(2, has: true)
+        first.clockShiftMin = 3
+        second.clockShiftMin = 5
+        model.show([first, second, past(3)])
+        XCTAssertEqual(model.shift(1), 5)
+        XCTAssertEqual([first, second, past(3)].map { model.shift(of: $0) }, [3, 5, 5])
+        model.move(1, by: -4)
+        XCTAssertEqual(model.shift(1), 1)
+        XCTAssertEqual([first, second, past(3)].map { model.shift(of: $0) }, [-1, 1, 1])
+        XCTAssertEqual(model.moved[1], -4)
     }
 
     func testTheChartKeepsBothPlacesInViewAndSpeaksTheComparison() {
         let hour = 3_600_000.0
-        let domain = HeartRateDayChart.domain(base: 10 * hour...11 * hour, recordings: [12 * hour...13 * hour])
-        XCTAssertEqual(domain, 9 * hour...14 * hour)
+        let base = 10 * hour...11 * hour
+        // A nudge moves the blocks, not the hours they are drawn on.
+        for moved in [0, 0.05, 1] {
+            let there = (10 + moved) * hour...(11 + moved) * hour
+            XCTAssertEqual(HeartRateDayChart.domain(base: base, recordings: [there]), 8 * hour...13 * hour)
+        }
+        XCTAssertEqual(HeartRateDayChart.domain(base: base, recordings: [12 * hour...13 * hour]), 6 * hour...15 * hour)
+        XCTAssertEqual(HeartRateDayChart.domain(base: base, recordings: [22 * hour...23 * hour]), -3 * hour...24 * hour)
         XCTAssertNil(HeartRateDayChart.domain(base: nil, recordings: []))
         let minutes = [HeartRatePast.Minute(ms: 1, bpm: 80), HeartRatePast.Minute(ms: 10, bpm: 150)]
         XCTAssertEqual(HeartRateDayChart.spoken(minutes, [5...15]), "150 average during recordings, 80 average outside them")
@@ -188,6 +210,18 @@ final class HeartRateTests: XCTestCase {
         XCTAssertEqual(model.windows(1, of: [session]).map(\.startMs), [there])
         // The day it was read for hasn't moved.
         XCTAssertEqual(model.days([session]).map(\.id), [day.id])
+    }
+
+    func testAnImportStartsFromTheClockItsEventWasLeftWith() async {
+        let model = HeartRateImportModel()
+        await model.remember(eventId: 4) { $0 == 4 ? 3 : nil }
+        XCTAssertEqual(model.shift, 3)
+        await model.remember(eventId: 5) { _ in nil }
+        XCTAssertEqual(model.shift, 0)
+        // Moved by hand, it stays.
+        model.move(by: 1)
+        await model.remember(eventId: 4) { _ in 3 }
+        XCTAssertEqual(model.shift, 1)
     }
 
     func testABatchIsReadADayAtATime() {

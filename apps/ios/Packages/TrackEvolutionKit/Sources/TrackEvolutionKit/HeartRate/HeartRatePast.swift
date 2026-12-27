@@ -62,11 +62,13 @@ public enum HeartRatePast {
         public var file: String
         public var recorded: Recorded
         public var hasHeartRate: Bool
+        /// Minutes the driver last moved the clock by. Nil if they never have.
+        public var clockShiftMin: Int?
         public var laps: [Lap]
 
         public init(
             id: Int, label: String? = nil, eventId: Int, trackName: String, startDate: String, days: Int = 1,
-            file: String, recorded: Recorded, hasHeartRate: Bool = false, laps: [Lap]
+            file: String, recorded: Recorded, hasHeartRate: Bool = false, clockShiftMin: Int? = nil, laps: [Lap]
         ) {
             self.id = id
             self.label = label
@@ -77,6 +79,7 @@ public enum HeartRatePast {
             self.file = file
             self.recorded = recorded
             self.hasHeartRate = hasHeartRate
+            self.clockShiftMin = clockShiftMin
             self.laps = laps
         }
 
@@ -86,6 +89,7 @@ public enum HeartRatePast {
             case trackName = "track_name"
             case startDate = "start_date"
             case hasHeartRate = "has_heart_rate"
+            case clockShiftMin = "clock_shift_min"
         }
 
         /// Whether its laps can be placed in the recording.
@@ -200,6 +204,12 @@ public enum HeartRatePast {
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         guard let date = calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2])) else { return nil }
         return (date.timeIntervalSince1970 / 86_400).rounded()
+    }
+
+    /// Minutes an event's recordings were last moved by: what one with no answer of
+    /// its own starts from, since it was the same car on the same day.
+    public static func clockShift(_ sessions: [Session]) -> Int? {
+        sessions.last { $0.clockShiftMin != nil }?.clockShiftMin
     }
 
     // MARK: - Laps

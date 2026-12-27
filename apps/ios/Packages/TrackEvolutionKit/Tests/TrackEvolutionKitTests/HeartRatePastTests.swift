@@ -36,6 +36,24 @@ struct HeartRatePastTests {
         #expect(HeartRatePast.start(of: session(time: "00:10:00"), in: eastern, shiftMinutes: -30)?.ms == iso("2026-05-02T03:40:00Z"))
     }
 
+    @Test func aRecordingStartsFromTheClockItsEventWasLeftWith() {
+        var lined = session()
+        #expect(HeartRatePast.clockShift([lined]) == nil)
+        lined.clockShiftMin = -3
+        #expect(HeartRatePast.clockShift([lined, session()]) == -3)
+        lined.clockShiftMin = 0
+        #expect(HeartRatePast.clockShift([session(), lined]) == 0)
+    }
+
+    /// The fixture carries no date inside, as some recordings don't.
+    @Test func aFileWithNoDateInsideTakesItsNames() throws {
+        let named = try Telemetry.parseTelemetryFile(try VideoFixtures.source("pdr-beacons.mp4"), name: "260502_091500_00001_.mp4")
+        #expect(named.date == "2026-05-02")
+        #expect(named.time == "09:15:00")
+        let plain = try Telemetry.parseTelemetryFile(try VideoFixtures.source("pdr-beacons.mp4"), name: "lap.mp4")
+        #expect(plain.date == nil)
+    }
+
     @Test func aDateThatCannotBeTheEventsGivesWayToTheEventsOwn() {
         let wrong = session(date: "2019-01-01")
         #expect(HeartRatePast.start(of: wrong, in: eastern) == .init(ms: iso("2026-05-02T13:15:00Z"), usedEventDate: true))
