@@ -36,6 +36,7 @@
     "parsed": {
       "kind": "live",
       "needsLine": true,
+      "startedAtMs": 1750000000000,
       "durationS": 311,
       "gpsCount": 312,
       "firstGps": {

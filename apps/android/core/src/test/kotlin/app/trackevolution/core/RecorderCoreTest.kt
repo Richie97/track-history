@@ -198,6 +198,7 @@ class RecorderCoreTest {
             val s = syntheticRecording()
             val parsed = present(RecorderCore.toParsed(s.rec, ZoneId.of("America/New_York")))
             assertEquals("live", parsed.kind)
+            assertEquals(s.rec.startedAtMs, parsed.startedAtMs)
             assertTrue(parsed.needsLine)
             assertEquals(emptyList<Nothing>(), parsed.laps)
             assertTrue(parsed.gps.size > 200) { "gps=${parsed.gps.size}" }

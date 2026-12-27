@@ -121,6 +121,8 @@ describe("toParsed", () => {
     expect(parsed.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(parsed.time).toMatch(/^\d{2}:\d{2}$/);
     expect(parsed.gps.length).toBeGreaterThan(200);
+    // The instant its gps times count from, for matching heart rate (NS-63).
+    expect(parsed.startedAtMs).toBe(rec.startedAtMs);
 
     // The exact flow js/import/ui.js runs after a line pick:
     const trace = projectTrace(parsed.gps);

@@ -252,7 +252,7 @@ class TelemetryTest {
             Telemetry.importNotes(pdr, "morning.mp4"),
         )
         val live = ParsedRecording(
-            kind = "live", date = "2026-06-20", time = "14:32", durationS = 600.0,
+            kind = "live", date = "2026-06-20", time = "14:32", startedAtMs = 1_781_965_920_000.0, durationS = 600.0,
             laps = emptyList(), gps = emptyList(), needsLine = true,
         ).asTelemetry()
         assertEquals("Recorded with the in-app lap timer", Telemetry.importNotes(live, ""))

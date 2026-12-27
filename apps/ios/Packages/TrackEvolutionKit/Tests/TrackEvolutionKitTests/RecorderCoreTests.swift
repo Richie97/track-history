@@ -329,6 +329,7 @@ struct RecorderCoreTests {
         let parsed = try #require(rec.toParsed())
         #expect(parsed.kind == expected.parsed.kind)
         #expect(parsed.needsLine == expected.parsed.needsLine)
+        #expect(parsed.startedAtMs == expected.parsed.startedAtMs)
         #expect(parsed.durationS == expected.parsed.durationS)
         #expect(parsed.gps.count == expected.parsed.gpsCount)
         #expect(parsed.gps.first == expected.parsed.firstGps)
@@ -375,6 +376,7 @@ struct RecorderFixture: Decodable {
     struct Parsed: Decodable {
         var kind: String
         var needsLine: Bool
+        var startedAtMs: Double
         var durationS: Double
         var gpsCount: Int
         var firstGps: Geo.Point

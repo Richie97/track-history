@@ -1840,6 +1840,19 @@ on the top bar's *Garage* link and the dashboard's next-event hero:
   the same card on the iOS and Android track pages. On all three it lands
   collapsed — its title and `<car> · N corners · N events` — and opens on a
   click or tap; open is kept for the visit, not stored.
+- **Heart rate on your laps** (NS-63, Pro to see, **off until the driver turns
+  it on**) — an average and a peak beside each lap recorded with the phone, a
+  trace under the channel charts when the readings are close enough together,
+  and the session's average in its stats strip. The readings come from Apple
+  Health or Health Connect, read by the phone that recorded the session: it
+  matches them to the laps by its own clock and sends only "42 s into lap 6:
+  163 bpm". Stored one row per lap in `lap_heart_rate`, **never in
+  `sessions.channels`**, which coaches, share links, leaderboards and the MCP
+  tools all read; `test/api/heart-rate.test.ts` walks every one of those and
+  finds none. `PUT /api/me/heart-rate` `{ on }` is the switch, and off deletes
+  every stored reading. The server, the shared logic (`public/js/heart-rate.js`)
+  and the web's half are built; **no released app reads heart rate yet**
+  ([spec](docs/specs/native/NS-63-heart-rate.md)).
 - **Spend** — the vehicle page's *Spent* tile is the car's parts (every
   part ever fitted, retired ones included) plus what its past track days cost
   (the events' cost line items, #147), both summed server-side on
@@ -1922,7 +1935,7 @@ shipped dark):
 
 | Gate | Where |
 |---|---|
-| `requireEntitlement` | `GET /garage`, the parts/measurements routes, the setups routes (`PUT`/`DELETE /events/:id/setups/:day`, `GET /events/:id/setups/prefill`, `GET /tracks/:id/setups`) and corner trends (`GET /tracks/:id/corners`) — and nothing else. `test/api/entitlement-gates.test.ts` enumerates the set by handler identity, so a gate added anywhere else fails a test. |
+| `requireEntitlement` | `GET /garage`, the parts/measurements routes, the setups routes (`PUT`/`DELETE /events/:id/setups/:day`, `GET /events/:id/setups/prefill`, `GET /tracks/:id/setups`), corner trends (`GET /tracks/:id/corners`) and heart rate (`GET /events/:id/heart-rate`) — and nothing else. `test/api/entitlement-gates.test.ts` enumerates the set by handler identity, so a gate added anywhere else fails a test. |
 | `stripProFields` | `GET /events/:id` and the leaderboard lap, the two responses carrying `sessions.channels`. A free account keeps `FREE_CHANNELS` — speed, throttle and brake — per lap and loses every other channel and every per-lap scalar; `trace` and `meta` are kept, since the track map is free and a session with a trace and no channels is what a recorder save looks like. |
 | Client | The recorder's Start on both phones (`Entitlement.gatesEnabled` / `GATES_ENABLED`, both `true`); on all three clients the setup notebook and its pressure loop (`canUseSetups`, NS-40), the cost roll-ups (`canViewSpend`) and the garage page's Pro half; and on the web the setup-vs-lap-times table, year in review and both compare routes. **Import is not gated on any client** — it is free, and `channels` above is what the tier actually costs. |
 
@@ -2404,7 +2417,8 @@ put in (NS-44, `docs/specs/native/NS-44-web-export.md`):
 - `GET /api/export/logbook.json?telemetry=1` — the whole logbook as one
   document, led by `{ format: "track-evolution-export", version: 1, … }` and a
   `units` legend: profile and preferences, tracks, events with their sessions,
-  laps and setup sheets, the garage (vehicles → parts → mounts and
+  laps (with `heart_rate` where it is stored) and setup sheets, the garage
+  (vehicles → parts → mounts and
   measurements), and `access` (coaches, students and assistants by name, the
   subscription by state). `telemetry=1` adds every session's `channels`.
 

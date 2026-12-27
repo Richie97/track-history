@@ -1,0 +1,9 @@
+{
+  "method": "PUT",
+  "path": "/sessions/:id/heart-rate",
+  "status": 200,
+  "body": {
+    "laps": 2,
+    "ok": true
+  }
+}

@@ -12,6 +12,10 @@ import { bindVideoWait, srcAt, videoWaitHtml } from "./js/video-wait.js";
 import { sessionCorners } from "./js/corners.js";
 import { bindCornersPanel, cornersPanelHtml } from "./js/corner-trends-view.js";
 import {
+  HEART_DELETE_QUESTION, HEART_OFF_QUESTION, HEART_SESSION_QUESTION, heartByLap, heartPanelChart, heartSettingsHtml,
+  heartStatItem, lapHeartHtml,
+} from "./js/heart-rate-view.js";
+import {
   LENGTH_MISMATCH_WARN, alignLapPair, comparableLaps, defaultComparePicks, lapMetrics,
   lengthMismatchRatio,
 } from "./js/compare-laps.js";
@@ -37,7 +41,7 @@ import { bindWrappedStory, wrappedStoryHtml } from "./js/wrapped-story.js";
 import { PREVIEW_TYPE, downloadBlob, posterBlob, posterFileName, previewBlob, previewSignature, sharePosterBlob } from "./js/wrapped-image.js";
 import { COST_FIELDS, centsToDollars, dollarsToCents, fmtPerSecond, fmtSpend, spendSummary } from "./js/costs.js";
 import { api as apiFetch, ApiError, OFFLINE_UNCACHED, OfflineError } from "./js/api.js";
-import { clearFailed, clearOffline, onSyncChange, pendingCount, removeCachedPrefix, resolveId, syncStatus, tempIdState } from "./js/offline.js";
+import { clearFailed, clearOffline, forgetHeartRate, onSyncChange, pendingCount, removeCachedPrefix, resolveId, syncStatus, tempIdState } from "./js/offline.js";
 import { scheduleWarm } from "./js/prefetch.js";
 import { confettiBurst, detectPB } from "./js/celebrate.js";
 import { DEFAULT_CHECKLIST } from "./js/checklist.js";
@@ -93,7 +97,7 @@ import {
 import { EXPORT_FILES, EXPORT_OFFLINE, exportErrorText, exportFilename, exportStoppedPartway, exportUrl } from "./js/export.js";
 import {
   canCompareEvents, canSaveLapVideo, canUseAICoach, canUseGarage, canUseSetups, canViewChannels, canViewCornerTrends,
-  canViewSpend,
+  canViewHeartRate, canViewSpend,
   canViewYearInReview, entitlementSummary, isPro, manageUrl,
 } from "./js/entitlement.js";
 import {
@@ -2889,6 +2893,11 @@ const sessionStages = new Map();
 // The event's own best-lap map and the session it traces.
 let eventTrackMap = null;
 
+// The driver's own heart rate on the event last loaded (NS-63), read the same
+// way: after the page is up, from a route of its own, and only for the driver.
+// `byLap` is null until there is some.
+const heartCtx = { byLap: null, stats: new Map() };
+
 const commentsBase = () => (viewing ? `/coaching/students/${viewing.id}` : "");
 const draftKey = (sessionId, coachId) => `te-comment-draft:${viewing?.id ?? "me"}:${sessionId}:${coachId}`;
 const readDraft = (key) => {
@@ -2923,7 +2932,7 @@ function plainLapsHtml(s) {
   return s.laps
     .map((l) => {
       const chip = `<span class="lap${l.time_ms === best ? " best" : ""}">Lap ${l.lap_num} · ${fmtMs(l.time_ms)}${l.time_ms === best ? " ★" : ""}</span>`;
-      const after = lapPlayHtml(s, l) + lapCommentHtml(l);
+      const after = lapHeartHtml(l, heartCtx.byLap) + lapPlayHtml(s, l) + lapCommentHtml(l);
       return after ? `<span class="lap-group">${chip}${after}</span>` : chip;
     })
     .join("");
@@ -3230,6 +3239,48 @@ async function loadComments(view, e) {
         paintCommentsBadge();
       })
       .catch(() => {});
+  }
+}
+
+// Read the event's heart rate and draw it (NS-63): only for the driver, only
+// with the switch on, and never from a cache, so offline the laps show without
+// it. A failure leaves it out rather than saying anything.
+async function loadHeartRate(view, e) {
+  if (!state.me?.heart_rate || !canViewHeartRate(state.entitlement) || String(e.id).startsWith("tmp-")) return;
+  let data;
+  try {
+    data = await api(`/events/${e.id}/heart-rate`, { cache: false });
+  } catch {
+    return;
+  }
+  if (commentCtx.event !== e || !view.isConnected || !data.laps?.length) return;
+  heartCtx.byLap = heartByLap(data.laps);
+  view.querySelectorAll("[data-plain-laps]").forEach((el) => {
+    const s = e.sessions.find((x) => String(x.id) === el.dataset.plainLaps);
+    if (s) el.innerHTML = plainLapsHtml(s);
+  });
+  for (const s of e.sessions) {
+    if (!s.laps.some((l) => heartCtx.byLap.has(String(l.id)))) continue;
+    const panel = channelPanels.get(String(s.id));
+    panel?.rerenderChips();
+    panel?.rerender();
+    const item = heartStatItem(s.laps, heartCtx.byLap);
+    const strip = view.querySelector(`[data-session-stats="${CSS.escape(String(s.id))}"]`);
+    if (item && strip) strip.innerHTML = sessionStatsHtml([...(heartCtx.stats.get(String(s.id)) ?? []), item], s.laps.map((l) => l.time_ms));
+    const del = view.querySelector(`[data-heart-session="${CSS.escape(String(s.id))}"]`);
+    if (!del) continue;
+    del.hidden = false;
+    del.onclick = async () => {
+      if (!confirm(HEART_SESSION_QUESTION)) return;
+      try {
+        await api(`/sessions/${s.id}/heart-rate`, { method: "DELETE" });
+        await forgetHeartRate();
+        route();
+      } catch (err) {
+        const msg = view.querySelector(`[data-session-edit-msg="${CSS.escape(String(s.id))}"]`);
+        if (msg) msg.textContent = err.message;
+      }
+    };
   }
 }
 
@@ -3577,6 +3628,8 @@ async function viewEvent(eventId) {
   sessionStages.clear();
   eventTrackMap = null;
   Object.assign(commentCtx, { event: e, comments: [], coaches: [], counts: { bySession: {}, byLap: {} } });
+  heartCtx.byLap = null;
+  heartCtx.stats.clear();
   const track = tracks.find((t) => t.id === e.track_id);
   // Read-only is a coach reading a student's event (NS-38): no writes, no
   // setup notebook or checklist (neither is shared), and no personal-best
@@ -3617,6 +3670,7 @@ async function viewEvent(eventId) {
       // Where the car hit its limit (js/limits.js), as a short sentence.
       const lim = ch ? limitSummary(ch) : null;
       if (lim) stats.push({ key: "limits", label: "Limits", value: lim, text: true });
+      heartCtx.stats.set(String(s.id), stats);
       // The AI Coach's session debrief (#319): for a session with laps that the
       // server knows by id. coachButtonHtml draws nothing in a read-only view.
       const debrief =
@@ -3639,7 +3693,7 @@ async function viewEvent(eventId) {
           }
         </div>
         ${ro ? "" : `<div class="panel share-item" id="share-panel-${s.id}" data-share-panel="${s.id}" hidden></div>`}
-        ${sessionStatsHtml(stats, lapsMs)}
+        <div data-session-stats="${esc(s.id)}">${sessionStatsHtml(stats, lapsMs)}</div>
         ${s.notes ? `<div class="notes-block" data-session-notes="${s.id}">${esc(s.notes)}</div>` : ""}
         ${
           ro
@@ -3652,6 +3706,7 @@ async function viewEvent(eventId) {
           <div class="btn-row">
             <button class="btn small primary">Save</button>
             <button class="btn small" type="button" data-session-edit-cancel="${s.id}">Cancel</button>
+            <button class="btn small danger" type="button" data-heart-session="${s.id}" hidden>Delete heart rate</button>
             <span class="goal-msg" data-session-edit-msg="${s.id}"></span>
           </div>
         </form>`
@@ -4078,7 +4133,8 @@ async function viewEvent(eventId) {
     const panel = bindChannelGraphs(el, s.channels, s.laps, {
       // Each lap chip carries its video's ▶ (NS-50), as the plain lap list does.
       // …and a marker for its coach comments (NS-52).
-      chipAfter: (lap) => lapPlayHtml(s, lap) + lapCommentHtml(lap),
+      // …and, for the driver, its heart rate (NS-63).
+      chipAfter: (lap) => lapHeartHtml(lap, heartCtx.byLap) + lapPlayHtml(s, lap) + lapCommentHtml(lap),
       afterChips: lapStageBoxHtml(s),
       // While the stage is shut the panel's own cursor holds the marks.
       onRender: (chartsEl) => {
@@ -4111,6 +4167,8 @@ async function viewEvent(eventId) {
       // The gear ribbon rides under the RPM trace (#187), where each shift
       // is the drop in the sawtooth above it.
       renderAfter: { rpm: (lit, dispN, axis) => gearRibbonSvg(s.channels, lit, (chIdx) => `Lap ${dispN[chIdx]}`, { axis }) },
+      // The heart-rate chart (NS-63) under the others, once it has been read.
+      ownChart: () => (heartCtx.byLap ? heartPanelChart(matchLapsToChannels(s.laps, s.channels.laps), s.channels, heartCtx.byLap) : null),
       // The cursor: a place picked on the charts shows as a dot per lit lap
       // on the panel's own map of this session's line, and on the event's
       // map too when that map is this session's. Off while the stage is
@@ -4443,6 +4501,7 @@ async function viewEvent(eventId) {
       });
   // Coach comments (NS-52), once everything they hang off is on the page.
   loadComments(view, e);
+  if (!ro) loadHeartRate(view, e);
   if (!ro) {
     // A file that was certainly driven at another known track says so in the
     // review (NS-57). Read in the background: the review works without it.
@@ -5321,6 +5380,8 @@ async function viewSettings(params = new URLSearchParams()) {
       <div class="hint" style="margin:8px 0 0">Also shares that lap's racing line and telemetry. No other lap, no notes.</div>
       <div id="lb-error"></div>
     </div>
+    ${state.me?.heart_rate ? `<h2>Heart rate</h2>
+    <div class="panel" id="heart-panel"></div>` : ""}
     ${youtubeSettingsHtml()}
     <h2>AI assistants</h2>
     <h3 class="settings-sub" id="ai-coach">${COACH_NAME}</h3>
@@ -5408,6 +5469,40 @@ async function viewSettings(params = new URLSearchParams()) {
       }
     };
   });
+
+  // --- heart rate (NS-63) ---
+  // Turned on only from a phone, so the block is here only while it is on: it
+  // says what is stored and takes it back.
+  const heartPanel = view.querySelector("#heart-panel");
+  const drawHeart = (info) => {
+    if (!heartPanel.isConnected) return;
+    heartPanel.innerHTML = heartSettingsHtml(info, { pro: canViewHeartRate(state.entitlement), dayText: fmtDate });
+    const act = (sel, question, send, done) => {
+      const btn = heartPanel.querySelector(sel);
+      if (!btn) return;
+      btn.onclick = async () => {
+        if (!confirm(question)) return;
+        btn.disabled = true;
+        try {
+          await send();
+          await forgetHeartRate();
+          done();
+        } catch (err) {
+          btn.disabled = false;
+          heartPanel.querySelector("[data-heart-error]").innerHTML = `<div class="error-banner">${esc(err.message)}</div>`;
+        }
+      };
+    };
+    act("[data-heart-off]", HEART_OFF_QUESTION, () => api("/me/heart-rate", { method: "PUT", body: { on: false } }), () => {
+      state.me.heart_rate = false;
+      route();
+    });
+    act("[data-heart-delete]", HEART_DELETE_QUESTION, () => api("/me/heart-rate", { method: "DELETE" }), () => drawHeart({ on: true, last: null }));
+  };
+  if (heartPanel) {
+    drawHeart(null);
+    api("/me/heart-rate", { cache: false }).then(drawHeart, () => drawHeart({ failed: true }));
+  }
 
   // --- prep checklist template ---
   // Saved whole, not item by item: it is one ordered list, and a partial write

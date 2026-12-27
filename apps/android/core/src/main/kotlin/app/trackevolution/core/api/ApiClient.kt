@@ -28,7 +28,11 @@ import app.trackevolution.core.model.LapClip
 import app.trackevolution.core.model.Event
 import app.trackevolution.core.model.EventDetail
 import app.trackevolution.core.model.EventDraft
+import app.trackevolution.core.model.EventHeartRate
 import app.trackevolution.core.model.EventPatch
+import app.trackevolution.core.model.HeartRateSettings
+import app.trackevolution.core.model.HeartRateStored
+import app.trackevolution.core.model.SessionHeartRate
 import app.trackevolution.core.model.LeaderboardLap
 import app.trackevolution.core.model.Me
 import app.trackevolution.core.model.OkResponse
@@ -794,6 +798,57 @@ public class ApiClient private constructor(
     /** Refuses a call on a student's client before anything is sent (NS-38). */
     private fun ownOnly() {
         if (owner != LogbookOwner.Me) throw ApiException.ReadOnly()
+    }
+
+    // ---- Heart rate on laps (NS-63) -----------------------------------------
+    //
+    // The driver's own, so a student's client refuses every call here before it
+    // is sent, and live only: no answer is cached on the device, and no write
+    // waits in the offline queue (a reading not sent is still in the health
+    // store next time).
+
+    /** Turns it on or off. Off deletes every reading the server has stored. */
+    public suspend fun setHeartRate(on: Boolean) {
+        ownOnly()
+        val body = buildJsonObject { put("on", JsonPrimitive(on)) }
+        send("PUT", "/me/heart-rate", body, OkResponse.serializer(), cached = false)
+    }
+
+    /** What Settings shows: the switch, and the latest session with a reading. */
+    public suspend fun heartRateSettings(): HeartRateSettings {
+        ownOnly()
+        return send("GET", "/me/heart-rate", null, HeartRateSettings.serializer(), cached = false)
+    }
+
+    /** Deletes every stored reading, leaving the switch as it is. */
+    public suspend fun deleteHeartRate() {
+        ownOnly()
+        send("DELETE", "/me/heart-rate", null, OkResponse.serializer(), cached = false)
+    }
+
+    /**
+     * Stores a session's readings, replacing what it had. 409 when the switch is
+     * off, or when the driver has deleted this session's (`again`); 404 when the
+     * session is gone. Either way the phone stops looking.
+     */
+    public suspend fun putHeartRate(sessionId: Int, body: SessionHeartRate): HeartRateStored {
+        ownOnly()
+        return send(
+            "PUT", "/sessions/$sessionId/heart-rate", encode(SessionHeartRate.serializer(), body),
+            HeartRateStored.serializer(), cached = false,
+        )
+    }
+
+    /** Deletes one session's readings. */
+    public suspend fun deleteSessionHeartRate(sessionId: Int) {
+        ownOnly()
+        send("DELETE", "/sessions/$sessionId/heart-rate", null, OkResponse.serializer(), cached = false)
+    }
+
+    /** An event's laps that have readings (Pro). */
+    public suspend fun eventHeartRate(eventId: Int): EventHeartRate {
+        ownOnly()
+        return send("GET", "/events/$eventId/heart-rate", null, EventHeartRate.serializer(), cached = false)
     }
 
     // ---- Push notifications for coach comments (NS-54) ----------------------

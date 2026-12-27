@@ -86,6 +86,11 @@ public extension Entitlement {
     /// card calls it, or draws the Pro offer in place without calling at all.
     static func canViewCornerTrends(_ entitlement: Entitlement?) -> Bool { isPro(entitlement) }
 
+    /// Heart rate on laps (NS-63), like every trace beyond the free three. The
+    /// server gates `GET /api/events/:id/heart-rate`; this decides whether to
+    /// call it. Turning it on or off, storing it and deleting it never are.
+    static func canViewHeartRate(_ entitlement: Entitlement?) -> Bool { isPro(entitlement) }
+
     /// Where "Manage subscription" goes, by the store that sold it.
     static let APPLE_MANAGE_URL = URL(string: "https://apps.apple.com/account/subscriptions")!
     static let GOOGLE_MANAGE_URL = URL(

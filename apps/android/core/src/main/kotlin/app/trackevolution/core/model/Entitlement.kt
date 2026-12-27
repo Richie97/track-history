@@ -149,6 +149,14 @@ public data class Entitlement(
         public fun canViewCornerTrends(entitlement: Entitlement?): Boolean = isPro(entitlement)
 
         /**
+         * Heart rate on laps (NS-63), like every trace beyond the free three.
+         * The server gates `GET /api/events/:id/heart-rate`; this decides
+         * whether to call it. Turning it on or off, storing it and deleting it
+         * never are.
+         */
+        public fun canViewHeartRate(entitlement: Entitlement?): Boolean = isPro(entitlement)
+
+        /**
          * Where "Manage subscription" goes, by the store that sold it. Legacy has
          * no subscription to manage and free has nothing yet — both null. A lapsed
          * subscriber keeps their source, so Manage still targets the right store.

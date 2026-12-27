@@ -647,6 +647,32 @@ async function captureAll(api, anon, f) {
     "src/routes/tracks.ts",
     await api("GET", `/tracks/${track}/leaderboard/laps/${lb.body.entries[0].lap_id}`));
 
+  // Heart rate (NS-63), on for the length of these captures: the /me below has
+  // `heart_rate: true`, every other one false. Made-up readings on two laps of
+  // one session, one of them with a single reading.
+  record("heart-rate-set", "PUT", "/me/heart-rate",
+    "Turn heart rate on laps on or off. Off deletes every stored reading.",
+    "src/routes/heartRate.ts", await api("PUT", "/me/heart-rate", { on: true }));
+  record("session-heart-rate-set", "PUT", "/sessions/:id/heart-rate",
+    "Store a session's heart rate, replacing what it had: `laps` is how many of the sent laps " +
+    "matched one of the session's by number and time. 409 when the switch is off, or when " +
+    "`again` is sent for a session whose readings were deleted.",
+    "src/routes/heartRate.ts",
+    await api("PUT", `/sessions/${sess}/heart-rate`, {
+      source: "Apple Watch",
+      laps: [
+        { lap_num: 1, time_ms: 128_400, readings: [[12.5, 141], [72.5, 152]] },
+        { lap_num: 3, time_ms: 123_800, readings: [[30, 158]] },
+      ],
+    }));
+  record("heart-rate-settings", "GET", "/me/heart-rate",
+    "What Settings shows: the switch, and the latest session with a reading (null for none).",
+    "src/routes/heartRate.ts", await api("GET", "/me/heart-rate"));
+  record("event-heart-rate", "GET", "/events/:id/heart-rate",
+    "The driver's own heart rate on an event's laps, only the laps that have some: readings are " +
+    "[seconds into the lap, bpm]. Pro (402 otherwise), and in no other response.",
+    "src/routes/heartRate.ts", await api("GET", `/events/${ev}/heart-rate`));
+
   // The unit system is display-only, so the fixture is left on the default
   // afterwards: every other golden must read the way the app always has.
   record("units-set", "PUT", "/me/units",
@@ -654,9 +680,16 @@ async function captureAll(api, anon, f) {
     "Display-only — nothing stored changes.", "src/routes/me.ts",
     await api("PUT", "/me/units", { units: "metric" }));
   record("me-units-metric", "GET", "/me",
-    "The signed-in user after choosing metric units.",
+    "The signed-in user after choosing metric units, with heart rate on.",
     "src/routes/me.ts", await api("GET", "/me"));
   await api("PUT", "/me/units", { units: "imperial" });
+  record("session-heart-rate-delete", "DELETE", "/sessions/:id/heart-rate",
+    "Delete one session's heart rate.",
+    "src/routes/heartRate.ts", await api("DELETE", `/sessions/${sess}/heart-rate`));
+  record("heart-rate-delete", "DELETE", "/me/heart-rate",
+    "Delete every stored reading, leaving the switch as it is.",
+    "src/routes/heartRate.ts", await api("DELETE", "/me/heart-rate"));
+  await api("PUT", "/me/heart-rate", { on: false });
 
   record("events-list", "GET", "/events",
     "All events with lap aggregates and computed stats (withComputed).",
@@ -1201,6 +1234,9 @@ async function captureCornerTrends(api, track) {
 // uncovered endpoint is a silently unprotected client.
 const EXPECTED_ROUTES = [
   "GET /me", "PUT /me/checklist-template", "PUT /me/leaderboard", "PUT /me/units",
+  // Heart rate on laps (NS-63).
+  "GET /me/heart-rate", "PUT /me/heart-rate", "DELETE /me/heart-rate",
+  "GET /events/:id/heart-rate", "PUT /sessions/:id/heart-rate", "DELETE /sessions/:id/heart-rate",
   "GET /events", "POST /events", "GET /events/:id", "PUT /events/:id", "DELETE /events/:id",
   "PUT /events/:id/setups/:day", "DELETE /events/:id/setups/:day", "GET /events/:id/setups/prefill",
   "POST /events/:id/sessions", "PUT /sessions/:id", "DELETE /sessions/:id",

@@ -74,6 +74,42 @@
       "source": "src/routes/tracks.ts"
     },
     {
+      "name": "heart-rate-set",
+      "file": "heart-rate-set.json",
+      "method": "PUT",
+      "path": "/me/heart-rate",
+      "status": 200,
+      "description": "Turn heart rate on laps on or off. Off deletes every stored reading.",
+      "source": "src/routes/heartRate.ts"
+    },
+    {
+      "name": "session-heart-rate-set",
+      "file": "session-heart-rate-set.json",
+      "method": "PUT",
+      "path": "/sessions/:id/heart-rate",
+      "status": 200,
+      "description": "Store a session's heart rate, replacing what it had: `laps` is how many of the sent laps matched one of the session's by number and time. 409 when the switch is off, or when `again` is sent for a session whose readings were deleted.",
+      "source": "src/routes/heartRate.ts"
+    },
+    {
+      "name": "heart-rate-settings",
+      "file": "heart-rate-settings.json",
+      "method": "GET",
+      "path": "/me/heart-rate",
+      "status": 200,
+      "description": "What Settings shows: the switch, and the latest session with a reading (null for none).",
+      "source": "src/routes/heartRate.ts"
+    },
+    {
+      "name": "event-heart-rate",
+      "file": "event-heart-rate.json",
+      "method": "GET",
+      "path": "/events/:id/heart-rate",
+      "status": 200,
+      "description": "The driver's own heart rate on an event's laps, only the laps that have some: readings are [seconds into the lap, bpm]. Pro (402 otherwise), and in no other response.",
+      "source": "src/routes/heartRate.ts"
+    },
+    {
       "name": "units-set",
       "file": "units-set.json",
       "method": "PUT",
@@ -88,8 +124,26 @@
       "method": "GET",
       "path": "/me",
       "status": 200,
-      "description": "The signed-in user after choosing metric units.",
+      "description": "The signed-in user after choosing metric units, with heart rate on.",
       "source": "src/routes/me.ts"
+    },
+    {
+      "name": "session-heart-rate-delete",
+      "file": "session-heart-rate-delete.json",
+      "method": "DELETE",
+      "path": "/sessions/:id/heart-rate",
+      "status": 200,
+      "description": "Delete one session's heart rate.",
+      "source": "src/routes/heartRate.ts"
+    },
+    {
+      "name": "heart-rate-delete",
+      "file": "heart-rate-delete.json",
+      "method": "DELETE",
+      "path": "/me/heart-rate",
+      "status": 200,
+      "description": "Delete every stored reading, leaving the switch as it is.",
+      "source": "src/routes/heartRate.ts"
     },
     {
       "name": "events-list",

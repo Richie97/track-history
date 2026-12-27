@@ -19,6 +19,7 @@ import { push } from "../../src/routes/push";
 import { aiCoach } from "../../src/routes/aiCoach";
 import { apiTokens } from "../../src/routes/apiTokens";
 import { imports } from "../../src/routes/imports";
+import { heartRate } from "../../src/routes/heartRate";
 import { LEGACY_ENTITLED_UNTIL_MS } from "../../src/lib/entitlement";
 import { apiClient, createEvent, createUser, sessionFor } from "./helpers";
 
@@ -32,7 +33,7 @@ import { apiClient, createEvent, createUser, sessionFor } from "./helpers";
 // router has to be added here, at which point its gates are enumerated too.
 // aiCoach is mounted on its own at /api/ai (so its paths below read /coach),
 // outside api.ts — see routes/aiCoach.ts — but it is /api all the same.
-const API_ROUTERS = { me, tracks, events, sessions, vehicles, share, billing, coaching, exportRoutes, clips, itemShare, youtube, comments, maps, push, aiCoach, apiTokens, imports };
+const API_ROUTERS = { me, tracks, events, sessions, vehicles, share, billing, coaching, exportRoutes, clips, itemShare, youtube, comments, maps, push, aiCoach, apiTokens, imports, heartRate };
 
 const guardedRoutes = () =>
   Object.values(API_ROUTERS)
@@ -68,6 +69,8 @@ const EXPECTED_GATES = [
   "GET /tracks/:id/setups",
   // Corner trends across events (NS-59): analysis over the channel data.
   "GET /tracks/:id/corners",
+  // Heart rate on laps (NS-63). Storing and deleting it stay free.
+  "GET /events/:id/heart-rate",
   // Inviting a coach (NS-38): what it shares is the analysis Pro pays for.
   // Accepting, listing and revoking stay free.
   "POST /coaching/invites",
@@ -161,6 +164,7 @@ describe("a free account meeting the gates", () => {
       ["GET", `/events/${eventId}/setups/prefill?day=1`],
       ["GET", `/tracks/${trackId}/setups`],
       ["GET", `/tracks/${trackId}/corners`],
+      ["GET", `/events/${eventId}/heart-rate`],
       ["POST", "/coaching/invites"],
       ["POST", "/sessions/1/clip", { time_ms: 90_000, size_bytes: 10, duration_ms: 95_000, lap_offset_ms: 3_000 }],
       ["GET", "/clips/1/url"],
@@ -204,6 +208,7 @@ describe("a Pro account meeting the same routes", () => {
     expect((await api("GET", "/garage")).status).toBe(200);
     expect((await api("GET", `/tracks/${trackId}/setups`)).status).toBe(200);
     expect((await api("GET", `/tracks/${trackId}/corners`)).status).toBe(200);
+    expect((await api("GET", `/events/${eventId}/heart-rate`)).status).toBe(200);
     expect((await api("GET", `/events/${eventId}/setups/prefill?day=1`)).status).toBe(200);
     expect((await api("PUT", `/events/${eventId}/setups/1`, { tp_hot: { fl: 34, fr: 34 } })).status).toBe(200);
     expect((await api("DELETE", `/events/${eventId}/setups/1`)).status).toBe(200);

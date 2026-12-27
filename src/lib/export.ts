@@ -38,6 +38,7 @@ export const UNITS_LEGEND = {
   wheelbase_mm: "millimetres",
   channels:
     "per-lap traces on a driven-distance grid every dStepM metres: speed km/h, rpm, latG/longG in g, throttle/brake %, steering degrees, yaw °/s",
+  heart_rate: "beats per minute (a lap's avg, max and readings: [seconds into the lap, bpm]); null when none is stored",
   dates: "ISO yyyy-mm-dd; *_at timestamps are milliseconds since the epoch",
 } as const;
 
