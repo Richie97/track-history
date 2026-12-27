@@ -77,6 +77,8 @@ struct GoldenContractTests {
         case "heart-rate-settings": try roundTrip(HeartRateSettings.self, entry.name)
         case "session-heart-rate-set": try roundTrip(HeartRateStored.self, entry.name)
         case "event-heart-rate": try roundTrip(EventHeartRate.self, entry.name)
+        case "heart-rate-past": try roundTrip(HeartRatePastSessions.self, entry.name)
+        case "session-lap-starts-set": try roundTrip(HeartRateStored.self, entry.name)
         case "event-create", "session-create", "part-create", "measurement-create":
             try roundTrip(CreatedID.self, entry.name)
         case "event-update", "session-update", "laps-append", "track-update", "vehicle-update",

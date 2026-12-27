@@ -1,0 +1,9 @@
+{
+  "method": "PUT",
+  "path": "/sessions/:id/lap-starts",
+  "status": 200,
+  "body": {
+    "laps": 2,
+    "ok": true
+  }
+}

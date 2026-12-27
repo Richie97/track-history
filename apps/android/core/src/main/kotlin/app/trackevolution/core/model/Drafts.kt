@@ -170,6 +170,12 @@ public data class SessionDraft(
      * session. Last, so positional call sites keep working.
      */
     @SerialName("trace_geo") val traceGeo: TraceGeo? = null,
+    /**
+     * Where in the imported file each lap began, in ms, beside [laps] (NS-63):
+     * what a later look for heart rate places the laps by. Never a phone
+     * recording's.
+     */
+    @SerialName("lap_starts") val lapStarts: List<Int?>? = null,
 )
 
 /**

@@ -1,6 +1,7 @@
 // Heart rate on laps (NS-63): what PUT /sessions/:id/heart-rate accepts. The
 // matching and the summary are public/js/heart-rate.js, the module both phones
 // port, so the average stored here is the one every client works out.
+import { MAX_LAP_START_MS } from "./validate";
 import { BPM_MAX, BPM_MIN, heartSummary } from "../../public/js/heart-rate.js";
 
 export type HeartReading = [seconds: number, bpm: number];
@@ -48,4 +49,25 @@ export function parseHeartRate(body: unknown): { ok: true; value: SessionHeartRa
     laps.push({ lap_num: l.lap_num, time_ms: l.time_ms, avg: summary.avg, max: summary.max, readings });
   }
   return { ok: true, value: { source, laps, again: o.again === true } };
+}
+
+export type LapStart = { lap_num: number; time_ms: number; start_ms: number };
+
+// PUT /sessions/:id/lap-starts: `{ laps: [{ lap_num, time_ms, start_ms }] }`,
+// in lap order, each starting after the one before it.
+export function parseLapStarts(body: unknown): { ok: true; value: LapStart[] } | { ok: false; error: string } {
+  const bad = (error: string) => ({ ok: false as const, error });
+  const list = body && typeof body === "object" ? (body as Record<string, unknown>).laps : null;
+  if (!Array.isArray(list) || !list.length) return bad("laps required");
+  if (list.length > MAX_HEART_LAPS) return bad(`at most ${MAX_HEART_LAPS} laps`);
+  const out: LapStart[] = [];
+  for (const raw of list) {
+    const { lap_num, time_ms, start_ms } = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    if (!isInt(lap_num) || lap_num < 1 || !isInt(time_ms) || time_ms <= 0 || !isInt(start_ms) || start_ms < 0 || start_ms > MAX_LAP_START_MS)
+      return bad("each lap needs lap_num, time_ms and start_ms");
+    const before = out[out.length - 1];
+    if (before && (lap_num <= before.lap_num || start_ms <= before.start_ms)) return bad("laps must be in order");
+    out.push({ lap_num, time_ms, start_ms });
+  }
+  return { ok: true, value: out };
 }

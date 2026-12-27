@@ -123,6 +123,8 @@
 		D8242F06EE63ABEA3DE366D5 /* SettingsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D029EFD956A7AC879046769 /* SettingsScreen.swift */; };
 		D8B55D7C2A29559830424F51 /* ClipCutter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FE80BB538C7752733D030A1 /* ClipCutter.swift */; };
 		D9C9A32B4E0D7560CC24DB75 /* PushAskCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04C2894E5FD59723582C11BD /* PushAskCard.swift */; };
+		6B2E1D8FA4C35A7992F1B882 /* HeartRatePastModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D0C7E93B24F6881E0A771 /* HeartRatePastModel.swift */; };
+		6B2E1D8FA4C35A7992F1B884 /* HeartRatePastScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D0C7E93B24F6881E0A773 /* HeartRatePastScreen.swift */; };
 		D9E8598B485CC2E531DBF806 /* HeartRateSettingsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 480BCB6154BB79BAC2729F66 /* HeartRateSettingsCard.swift */; };
 		DA264BA1CC72048E06DF405D /* TelemetryPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C495D7D81AF10999314C8E7 /* TelemetryPicker.swift */; };
 		DAE2D0644FF52D0956D4E4B9 /* ChannelGraphsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2133654268DDDB033D753977 /* ChannelGraphsUITests.swift */; };
@@ -209,6 +211,8 @@
 		41D9EC7D2504A9022D639B5C /* ProgressChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressChart.swift; sourceTree = "<group>"; };
 		43C910E5711C4568839C4E16 /* PlatformTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformTests.swift; sourceTree = "<group>"; };
 		47E244125B7D8F3A4F6BAB44 /* GestureUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureUITests.swift; sourceTree = "<group>"; };
+		5A1D0C7E93B24F6881E0A771 /* HeartRatePastModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartRatePastModel.swift; sourceTree = "<group>"; };
+		5A1D0C7E93B24F6881E0A773 /* HeartRatePastScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartRatePastScreen.swift; sourceTree = "<group>"; };
 		480BCB6154BB79BAC2729F66 /* HeartRateSettingsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartRateSettingsCard.swift; sourceTree = "<group>"; };
 		490360DEB9D237C16354DD63 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 		497D4C7291EC82131207C136 /* TelemetryFileSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TelemetryFileSource.swift; sourceTree = "<group>"; };
@@ -606,6 +610,8 @@
 			children = (
 				AC9D0B59892B948C581D520B /* HealthStore.swift */,
 				40343BC7BD2ADC10930E9793 /* HeartRateController.swift */,
+				5A1D0C7E93B24F6881E0A771 /* HeartRatePastModel.swift */,
+				5A1D0C7E93B24F6881E0A773 /* HeartRatePastScreen.swift */,
 				480BCB6154BB79BAC2729F66 /* HeartRateSettingsCard.swift */,
 			);
 			path = HeartRate;
@@ -844,6 +850,8 @@
 				BB6130AA300DDB767AB5E3B6 /* HealthStore.swift in Sources */,
 				5E2DF50080E0F859027298D5 /* HealthStrip.swift in Sources */,
 				7C6618E06DFE7E9B8F59065E /* HeartRateController.swift in Sources */,
+				6B2E1D8FA4C35A7992F1B882 /* HeartRatePastModel.swift in Sources */,
+				6B2E1D8FA4C35A7992F1B884 /* HeartRatePastScreen.swift in Sources */,
 				D9E8598B485CC2E531DBF806 /* HeartRateSettingsCard.swift in Sources */,
 				449B69CF28F00455EFE6F6DA /* ImportScreen.swift in Sources */,
 				C25B4B85F41658C345C35D44 /* ItemShareSheet.swift in Sources */,

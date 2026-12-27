@@ -1850,7 +1850,12 @@ on the top bar's *Garage* link and the dashboard's next-event hero:
   `sessions.channels`**, which coaches, share links, leaderboards and the MCP
   tools all read; `test/api/heart-rate.test.ts` walks every one of those and
   finds none. `PUT /api/me/heart-rate` `{ on }` is the switch, and off deletes
-  every stored reading. The server, the shared logic (`public/js/heart-rate.js`),
+  every stored reading. *Sync rates*, on the iPhone, does the same for sessions
+  imported earlier: the date and time come from the recording's file name (a PDR
+  file's `yymmdd_hhmmss`), a lap's place in it from `laps.start_ms` (kept for
+  every import since migration `0050`, and read back from the recording for
+  older ones), and the driver lines the car's clock up against that day's heart
+  rate before anything is stored. The server, the shared logic (`public/js/heart-rate.js`),
   the web and the iPhone app are built; **no released app reads heart rate yet**
   ([spec](docs/specs/native/NS-63-heart-rate.md)).
 - **Spend** — the vehicle page's *Spent* tile is the car's parts (every

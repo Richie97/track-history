@@ -1,6 +1,6 @@
 # NS-63 — Heart rate on your laps (opt-in)
 
-**Phase:** post-rewrite · **Platform:** Server + web (shows it) + iOS + Android (read it) · **Depends on:** the recorders (NS-17 / NS-18), the lap charts (NS-23 / NS-24), NS-32 (tier) · **Estimate:** three PRs (server + shared logic + web, then iOS, then Android), after a track test · **Issue:** not opened yet · **Status:** ticket 1 built (server, shared logic, web); ticket 2 built (iOS), not yet seen on a phone; ticket 3 not; **the track test, ticket 0, has not been run, and nothing here ships to drivers before it**
+**Phase:** post-rewrite · **Platform:** Server + web (shows it) + iOS + Android (read it) · **Depends on:** the recorders (NS-17 / NS-18), the lap charts (NS-23 / NS-24), NS-32 (tier) · **Estimate:** three PRs (server + shared logic + web, then iOS, then Android), after a track test · **Issue:** not opened yet · **Status:** ticket 1 built (server, shared logic, web); ticket 2 built (iOS), not yet seen on a phone; ticket 3 in a pull request; ticket 4 built for past imports on iOS (*Sync rates*), not yet seen on a phone; **the track test, ticket 0, has not been run, and nothing here ships to drivers before it**
 
 ## Goal
 
@@ -62,8 +62,10 @@ its clock is gone.
 So the match has to begin **on the phone that recorded the session, at the
 moment it is saved**, and two things follow:
 
-- **Sessions saved before this ships can't get heart rate**, nor can ones saved
-  while the switch is off. There is nothing to match them by.
+- **A recording made with the phone before this ships can't get heart rate**, nor
+  can one saved while the switch is off. There is nothing to match it by. An
+  imported file is another matter: its name can carry a date and a time, which is
+  what [ticket 4](#past-imports-sync-rates) uses.
 - **The clock doesn't have to leave the phone.** The phone that knows the lap's
   clock is the phone with the health data. It matches there, and sends only
   "42 s into lap 6: 163 bpm". The server never learns the time of day.
@@ -76,7 +78,7 @@ moment it is saved**, and two things follow:
 | The consent record | `users.heart_rate_on_at` (ms, null = off). The server refuses heart rate for an account whose switch is off, so a phone that missed the change can't write any. |
 | A second phone | The switch is the account's; the permission is the phone's. A phone that hasn't been asked shows *Let this phone read heart rate* in Settings and never asks on its own. |
 | **Turning it off deletes it** | Off stops the reading on every phone **and deletes every stored reading**, after one confirmation that says so. The originals stay in Apple Health or Health Connect. The web can turn it off; only a phone can turn it on. |
-| **Which sessions** | Ones recorded with the phone's lap recorder, saved while the switch is on. Imports are ticket 4. |
+| **Which sessions** | Ones recorded with the phone's lap recorder, saved while the switch is on. Past imports are added by hand, with *Sync rates* (ticket 4). |
 | What the app asks to read | Heart rate, and nothing else: `HKQuantityType(.heartRate)` on iOS, `READ_HEART_RATE` on Android. The app writes nothing to either store. |
 | When it reads | At save, then each time the app comes to the foreground, for **14 days** after the session. A watch or ring can sync late, so a first empty answer is normal. No background read. |
 | Several sources at once | One source per session: the one with the most readings inside its laps. Readings from two devices are never mixed. |
@@ -270,9 +272,12 @@ This is a reading of the agreement, not legal advice.
 2. **iOS.** The entitlement, the switch and permission, the pending store, the
    reader, the lap list and chart.
 3. **Android.** The same over Health Connect.
-4. **Phone imports (later).** Track Precision's CSV carries epoch time and a
-   GoPro clip carries GPS time in UTC, so both could be matched the same way. A
-   car's own clock (PDR, SmartyCam) is set by hand and can't be trusted.
+4. **Past imports, on iOS** (asked for by the owner, 2026-12-27): *Sync rates*,
+   see [below](#past-imports-sync-rates).
+5. **Later.** *Sync rates* on Android, where Health Connect reads back only
+   [30 days before permission was first given](https://developer.android.com/guide/health-and-fitness/health-connect/develop/read-data)
+   without a permission of its own. Exact clocks where the file has one: Track
+   Precision's CSV carries epoch time and a GoPro clip GPS time in UTC.
 
 ## Tests
 
@@ -358,6 +363,64 @@ What the iPhone does that the sections above don't say, or say differently:
   site and `llms.txt`. That site deploys on merge, and it should not describe a
   setting no released app has.
 
+## Past imports: Sync rates
+
+*Settings → Heart rate → Sync rates* on the iPhone adds heart rate to sessions
+that were imported, including ones imported long before this shipped.
+
+**What dates a lap.** Two things, and a saved import had only the first:
+
+| | Where it is | Old sessions |
+|---|---|---|
+| When the recording began | The file's name, which the importer writes into the session's notes ("Imported from `260502_091500_00001_.mp4`"). A Corvette or Cadillac PDR file is `yymmdd_hhmmss`; a Track Precision log is `recording-yyyy-mm-dd-hh-mm-ss`. A GoPro or SmartyCam name has none. | Have it |
+| How far into it each lap began | The importer knew and dropped it. It is now sent as `lap_starts` and kept in `laps.start_ms` (`0050`). | **Don't have it** |
+
+So for an old session the app can say honestly only what the heart rate was **while
+the recording ran**: the average over the time its laps add up to, from the
+recording's start. That is shown on the page and stored nowhere. Laps are not
+guessed: an out-lap takes anything from two to ten minutes, and being wrong by one
+puts a whole lap's heart rate on another. To fill in the laps the driver chooses the
+video again; the app reads it where it is, as an import does, matches laps on number
+and time, and sends only their starts (`PUT /sessions/:id/lap-starts`). A recording
+whose laps came from a start/finish line the driver picked can't be placed this
+way.
+
+**The clock may be wrong.** It is the car's, set by hand, with no time zone. Nothing
+is stored until the driver has seen it:
+
+- An event's recordings are drawn as blocks over that day's heart rate. They should
+  sit on its raised parts. If they don't, the driver moves them, by hours and by
+  minutes, up to twelve hours either way, and the averages follow.
+- Times are read in the phone's zone by its rules on that day. Another zone is a
+  move of an hour or more.
+- A file dated more than two days outside its event is a car with the wrong date:
+  the event's date is used with the file's time, and the page says so. If the event
+  ran for more than one day, nothing says which, and the session is left out.
+- A clock lined up by eye is good to a minute or so. That does little to an average
+  and moves the trace along the lap, and the page says that too.
+
+**What Apple Health can answer.** It reads past samples by date, however old. From iOS
+27 a driver can share only the recent part of their history
+([`getEarliestAuthorizedSampleDate`](https://developer.apple.com/documentation/healthkit/hkhealthstore/getearliestauthorizedsampledate(for:completion:))),
+so an event before that date says the app can't tell, not that there is none. The
+sparse-data rules are the same: with no workout running, a watch may have nothing.
+
+**What is read and sent.** Opening an event reads heart rate for thirteen hours on each
+side of its recordings, so moving the clock needs no second read. It stays in memory.
+Only readings inside laps are sent, by the route a recorded session uses, when the
+driver taps *Add*; doing it again replaces them.
+
+| Route | |
+|---|---|
+| `GET /me/heart-rate/past` | The driver's imports with a date and time in the file name: `{ sessions: [{ id, label, event_id, track_name, start_date, days, file, recorded: { date, time }, has_heart_rate, laps: [{ lap_num, time_ms, start_ms }] }] }` |
+| `PUT /sessions/:id/lap-starts` | `{ laps: [{ lap_num, time_ms, start_ms }] }`, matched on number and time |
+| `POST /events/:id/sessions` | Takes `lap_starts`, one per lap, from an import. Implausible ones are dropped, not refused. |
+
+No reading is sent with a time of day. But for an imported session the server now
+holds what gives one: it always had the file's name, and `start_ms` places the lap in
+it. The privacy policy says so, and `start_ms` is in no response but the first of
+these and the driver's own export.
+
 ## Docs owed (in the same PRs)
 
 - `site/docs/privacy.html` with a new effective date: what is read, that it is
@@ -374,6 +437,9 @@ What the iPhone does that the sections above don't say, or say differently:
   every full lap, and a trace that follows the chart cursor.
 - A once-a-minute source shows averages marked with their count, and no peak.
 - A ring that syncs the next day fills the laps in when the app is next opened.
+- A past PDR session gets heart rate on its laps once its video is chosen again, and
+  never on a lap whose place isn't known. A car clock an hour out can be seen and
+  corrected before anything is stored.
 - Turning it off leaves no heart rate on the server or the phone.
 - The privacy test passes.
 

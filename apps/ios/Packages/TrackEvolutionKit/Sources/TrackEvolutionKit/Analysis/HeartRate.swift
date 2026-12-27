@@ -86,6 +86,17 @@ public enum HeartRate {
         }
     }
 
+    /// Where in its file each lap began, in whole ms, one per lap in the order
+    /// they are saved: `lap_starts` in `POST /events/:id/sessions`. Nil for a lap
+    /// with no place in the file, and nil altogether when no lap has one.
+    public static func lapStarts(_ laps: [TimedLap]) -> [Int?]? {
+        let starts: [Int?] = laps.map { lap in
+            guard let t = lap.startT, t.isFinite, t >= 0 else { return nil }
+            return JSMath.roundToInt(t * 1000)
+        }
+        return starts.contains { $0 != nil } ? starts : nil
+    }
+
     /// The source with the most readings inside the laps; a tie goes to the
     /// name that sorts first. Readings from two devices are never mixed.
     public static func pickSource(_ samples: [Sample], _ windows: [Window]) -> String? {

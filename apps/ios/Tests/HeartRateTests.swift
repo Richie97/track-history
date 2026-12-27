@@ -98,6 +98,52 @@ final class HeartRateTests: XCTestCase {
         XCTAssertEqual(HeartRateSettingsCard.lastLine(nil), "No session has a reading yet.")
     }
 
+    // MARK: - Sync rates
+
+    private func past(_ id: Int, event: Int = 1, starts: [Int?] = [60_000], has: Bool = false) -> HeartRatePast.Session {
+        .init(
+            id: id, eventId: event, trackName: "Test Ring", startDate: "2026-05-02", file: "260502_091500_0000\(id)_.mp4",
+            recorded: .init(date: "2026-05-02", time: "09:15:00"), hasHeartRate: has,
+            laps: [.init(lapNum: 1, timeMs: 120_000, startMs: starts[0])]
+        )
+    }
+
+    func testPastSessionsAreGroupedInTheServersOrder() {
+        let events = HeartRatePastModel.group([past(3, event: 9), past(1), past(4, event: 9, has: true), past(2)])
+        XCTAssertEqual(events.map(\.id), [9, 1])
+        XCTAssertEqual(events[0].sessions.map(\.id), [3, 4])
+        XCTAssertEqual(HeartRatePastScreen.summary(events[0]), "2 recordings, 1 with heart rate")
+        XCTAssertEqual(HeartRatePastScreen.summary(events[1]), "2 recordings")
+    }
+
+    func testTheClockSaysHowFarItWasMoved() {
+        XCTAssertEqual(HeartRatePastModel.shiftText(0), "Used as it is")
+        XCTAssertEqual(HeartRatePastModel.shiftText(4), "Moved 4 min later")
+        XCTAssertEqual(HeartRatePastModel.shiftText(-61), "Moved 1 h 1 min earlier")
+        let model = HeartRatePastModel()
+        for _ in 0..<20 { model.move(1, by: 60) }
+        XCTAssertEqual(model.shift[1], HeartRatePastModel.MAX_SHIFT_H * 60)
+    }
+
+    func testTheChartKeepsBothPlacesInViewAndSpeaksTheComparison() {
+        let hour = 3_600_000.0
+        let domain = HeartRateDayChart.domain(base: 10 * hour...11 * hour, recordings: [12 * hour...13 * hour])
+        XCTAssertEqual(domain, 9 * hour...14 * hour)
+        XCTAssertNil(HeartRateDayChart.domain(base: nil, recordings: []))
+        let minutes = [HeartRatePast.Minute(ms: 1, bpm: 80), HeartRatePast.Minute(ms: 10, bpm: 150)]
+        XCTAssertEqual(HeartRateDayChart.spoken(minutes, [5...15]), "150 average during recordings, 80 average outside them")
+        XCTAssertEqual(HeartRateDayChart.spoken([], [5...15]), "No heart rate")
+    }
+
+    /// An import says where its laps began; a phone recording never does.
+    func testOnlyAnImportSendsItsLapStarts() {
+        let lap = ParsedLap(timeMs: 120_000, estimated: false, startT: 10.5, endT: 130.5)
+        let imported = ParsedTelemetry(kind: .pdr, date: nil, time: nil, durationS: 200, laps: [lap], gps: nil, needsLine: false)
+        let recorded = ParsedTelemetry(kind: .live, date: nil, time: nil, durationS: 200, laps: [lap], gps: nil, needsLine: false)
+        XCTAssertEqual(ReviewModel.lapStarts(imported), [10_500])
+        XCTAssertNil(ReviewModel.lapStarts(recorded))
+    }
+
     // MARK: - The file
 
     private func folder() -> URL {

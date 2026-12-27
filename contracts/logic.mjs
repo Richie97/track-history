@@ -4540,6 +4540,12 @@ console.log("wrote contracts/logic/lap-axis.json");
       expected: HR.heartSeries([[0, 120], [2.5, 131], [8.9, 144], [9, 145]], speed, 20, 9000),
       withoutSpeed: HR.heartSeries([[0, 120]], null, 20, 9000),
     },
+    // `lap_starts` in POST /events/:id/sessions: none, all, and a lap with no
+    // place in the file among ones that have it.
+    starts: [[], laps.slice(3), laps.slice(0, 3), laps, [{ timeMs: 90000, startT: 0.0004, endT: 90 }]].map((list) => ({
+      laps: list,
+      expected: HR.lapStarts(list),
+    })),
     pending: entries.map((c) => ({ ...c, state: HR.pendingState(c.entry, c.nowMs) })),
   };
   writeFileSync(path.join(OUT_DIR, "heart-rate.json"), JSON.stringify(heartRateFixture, null, 2) + "\n");

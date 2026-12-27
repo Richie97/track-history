@@ -1495,6 +1495,13 @@ final class ReviewModel {
         }
     }
 
+    /// How far into an imported file each lap began, so heart rate can be looked
+    /// for later (NS-63). A phone recording's own clock never leaves the phone.
+    static func lapStarts(_ parsed: ParsedTelemetry) -> [Int?]? {
+        guard parsed.kind != .live else { return nil }
+        return HeartRate.lapStarts(parsed.laps.map { .init(timeMs: $0.timeMs, startT: $0.startT, endT: $0.endT) })
+    }
+
     /// One reviewed item as the body of `POST /events/:id/sessions`.
     private func sessionDraft(for item: ReviewItem, _ parsed: ParsedTelemetry) -> SessionDraft {
         let label = item.label.trimmingCharacters(in: .whitespaces)
@@ -1509,7 +1516,8 @@ final class ReviewModel {
             trace: parsed.bestLapTrace,
             // Where that line lies (NS-53), so it can open on a real map.
             traceGeo: parsed.traceGeo,
-            channels: parsed.lapChannels
+            channels: parsed.lapChannels,
+            lapStarts: Self.lapStarts(parsed)
         )
     }
 

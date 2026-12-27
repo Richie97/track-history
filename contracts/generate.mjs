@@ -673,6 +673,25 @@ async function captureAll(api, anon, f) {
     "[seconds into the lap, bpm]. Pro (402 otherwise), and in no other response.",
     "src/routes/heartRate.ts", await api("GET", `/events/${ev}/heart-rate`));
 
+  // Sync rates: a past import, whose recording's name carries its date and time.
+  const past = await api("POST", `/events/${ev}/sessions`, {
+    label: "PDR 09:15:00", notes: "Imported from 260502_091500_00001_.mp4", laps: [128_900, 127_300],
+  });
+  await api("PUT", `/sessions/${past.body.id}/lap-starts`, { laps: [{ lap_num: 1, time_ms: 128_900, start_ms: 141_200 }] });
+  record("heart-rate-past", "GET", "/me/heart-rate/past",
+    "Imported sessions whose recording's file name carries a date and time, for a phone to look for heart rate in. " +
+    "`recorded` is the recorder's own clock, with no zone; `start_ms` is where in the recording the lap began, null " +
+    "when it isn't known.",
+    "src/routes/heartRate.ts", await api("GET", "/me/heart-rate/past"));
+  record("session-lap-starts-set", "PUT", "/sessions/:id/lap-starts",
+    "Store where in its recording each lap began, read from the file on the phone: `laps` is how many matched one of " +
+    "the session's by number and time.",
+    "src/routes/heartRate.ts",
+    await api("PUT", `/sessions/${past.body.id}/lap-starts`, {
+      laps: [{ lap_num: 1, time_ms: 128_900, start_ms: 141_200 }, { lap_num: 2, time_ms: 127_300, start_ms: 270_100 }],
+    }));
+  await api("DELETE", `/sessions/${past.body.id}`);
+
   // The unit system is display-only, so the fixture is left on the default
   // afterwards: every other golden must read the way the app always has.
   record("units-set", "PUT", "/me/units",
@@ -1237,6 +1256,7 @@ const EXPECTED_ROUTES = [
   // Heart rate on laps (NS-63).
   "GET /me/heart-rate", "PUT /me/heart-rate", "DELETE /me/heart-rate",
   "GET /events/:id/heart-rate", "PUT /sessions/:id/heart-rate", "DELETE /sessions/:id/heart-rate",
+  "GET /me/heart-rate/past", "PUT /sessions/:id/lap-starts",
   "GET /events", "POST /events", "GET /events/:id", "PUT /events/:id", "DELETE /events/:id",
   "PUT /events/:id/setups/:day", "DELETE /events/:id/setups/:day", "GET /events/:id/setups/prefill",
   "POST /events/:id/sessions", "PUT /sessions/:id", "DELETE /sessions/:id",

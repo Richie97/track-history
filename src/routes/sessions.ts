@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import type { AppContext } from "../types";
 import { insertLaps, ownedSession } from "../db";
-import { sanitizeChannels, sanitizeLaps, sanitizeTrace } from "../lib/validate";
+import { sanitizeChannels, sanitizeLaps, sanitizeLapStarts, sanitizeTrace } from "../lib/validate";
 import { sanitizeTraceGeo, trackPlace, type TraceGeo } from "../lib/geo";
 import { buildSamplesSession, channelNames, parseSamplesRequest } from "../lib/samples";
 import { findDuplicateSession } from "../lib/devicePlacement";
@@ -36,7 +36,7 @@ function insertSession(
 
 sessions.post("/events/:id/sessions", async (c) => {
   const eventId = c.req.param("id");
-  const body = await c.req.json<{ label?: string; notes?: string; laps?: number[]; trace?: unknown; trace_geo?: unknown; channels?: unknown }>();
+  const body = await c.req.json<{ label?: string; notes?: string; laps?: number[]; lap_starts?: unknown; trace?: unknown; trace_geo?: unknown; channels?: unknown }>();
   const trace = sanitizeTrace(body.trace);
   if (trace === undefined) return c.json({ error: "invalid trace" }, 400);
   const channels = sanitizeChannels(body.channels);
@@ -60,7 +60,7 @@ sessions.post("/events/:id/sessions", async (c) => {
     traceGeo,
   });
   if (!session) return c.json({ error: "not found" }, 404);
-  await insertLaps(c.env.DB, session.id, laps);
+  await insertLaps(c.env.DB, session.id, laps, sanitizeLapStarts(body.lap_starts, body.laps));
   return c.json({ id: session.id }, 201);
 });
 

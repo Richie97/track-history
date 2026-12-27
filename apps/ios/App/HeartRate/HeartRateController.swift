@@ -175,6 +175,38 @@ final class HeartRateController {
         sessionSaved(id: id, windows: windows)
     }
 
+    // MARK: - Past sessions (Sync rates)
+
+    /// What *Sync rates* reads: only when the driver has opened it, and only while
+    /// the switch is on and this phone has been asked.
+    func pastHeartRate(from startMs: Double, to endMs: Double) async throws -> HeartRateReadout {
+        guard permission == .on else { return HeartRateReadout() }
+        return try await health.heartRate(from: startMs, to: endMs)
+    }
+
+    func earliestReadable() async -> Date? { await health.earliestReadable() }
+
+    func pastSessions() async throws -> [HeartRatePast.Session] {
+        try await auth.api.pastHeartRateSessions().sessions
+    }
+
+    func storeLapStarts(sessionId: Int, _ laps: [HeartRatePast.LapStart]) async throws {
+        _ = try await auth.api.putLapStarts(sessionId: sessionId, laps)
+    }
+
+    /// Match one past session's laps to what was read, and store it. False when no
+    /// lap got a reading. The driver asked for it by name, so readings deleted
+    /// earlier may come back: `again` isn't sent.
+    func addPast(_ session: HeartRatePast.Session, startedAtMs: Double, from readout: HeartRateReadout) async throws -> Bool {
+        guard permission == .on else { return false }
+        let windows = HeartRatePast.windows(session, startedAtMs: startedAtMs)
+        guard var body = HeartRate.sessionHeartRate(readout.samples, windows) else { return false }
+        body.source = readout.names[body.source] ?? "Health app"
+        _ = try await auth.api.putHeartRate(sessionId: session.id, body)
+        revision += 1
+        return true
+    }
+
     // MARK: - Lifecycle
 
     /// The app is in front, or an account has just loaded.

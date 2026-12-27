@@ -15,6 +15,7 @@ struct HeartRateSettingsCard: View {
     @State private var settings: HeartRateSettings?
     @State private var couldNotLoad = false
     @State private var showingPage = false
+    @State private var showingPast = false
     @State private var confirmingOff = false
     @State private var confirmingDelete = false
     @State private var working = false
@@ -74,6 +75,17 @@ struct HeartRateSettingsCard: View {
         if !Entitlement.canViewHeartRate(auth.entitlement) {
             Text("It shows on your laps while you have Pro.")
                 .teStyle(.sm)
+                .foregroundStyle(Color(.textMuted))
+        }
+        if heart.isAvailable && heart.phoneAsked {
+            Button("Sync rates") { showingPast = true }
+                .buttonStyle(TEButtonStyle(kind: .accent))
+                .disabled(working)
+                .accessibilityIdentifier("heartRateSync")
+                .accessibilityHint("Looks for heart rate in sessions you imported earlier")
+                .sheet(isPresented: $showingPast) { HeartRatePastScreen() }
+            Text("Finds heart rate for sessions you imported earlier, from the date and time in each recording's file name.")
+                .teStyle(.xs)
                 .foregroundStyle(Color(.textMuted))
         }
         Button("Turn off and delete") { confirmingOff = true }
@@ -169,8 +181,8 @@ struct HeartRatePage: View {
                     .foregroundStyle(Color(.textBody))
                 TECard {
                     VStack(alignment: .leading, spacing: 16) {
-                        fact("What the app reads", "Your heart rate from Apple Health, for the time your laps took. Nothing else is read, and nothing is written there.")
-                        fact("Where it's stored", "With your Track Evolution account, so you can see it on the web too. The time of day stays on this phone.")
+                        fact("What the app reads", "Your heart rate from Apple Health, for the time your laps took. If you use Sync rates for past sessions, also the hours around them, so you can check the car's clock. Nothing else is read, and nothing is written there.")
+                        fact("Where it's stored", "With your Track Evolution account, so you can see it on the web too. For laps you record, the time of day stays on this phone.")
                         fact("Who sees it", "Only you. Never a coach, a shared page, a leaderboard or an AI assistant.")
                         fact("Before you go out", "Start a workout on your watch, or an activity in your ring's app. Without one, most watches and rings read too rarely to say much about a lap.")
                     }

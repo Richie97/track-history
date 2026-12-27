@@ -145,6 +145,10 @@ class HeartRateTest {
             assertTrue(abs(want.d - got.d) <= 1e-9) { "$want vs $got" }
         }
         assertTrue(HeartRate.heartSeries(f.series.readings, null, 20.0, 9000).isEmpty())
+        assertTrue(f.starts.size >= 5)
+        for (c in f.starts) {
+            assertEquals(c.expected, HeartRate.lapStarts(c.laps.map { HeartRate.TimedLap(it.timeMs, it.startT, it.endT) }))
+        }
         for (c in f.pending) {
             assertEquals(c.state, HeartRate.pendingState(c.entry.savedAtMs, c.entry.lookedAtMs, c.nowMs), c.name)
         }
@@ -158,8 +162,12 @@ class HeartRateTest {
         val summaries: List<SummaryCase>,
         val sessionAverages: List<Average>,
         val series: Series,
+        val starts: List<Starts>,
         val pending: List<Pending>,
     )
+
+    @Serializable
+    private data class Starts(val laps: List<LapIn>, val expected: List<Int?>? = null)
 
     @Suppress("PropertyName")
     @Serializable

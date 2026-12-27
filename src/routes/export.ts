@@ -185,7 +185,7 @@ async function writeLogbook(db: D1Database, userId: number, telemetry: boolean, 
       .bind(userId),
     db
       .prepare(
-        `SELECT l.id, l.session_id, l.lap_num, l.time_ms, l.device_timed,
+        `SELECT l.id, l.session_id, l.lap_num, l.time_ms, l.start_ms, l.device_timed,
                 k.duration_ms AS clip_duration_ms, k.lap_offset_ms AS clip_lap_offset_ms,
                 k.size_bytes AS clip_size_bytes, k.created_at AS clip_created_at,
                 h.source AS hr_source, h.avg_bpm AS hr_avg, h.max_bpm AS hr_max, h.readings AS hr_readings

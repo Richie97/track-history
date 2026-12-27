@@ -134,6 +134,10 @@ public struct SessionDraft: Encodable, Hashable, Sendable {
     public var notes: String?
     /// Lap times in integer milliseconds.
     public var laps: [Int]?
+    /// Where in the imported file each lap began, in ms, beside ``laps``
+    /// (NS-63): what a later look for heart rate places the laps by. Never a
+    /// phone recording's.
+    public var lapStarts: [Int?]?
     /// Best-lap GPS trace in local metres.
     public var trace: [TracePoint]?
     /// Where ``trace`` lies on Earth (NS-53): the origin it was projected
@@ -149,11 +153,13 @@ public struct SessionDraft: Encodable, Hashable, Sendable {
         laps: [Int]? = nil,
         trace: [TracePoint]? = nil,
         traceGeo: TraceGeo? = nil,
-        channels: SessionChannels? = nil
+        channels: SessionChannels? = nil,
+        lapStarts: [Int?]? = nil
     ) {
         self.label = label
         self.notes = notes
         self.laps = laps
+        self.lapStarts = lapStarts
         self.trace = trace
         self.traceGeo = trace == nil ? nil : traceGeo
         self.channels = channels
@@ -161,6 +167,7 @@ public struct SessionDraft: Encodable, Hashable, Sendable {
 
     public enum CodingKeys: String, CodingKey {
         case label, notes, laps, trace, channels
+        case lapStarts = "lap_starts"
         case traceGeo = "trace_geo"
     }
 }

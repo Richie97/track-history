@@ -110,6 +110,24 @@
       "source": "src/routes/heartRate.ts"
     },
     {
+      "name": "heart-rate-past",
+      "file": "heart-rate-past.json",
+      "method": "GET",
+      "path": "/me/heart-rate/past",
+      "status": 200,
+      "description": "Imported sessions whose recording's file name carries a date and time, for a phone to look for heart rate in. `recorded` is the recorder's own clock, with no zone; `start_ms` is where in the recording the lap began, null when it isn't known.",
+      "source": "src/routes/heartRate.ts"
+    },
+    {
+      "name": "session-lap-starts-set",
+      "file": "session-lap-starts-set.json",
+      "method": "PUT",
+      "path": "/sessions/:id/lap-starts",
+      "status": 200,
+      "description": "Store where in its recording each lap began, read from the file on the phone: `laps` is how many matched one of the session's by number and time.",
+      "source": "src/routes/heartRate.ts"
+    },
+    {
       "name": "units-set",
       "file": "units-set.json",
       "method": "PUT",

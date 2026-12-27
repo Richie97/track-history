@@ -73,6 +73,16 @@ public object HeartRate {
     }
 
     /**
+     * Where in its file each lap began, in whole ms, one per lap in the order
+     * they are saved: `lap_starts` in `POST /events/:id/sessions`. Null for a lap
+     * with no place in the file, and null altogether when no lap has one.
+     */
+    public fun lapStarts(laps: List<TimedLap>): List<Int?>? {
+        val starts = laps.map { lap -> lap.startT?.takeIf { it.isFinite() && it >= 0 }?.let { JsMath.roundToInt(it * 1000) } }
+        return starts.takeIf { list -> list.any { it != null } }
+    }
+
+    /**
      * The source with the most readings inside the laps; a tie goes to the name
      * that sorts first. Readings from two devices are never mixed.
      */
