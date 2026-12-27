@@ -220,6 +220,11 @@ public enum HeartRatePast {
     public struct Minute: Hashable, Sendable {
         public var ms: Double
         public var bpm: Double
+
+        public init(ms: Double, bpm: Double) {
+            self.ms = ms
+            self.bpm = bpm
+        }
     }
 
     /// The readings between two instants as a mean a minute, from the source that
