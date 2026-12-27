@@ -3,6 +3,7 @@ package app.trackevolution.core.telemetry
 import app.trackevolution.core.Gate
 import app.trackevolution.core.GeoTrace
 import app.trackevolution.core.GpsPoint
+import app.trackevolution.core.HeartRate
 import app.trackevolution.core.JsMath
 import app.trackevolution.core.Units
 import app.trackevolution.core.model.UnitSystem
@@ -43,6 +44,15 @@ public object Telemetry {
      * PDR one and vice versa.
      */
     public fun parseTelemetryFile(source: TelemetryByteSource, fileName: String? = null): ParsedTelemetry {
+        val parsed = parseByKind(source, fileName)
+        // A file that doesn't say inside when it was recorded may say so in its
+        // name. Without that, an import with no event picked dates its event today.
+        if (parsed.date != null) return parsed
+        val clock = HeartRate.recordingClock(fileName) ?: return parsed
+        return parsed.copy(date = clock.date, time = parsed.time ?: clock.time)
+    }
+
+    private fun parseByKind(source: TelemetryByteSource, fileName: String?): ParsedTelemetry {
         val name = fileName?.lowercase()
         if (fileName != null && name != null && name.endsWith(".vbo")) {
             return TelemetryChannels.attachLapChannels(VBO.parseVboText(readText(source), fileName))

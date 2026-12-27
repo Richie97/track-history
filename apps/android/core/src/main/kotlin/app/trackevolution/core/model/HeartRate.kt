@@ -91,3 +91,38 @@ public data class HeartRateSettings(val on: Boolean, val last: Last? = null) {
         val source: String,
     )
 }
+
+/**
+ * `GET /api/me/heart-rate/past`: imported sessions whose recording's file name
+ * carries a date and time, for a phone to look for heart rate in (NS-63 ticket 4,
+ * the iPhone's *Sync rates*). No Android screen reads it yet.
+ */
+@Serializable
+public data class HeartRatePastSessions(val sessions: List<HeartRatePastSession>)
+
+@Serializable
+public data class HeartRatePastSession(
+    val id: Int,
+    val label: String? = null,
+    @SerialName("event_id") val eventId: Int,
+    @SerialName("track_name") val trackName: String,
+    @SerialName("start_date") val startDate: String,
+    val days: Int,
+    val file: String,
+    val recorded: Recorded,
+    @SerialName("has_heart_rate") val hasHeartRate: Boolean,
+    @SerialName("clock_shift_min") val clockShiftMin: Int? = null,
+    val laps: List<Lap>,
+) {
+    /** The recorder's own clock as the file name has it, with no zone. */
+    @Serializable
+    public data class Recorded(val date: String, val time: String)
+
+    /** [startMs] is from the recording's start to the lap's; null when it isn't known. */
+    @Serializable
+    public data class Lap(
+        @SerialName("lap_num") val lapNum: Int,
+        @SerialName("time_ms") val timeMs: Int,
+        @SerialName("start_ms") val startMs: Int? = null,
+    )
+}

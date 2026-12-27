@@ -169,3 +169,46 @@ export function pendingState(entry, nowMs) {
 export function readingCount(body) {
   return (body?.laps ?? []).reduce((n, l) => n + l.readings.length, 0);
 }
+
+// --- past sessions (Sync rates) ----------------------------------------------
+// An imported session can be matched later, from the time in its recording's
+// file name and from how far into the file each lap began (`laps.start_ms`).
+// The server reads the names (GET /me/heart-rate/past); a phone does the rest.
+
+// Where in its file each lap began, in whole ms, one per lap in the order they
+// are saved: `lap_starts` in POST /events/:id/sessions. Null for a lap with no
+// place in the file, and null altogether when no lap has one.
+export function lapStarts(laps) {
+  const starts = (laps ?? []).map((l) => (finite(l?.startT) && l.startT >= 0 ? Math.round(l.startT * 1000) : null));
+  return starts.some((s) => s != null) ? starts : null;
+}
+
+// The file a session's notes say it came from ("Imported from X — lap times
+// derived …", js/import/ui.js), or null. Only the first line: a driver may
+// have typed below it.
+export function importedFile(notes) {
+  const m = /^Imported from (.+)$/m.exec(String(notes ?? "").split("\n")[0].trim());
+  return m ? m[1].split(" \u2014 ")[0].trim() || null : null;
+}
+
+// The date and time in a recording's file name, as the recorder's own clock
+// had them, with no time zone: { date: "yyyy-mm-dd", time: "hh:mm:ss" }, or
+// null for a name with no such thing. Two shapes: a Corvette's
+// "260502_091500_…" (yymmdd_hhmmss, at the front), and a full year with any
+// or no separators ("recording-2026-06-06-09-53-45", "20260606_095345").
+export function recordingClock(name) {
+  const s = String(name ?? "");
+  const m = /(?:^|\D)(20\d\d)([-_.]?)(\d\d)\2(\d\d)[-_. T]+(\d\d)([-_.:]?)(\d\d)\6(\d\d)(?!\d)/.exec(s);
+  let parts = m ? [m[1], m[3], m[4], m[5], m[7], m[8]] : null;
+  if (!parts) {
+    const c = /^(\d\d)(\d\d)(\d\d)_(\d\d)(\d\d)(\d\d)(?!\d)/.exec(s);
+    if (!c) return null;
+    parts = [`20${c[1]}`, ...c.slice(2)];
+  }
+  const [y, mo, d, h, mi, se] = parts.map(Number);
+  if (h > 23 || mi > 59 || se > 59) return null;
+  // A real day of the calendar: Date rolls the 31st of February into March.
+  const day = new Date(Date.UTC(y, mo - 1, d));
+  if (day.getUTCMonth() !== mo - 1 || day.getUTCDate() !== d) return null;
+  return { date: `${parts[0]}-${parts[1]}-${parts[2]}`, time: `${parts[3]}:${parts[4]}:${parts[5]}` };
+}

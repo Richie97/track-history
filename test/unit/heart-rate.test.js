@@ -3,11 +3,12 @@ import { describe, expect, it } from "vitest";
 import { axisFrame } from "../../public/js/lap-axis.js";
 import { canViewHeartRate } from "../../public/js/entitlement.js";
 import {
-  heartSeries, heartSummary, heartText, lapReadings, lapWindows, pendingState, pickSource, readingCount, sessionHeartAvg, sessionHeartRate,
+  heartSeries, heartSummary, heartText, importedFile, lapReadings, lapStarts, lapWindows, recordingClock, pendingState, pickSource, readingCount, sessionHeartAvg, sessionHeartRate,
 } from "../../public/js/heart-rate.js";
 import {
   HEART_KEY, heartAt, heartByLap, heartChartSvg, heartPanelChart, heartSettingsHtml, heartStatItem, heartTraces, lapHeartHtml,
 } from "../../public/js/heart-rate-view.js";
+import { importSessionBody } from "../../public/js/import/ui.js";
 import { cachePut, cachedGet, forgetHeartRate, isQueueable, resetOfflineForTests } from "../../public/js/offline.js";
 
 // Heart rate on laps (NS-63). Every reading here is made up.
@@ -278,5 +279,41 @@ describe("where heart rate is never kept", () => {
     expect(canViewHeartRate({ tier: "pro" })).toBe(true);
     expect(canViewHeartRate({ tier: "free" })).toBe(false);
     expect(canViewHeartRate(null)).toBe(false);
+  });
+});
+
+// Every file name here is made up.
+describe("past sessions", () => {
+  it("read the date and time in a recording's file name", () => {
+    expect(recordingClock("260502_091500_00001_.mp4")).toEqual({ date: "2026-05-02", time: "09:15:00" });
+    for (const name of ["recording-2026-06-06-09-53-45.vbo", "20260606_095345.mp4", "Lap 2026-06-06 09.53.45.mov", "2026.06.06T09:53:45.csv"])
+      expect(recordingClock(name), name).toEqual({ date: "2026-06-06", time: "09:53:45" });
+  });
+
+  it("don't invent one", () => {
+    for (const name of [
+      "GX010042.MP4", "SCHD0001.MOV", "session.vbo", "", null,
+      "260231_091500_00001_.mp4", "261302_091500_00001_.mp4", "260502_251500_00001_.mp4", "260502_096000_00001_.mp4",
+      "1260502_091500.mp4", "260502_0915001.mp4", "copy 260502_091500.mp4", "2026-06-06.vbo", "20260606_0953.mp4",
+    ])
+      expect(recordingClock(name), String(name)).toBeNull();
+  });
+
+  it("take the file from the notes the importer wrote", () => {
+    expect(importedFile("Imported from 260502_091500_00001_.mp4")).toBe("260502_091500_00001_.mp4");
+    expect(importedFile("Imported from a b.vbo \u2014 lap times derived from GPS start/finish crossings (~\u00b10.1\u20130.3s)")).toBe("a b.vbo");
+    expect(importedFile("Imported from a.mp4\nLost the rear in T3")).toBe("a.mp4");
+    for (const notes of [null, "", "Recorded with the in-app lap timer", "Fun day. Imported from a.mp4"]) expect(importedFile(notes)).toBeNull();
+  });
+
+  it("send where each lap began, and never for a phone recording", () => {
+    const laps = [{ timeMs: 90000, startT: 61.2344, endT: 151.2344 }, { timeMs: 91000 }];
+    expect(lapStarts(laps)).toEqual([61234, null]);
+    expect(lapStarts([{ timeMs: 91000 }])).toBeNull();
+    expect(lapStarts(undefined)).toBeNull();
+    const body = (kind, l = laps) => importSessionBody({ file: "a.mp4", parsed: { kind, laps: l } }, "x");
+    expect(body("pdr").lap_starts).toEqual([61234, null]);
+    expect(body("live")).not.toHaveProperty("lap_starts");
+    expect(body("pdr", [{ timeMs: 91000 }])).not.toHaveProperty("lap_starts");
   });
 });

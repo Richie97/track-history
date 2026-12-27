@@ -4,6 +4,17 @@ import { buildGpmfMp4, buildPdrDeltaMp4, buildPdrMp4, buildPdrRealMp4, buildVboT
 import { emptyMp4 } from "./gpmf.test.js";
 
 describe("parseTelemetryFile dispatch", () => {
+  it("dates a file by its name when nothing inside says", async () => {
+    const parse = (name) => parseTelemetryFile(new File([buildPdrMp4()], name));
+    expect(await parse("lap.mp4")).toMatchObject({ date: null, time: null });
+    expect(await parse("260502_091500_00001_.mp4")).toMatchObject({ date: "2026-05-02", time: "09:15:00" });
+    // What the file itself says wins.
+    const text = buildVboText(circleTrace());
+    const inside = await parseTelemetryFile(new File([text], "session.vbo"));
+    expect(inside.date).toBeTruthy();
+    expect((await parseTelemetryFile(new File([text], "260502_091500_00001_.vbo"))).date).toBe(inside.date);
+  });
+
   it("still parses Corvette PDR MP4s exactly as before (regression)", async () => {
     // beacons at 100s / 147.12s / 194.24s -> two exact laps of 47.12s
     const file = new File([buildPdrMp4()], "pdr-session.mp4");

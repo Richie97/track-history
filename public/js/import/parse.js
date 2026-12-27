@@ -23,6 +23,7 @@ import { parseTrackPrecisionCsvFile } from "./csv.js";
 import { lapTrace, projectTrace, traceOrigin } from "./geo.js";
 import { recoverPdrLaps } from "./pdr-laps.js";
 import { attachLapChannels } from "./channels.js";
+import { recordingClock } from "../heart-rate.js";
 
 export const SUPPORTED_EXT = /\.(mp4|mov|vbo|csv)$/i;
 
@@ -31,7 +32,17 @@ export const SUPPORTED_EXT = /\.(mp4|mov|vbo|csv)$/i;
 // parsed shape and reuses the review + line-picker flow on those platforms.
 export const KIND_LABELS = { pdr: "PDR", gopro: "GoPro", smartycam: "SmartyCam", vbo: "VBO", trackprecision: "Track Precision", live: "Recorded" };
 
+// A file that doesn't say inside when it was recorded may say so in its name
+// ("260502_091500_…" on a Corvette's). Without that, an import with no event
+// picked would date its event today.
 export async function parseTelemetryFile(file) {
+  const parsed = await parseByKind(file);
+  if (parsed.date) return parsed;
+  const clock = recordingClock(file.name);
+  return clock ? { ...parsed, date: clock.date, time: parsed.time ?? clock.time } : parsed;
+}
+
+async function parseByKind(file) {
   const name = file.name.toLowerCase();
   if (name.endsWith(".vbo")) return attachLapChannels(await parseVboFile(file));
   // Porsche Track Precision's CSV export — the only CSV layout read.

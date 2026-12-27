@@ -131,7 +131,7 @@
       personal track-day logbook operated by Speedshift LLC — free to use, with
       an optional Track Evolution Pro subscription. This policy explains, in
       plain language, what data the app collects and what happens to it.
-      <em>Effective December 26, 2026.</em>
+      <em>Effective December 27, 2026.</em>
     </p>
 
     <div class="callout">
@@ -193,9 +193,12 @@
         then asks you separately whether the app may read heart rate from
         Apple Health or Health Connect. We read heart rate and nothing else
         from there, and write nothing to it. Only the readings that fall
-        inside laps you recorded with the app are sent to us: how far into
+        inside laps you recorded with the app, or inside past sessions you choose
+        in <em>Sync rates</em> or import with <em>Add heart rate</em> on, are
+        sent to us: how far into
         the lap each one was, its beats per minute, and the kind of device
-        or app it came from. The time of day stays on your phone. See
+        or app it came from. For
+        laps you record with the app, the time of day stays on your phone. See
         <a href="#heart-rate">heart rate</a> below.</li>
       <li><strong>A notification address for your phone, if you turn
         comment notifications on.</strong> When you allow notifications in
@@ -268,7 +271,8 @@
       our servers. The only thing stored is what you choose to save at the end of
       an import: the resulting sessions and lap times, plus the
       telemetry-derived extras the app shows — the best lap's GPS racing line and
-      per-lap channel data (speed, RPM, lateral G) — as ordinary logbook entries.
+      per-lap channel data (speed, RPM, lateral G) — as ordinary logbook entries,
+      with the file's name and how far into the recording each lap began.
       The recordings themselves are never stored.
     </p>
     <p id="lap-video">
@@ -321,7 +325,9 @@
     <h2 id="heart-rate">Heart rate</h2>
     <p>
       Heart rate is stored only while you have it turned on, and only for laps
-      recorded with the mobile app after you turned it on. <strong>Only you can
+      recorded with the mobile app after you turned it on, for recordings you
+      import in the iPhone app with <em>Add heart rate</em> on, and for past imported
+      sessions you add with <em>Sync rates</em> there. <strong>Only you can
       see it.</strong> It is never shown to a coach you invite, on a share
       page or link, on a leaderboard, on a public track page or in a season
       review you share, and it is never given to an AI assistant or the AI
@@ -329,6 +335,16 @@
       with anyone, and nothing about it goes to Google Analytics.
     </p>
     <ul>
+      <li><em>Sync rates</em> looks for heart rate in sessions you imported
+        earlier, and <em>Add heart rate</em> in a recording while you import it.
+        When you open an event in the first, or review an import, the app reads
+        your heart rate for the hours around the recordings and shows it on your
+        phone, so you can check that the car's clock was right. Only the readings
+        inside your laps are sent to us, and only when you add them, or save the
+        import with <em>Add heart rate</em> on. For these
+        sessions the date and time in the recording's file name, which we
+        already store with the session, say when each lap was driven. If you
+        correct the car's clock, we store by how many minutes.</li>
       <li>Turning heart rate off under <strong>Settings → Heart rate</strong>
         deletes every reading we have stored. So does <em>Delete my heart
         rate data</em>, which leaves the setting on. You can also delete it

@@ -34,7 +34,11 @@ final class HeartRateController {
     @ObservationIgnored private var sync: HeartRateSync!
     /// Laps whose session the New Event form hasn't posted yet, by its draft —
     /// the clip uploader's rule (#344).
-    @ObservationIgnored private var staged: [SessionDraft: [HeartRate.Window]] = [:]
+    @ObservationIgnored private var staged: [SessionDraft: Staged] = [:]
+    private struct Staged {
+        var windows: [HeartRate.Window]
+        var clockShiftMin: Int?
+    }
 
     init(auth: AuthController, health: (any HealthReading)? = nil, file: PendingFile? = nil) {
         let file = file ?? PendingFile()
@@ -148,7 +152,7 @@ final class HeartRateController {
     // MARK: - A recorded session is saved
 
     /// The laps' clock windows, from a phone recording only: an import's clock
-    /// isn't this phone's.
+    /// isn't this phone's, so its come from `HeartRateImportModel`.
     static func windows(_ parsed: ParsedTelemetry, startedAtMs: Double?) -> [HeartRate.Window] {
         guard parsed.kind == .live, let startedAtMs else { return [] }
         return HeartRate.lapWindows(
@@ -158,21 +162,65 @@ final class HeartRateController {
     }
 
     /// Never holds the save up: the look goes on behind it.
-    func sessionSaved(id: Int, windows: [HeartRate.Window]) {
-        sync.sessionSaved(id: id, windows: windows)
+    /// `clockShiftMin` is an import's: how far its clock was moved.
+    func sessionSaved(id: Int, windows: [HeartRate.Window], clockShiftMin: Int? = nil) {
+        sync.sessionSaved(id: id, windows: windows, clockShiftMin: clockShiftMin)
         Task { await look() }
     }
 
     /// A review that hands its session to the New Event form: the windows wait
     /// with the draft until the form has posted it.
-    func stage(_ windows: [HeartRate.Window], for draft: SessionDraft) {
-        guard permission == .on, !windows.isEmpty else { return }
-        staged[draft] = windows
+    func stage(_ windows: [HeartRate.Window], clockShiftMin: Int? = nil, for draft: SessionDraft) {
+        guard permission == .on else { return }
+        // Staged again with none is a driver who went back and turned it off.
+        staged[draft] = windows.isEmpty ? nil : Staged(windows: windows, clockShiftMin: clockShiftMin)
     }
 
     func sessionPosted(_ draft: SessionDraft, id: Int) {
-        guard let windows = staged.removeValue(forKey: draft) else { return }
-        sessionSaved(id: id, windows: windows)
+        guard let entry = staged.removeValue(forKey: draft) else { return }
+        sessionSaved(id: id, windows: entry.windows, clockShiftMin: entry.clockShiftMin)
+    }
+
+    // MARK: - Past sessions (Sync rates)
+
+    /// What *Sync rates* reads: only when the driver has opened it, and only while
+    /// the switch is on and this phone has been asked.
+    func pastHeartRate(from startMs: Double, to endMs: Double) async throws -> HeartRateReadout {
+        guard permission == .on else { return HeartRateReadout() }
+        return try await health.heartRate(from: startMs, to: endMs)
+    }
+
+    func earliestReadable() async -> Date? { await health.earliestReadable() }
+
+    func pastSessions() async throws -> [HeartRatePast.Session] {
+        try await auth.api.pastHeartRateSessions().sessions
+    }
+
+    /// How far the driver moved the clock of an event's other recordings, for one
+    /// being imported onto it. Best effort: without it the clock starts as it is.
+    func clockShift(eventId: Int) async -> Int? {
+        guard permission == .on, let sessions = try? await pastSessions() else { return nil }
+        return HeartRatePast.clockShift(sessions.filter { $0.eventId == eventId })
+    }
+
+    func storeLapStarts(sessionId: Int, _ laps: [HeartRatePast.LapStart]) async throws {
+        _ = try await auth.api.putLapStarts(sessionId: sessionId, laps)
+    }
+
+    /// Match one past session's laps to what was read, and store it. False when no
+    /// lap got a reading. The driver asked for it by name, so readings deleted
+    /// earlier may come back: `again` isn't sent.
+    func addPast(
+        _ session: HeartRatePast.Session, startedAtMs: Double, clockShiftMin: Int, from readout: HeartRateReadout
+    ) async throws -> Bool {
+        guard permission == .on else { return false }
+        let windows = HeartRatePast.windows(session, startedAtMs: startedAtMs)
+        guard var body = HeartRate.sessionHeartRate(readout.samples, windows) else { return false }
+        body.source = readout.names[body.source] ?? "Health app"
+        body.clockShiftMin = clockShiftMin
+        _ = try await auth.api.putHeartRate(sessionId: session.id, body)
+        revision += 1
+        return true
     }
 
     // MARK: - Lifecycle

@@ -4412,6 +4412,169 @@
     ],
     "withoutSpeed": []
   },
+  "starts": [
+    {
+      "laps": [],
+      "expected": null
+    },
+    {
+      "laps": [
+        {
+          "timeMs": 125000
+        }
+      ],
+      "expected": null
+    },
+    {
+      "laps": [
+        {
+          "timeMs": 121240,
+          "startT": 130.5,
+          "endT": 251.74
+        },
+        {
+          "timeMs": 122100,
+          "startT": 251.74,
+          "endT": 373.84
+        },
+        {
+          "timeMs": 123870,
+          "startT": 520.25,
+          "endT": 644.12
+        }
+      ],
+      "expected": [
+        130500,
+        251740,
+        520250
+      ]
+    },
+    {
+      "laps": [
+        {
+          "timeMs": 121240,
+          "startT": 130.5,
+          "endT": 251.74
+        },
+        {
+          "timeMs": 122100,
+          "startT": 251.74,
+          "endT": 373.84
+        },
+        {
+          "timeMs": 123870,
+          "startT": 520.25,
+          "endT": 644.12
+        },
+        {
+          "timeMs": 125000
+        }
+      ],
+      "expected": [
+        130500,
+        251740,
+        520250,
+        null
+      ]
+    },
+    {
+      "laps": [
+        {
+          "timeMs": 90000,
+          "startT": 0.0004,
+          "endT": 90
+        }
+      ],
+      "expected": [
+        0
+      ]
+    }
+  ],
+  "clocks": [
+    {
+      "name": "260502_091500_00001_.mp4",
+      "expected": {
+        "date": "2026-05-02",
+        "time": "09:15:00"
+      }
+    },
+    {
+      "name": "recording-2026-06-06-09-53-45.vbo",
+      "expected": {
+        "date": "2026-06-06",
+        "time": "09:53:45"
+      }
+    },
+    {
+      "name": "20260606_095345.mp4",
+      "expected": {
+        "date": "2026-06-06",
+        "time": "09:53:45"
+      }
+    },
+    {
+      "name": "Lap 2026-06-06 09.53.45.mov",
+      "expected": {
+        "date": "2026-06-06",
+        "time": "09:53:45"
+      }
+    },
+    {
+      "name": "2026.06.06T09:53:45.csv",
+      "expected": {
+        "date": "2026-06-06",
+        "time": "09:53:45"
+      }
+    },
+    {
+      "name": "GX010042.MP4",
+      "expected": null
+    },
+    {
+      "name": "",
+      "expected": null
+    },
+    {
+      "name": "260231_091500_00001_.mp4",
+      "expected": null
+    },
+    {
+      "name": "261302_091500_00001_.mp4",
+      "expected": null
+    },
+    {
+      "name": "260502_251500_00001_.mp4",
+      "expected": null
+    },
+    {
+      "name": "260502_096000_00001_.mp4",
+      "expected": null
+    },
+    {
+      "name": "1260502_091500.mp4",
+      "expected": null
+    },
+    {
+      "name": "260502_0915001.mp4",
+      "expected": null
+    },
+    {
+      "name": "copy 260502_091500.mp4",
+      "expected": null
+    },
+    {
+      "name": "2026-06-06.vbo",
+      "expected": null
+    },
+    {
+      "name": "2026-02-31_09-15-00.mp4",
+      "expected": null
+    },
+    {
+      "name": "2026-0606_095345.mp4",
+      "expected": null
+    }
+  ],
   "pending": [
     {
       "name": "just saved",

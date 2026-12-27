@@ -345,3 +345,93 @@ describe("the privacy test", () => {
     expect(await rowsOf(driver)).toBe(3);
   });
 });
+
+// Sync rates (ticket 4). The file names are made up.
+describe("past sessions", () => {
+  const FILE = "260501_091500_00001_.mp4";
+  async function imported(user: User, over: Record<string, unknown> = {}) {
+    const eventId = await createEvent(user.api, { track_name: "Heart Ring" });
+    const res = await user.api("POST", `/events/${eventId}/sessions`, { label: "PDR 09:15:00", notes: `Imported from ${FILE}`, laps: LAPS, ...over });
+    expect(res.status).toBe(201);
+    return { eventId, sessionId: res.body.id as number };
+  }
+  const past = async (user: User) => (await user.api("GET", "/me/heart-rate/past")).body.sessions as any[];
+  const starts = async (user: User) => (await past(user))[0].laps.map((l: any) => l.start_ms);
+
+  it("are the driver's own imports whose file name has a date and a time", async () => {
+    const [user, other] = [await signedInUser(), await signedInUser()];
+    const { eventId, sessionId } = await imported(user, { lap_starts: [60_000, 166_000, 270_500] });
+    await imported(user, { notes: "Imported from GX010042.MP4" });
+    await imported(user, { notes: "Traffic all morning" });
+    await imported(user, { laps: [] });
+    await imported(other);
+    expect(await past(user)).toEqual([
+      {
+        id: sessionId, label: "PDR 09:15:00", event_id: eventId, track_name: "Heart Ring", start_date: "2026-05-01", days: 1,
+        file: FILE, recorded: { date: "2026-05-01", time: "09:15:00" }, has_heart_rate: false, clock_shift_min: null,
+        laps: LAPS.map((t, i) => ({ lap_num: i + 1, time_ms: t, start_ms: [60_000, 166_000, 270_500][i] })),
+      },
+    ]);
+    await switchOn(user);
+    await user.api("PUT", `/sessions/${sessionId}/heart-rate`, bodyFor(LAPS));
+    expect((await past(user))[0].has_heart_rate).toBe(true);
+    expect((await apiClient()("GET", "/me/heart-rate/past")).status).toBe(401);
+  });
+
+  it("remember how far the driver moved the car's clock", async () => {
+    const user = await signedInUser();
+    const { eventId, sessionId } = await imported(user);
+    const put = (over: object) => user.api("PUT", `/sessions/${sessionId}/heart-rate`, { ...bodyFor(LAPS), ...over });
+    await switchOn(user);
+    expect((await put({ clock_shift_min: -63 })).status).toBe(200);
+    expect((await past(user))[0].clock_shift_min).toBe(-63);
+    // A send that doesn't say leaves it, and so does deleting the readings.
+    await put({});
+    await user.api("DELETE", `/sessions/${sessionId}/heart-rate`);
+    expect((await past(user))[0].clock_shift_min).toBe(-63);
+    await put({ clock_shift_min: 0 });
+    expect((await past(user))[0].clock_shift_min).toBe(0);
+    for (const bad of [1.5, "3", 721, -721, true]) expect((await put({ clock_shift_min: bad })).status, String(bad)).toBe(400);
+    expect(JSON.stringify((await user.api("GET", `/events/${eventId}`)).body)).not.toContain("clock_shift");
+    expect(JSON.stringify((await user.api("GET", "/export/logbook.json")).body)).toContain('"clock_shift_min":0');
+  });
+
+  it("keep starts only when there is one plausible start per lap", async () => {
+    for (const lap_starts of [undefined, null, "x", [1, 2], [3, 2, 1], [1, 1, 2], [-1, 2, 3], [1, 2, 1e12], [1, "2", 3]]) {
+      const user = await signedInUser();
+      await imported(user, { lap_starts });
+      expect(await starts(user), JSON.stringify(lap_starts)).toEqual([null, null, null]);
+    }
+    const user = await signedInUser();
+    await imported(user, { lap_starts: [1000.4, null, 270_500] });
+    expect(await starts(user)).toEqual([1000, null, 270_500]);
+    // A time the server drops would shift every start after it.
+    const odd = await signedInUser();
+    await imported(odd, { laps: [LAPS[0], -5, LAPS[2]], lap_starts: [1, 2, 3] });
+    expect(await starts(odd)).toEqual([null, null]);
+  });
+
+  it("take their starts from the recording later, by number and time together", async () => {
+    const [user, other] = [await signedInUser(), await signedInUser()];
+    const { sessionId } = await imported(user);
+    const path = `/sessions/${sessionId}/lap-starts`;
+    const laps = [
+      { lap_num: 1, time_ms: LAPS[0], start_ms: 60_000 },
+      { lap_num: 2, time_ms: LAPS[1] + 1, start_ms: 166_000 },
+      { lap_num: 3, time_ms: LAPS[2], start_ms: 270_500 },
+    ];
+    expect((await user.api("PUT", path, { laps })).body).toEqual({ ok: true, laps: 2 });
+    expect(await starts(user)).toEqual([60_000, null, 270_500]);
+    expect((await other.api("PUT", path, { laps })).status).toBe(404);
+    for (const bad of [null, {}, { laps: [] }, { laps: [{ lap_num: 1, time_ms: 1 }] }, { laps: [laps[2], laps[0]] }, { laps: [{ ...laps[0], start_ms: -1 }] }])
+      expect((await user.api("PUT", path, bad)).status, JSON.stringify(bad)).toBe(400);
+  });
+
+  it("show their starts to nobody else, and to the driver in the export", async () => {
+    const user = await signedInProUser();
+    const { eventId } = await imported(user, { lap_starts: [60_000, 166_000, 270_500] });
+    expect(JSON.stringify((await user.api("GET", `/events/${eventId}`)).body)).not.toContain("start_ms");
+    const file = (await user.api("GET", "/export/logbook.json")).body;
+    expect(JSON.stringify(file)).toContain('"start_ms":166000');
+  });
+});

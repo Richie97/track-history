@@ -121,7 +121,7 @@
 	     HealthKit is deliberately not in UIRequiredDeviceCapabilities: the app
 	     runs without it. -->
 	<key>NSHealthShareUsageDescription</key>
-	<string>Track Evolution reads your heart rate for the laps you record and shows it beside each lap. It's stored with your account, and only you can see it.</string>
+	<string>Track Evolution reads your heart rate from around your track sessions and shows it beside each lap. It's stored with your account, and only you can see it.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Track Evolution doesn't write anything to Apple Health.</string>
 	<key>UIBackgroundModes</key>

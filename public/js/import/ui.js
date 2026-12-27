@@ -32,6 +32,7 @@ import { bestLapTrace, buildGate, deriveLaps, projectTrace, traceOrigin } from "
 import { anchorPdrBatch } from "./pdr-laps.js";
 import { gateFromSf, lineFits, locateTrack, otherTrackHere, recordingPlace } from "./locate.js";
 import { attachLapChannels } from "./channels.js";
+import { lapStarts } from "../heart-rate.js";
 import { currentUnits, fmtSpeedKph } from "../units.js";
 import {
   clipCandidates,
@@ -270,6 +271,11 @@ export function estimatedNote(p, estCount) {
   return `lap times derived from GPS start/finish crossings (~±0.1–0.3s)`;
 }
 
+function lapStartsField(laps) {
+  const starts = lapStarts(laps);
+  return starts ? { lap_starts: starts } : {};
+}
+
 // One accepted file as the body of `POST /events/:id/sessions` — the
 // event page posts it, the New Event form stages it until the event exists.
 // `label` is what the review's field holds; blank falls back to the file
@@ -283,6 +289,9 @@ export function importSessionBody(r, label, units = currentUnits()) {
     label: (label ?? "").trim() || r.file,
     notes: source + (note ? ` — ${note}` : ""),
     laps: p.laps.map((l) => l.timeMs),
+    // How far into the file each lap began, so a phone can look for heart rate
+    // later (NS-63). A phone recording's own clock never leaves it.
+    ...(p.kind === "live" ? {} : lapStartsField(p.laps)),
     trace: p.bestLapTrace ?? null,
     trace_geo: p.bestLapTrace ? (p.traceGeo ?? null) : null,
     channels: p.lapChannels ?? null,

@@ -857,6 +857,20 @@ public actor APIClient {
         return try await get("/events/\(eventId)/heart-rate", cached: false, as: EventHeartRate.self)
     }
 
+    /// Imported sessions whose recording's file name carries a date and time, for
+    /// *Sync rates*.
+    public func pastHeartRateSessions() async throws -> HeartRatePastSessions {
+        guard scopePrefix == nil else { throw APIError.readOnly }
+        return try await get("/me/heart-rate/past", cached: false, as: HeartRatePastSessions.self)
+    }
+
+    /// Store where in its recording each of a session's laps began.
+    public func putLapStarts(sessionId: Int, _ laps: [HeartRatePast.LapStart]) async throws -> HeartRateStored {
+        guard scopePrefix == nil else { throw APIError.readOnly }
+        return try await send("PUT", "/sessions/\(sessionId)/lap-starts", body: LapStartsBody(laps: laps), cached: false, as: HeartRateStored.self)
+    }
+
+    private struct LapStartsBody: Encodable { let laps: [HeartRatePast.LapStart] }
     private struct HeartRateSwitch: Encodable { let on: Bool }
 
     // MARK: - Publish to YouTube (NS-46)
