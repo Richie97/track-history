@@ -72,6 +72,22 @@ final class HeartRateTests: XCTestCase {
         XCTAssertFalse(heart.isOn)
     }
 
+    /// The system refuses before anything is asked of the server, so the switch
+    /// stays as it was and the page has the system's own words to show.
+    func testAPhoneThatCannotAskLeavesTheSwitchOff() async {
+        let health = CannotAsk()
+        let heart = HeartRateController(auth: AuthController(), health: health, file: PendingFile(folder: folder()))
+        do {
+            try await heart.turnOn()
+            XCTFail("turned on")
+        } catch {
+            XCTAssertTrue(error is CannotAsk.Refused, "\(error)")
+            XCTAssertEqual(heartRateFailure(error), "Missing entitlement.")
+        }
+        XCTAssertFalse(heart.isOn)
+        XCTAssertFalse(heart.phoneAsked)
+    }
+
     func testTheSettingIsAbsentWithNoHealthStoreUnlessThereIsASwitchToTurnOff() {
         XCTAssertTrue(HeartRateSettingsCard.isShown(available: true, on: false))
         XCTAssertFalse(HeartRateSettingsCard.isShown(available: false, on: false))
@@ -125,4 +141,15 @@ private struct NoHealth: HealthReading {
         XCTFail("read")
         return HeartRateReadout()
     }
+}
+
+/// A build the system won't show its sheet for.
+@MainActor
+private struct CannotAsk: HealthReading {
+    struct Refused: LocalizedError { let errorDescription: String? = "Missing entitlement." }
+
+    let isAvailable = true
+    func hasBeenAsked() async -> Bool { false }
+    func ask() async throws { throw Refused() }
+    func heartRate(from startMs: Double, to endMs: Double) async throws -> HeartRateReadout { HeartRateReadout() }
 }

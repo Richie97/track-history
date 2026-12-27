@@ -318,6 +318,11 @@ say, or say differently:
   `isHeartRatePath` keeps it out of IndexedDB and the service worker, and the
   two API clients refuse it a cache and refuse it to a scoped owner (a student,
   a share, the sample).
+- **A service worker older than the route can't keep it either.** It stores
+  every `GET` under `/api`, and it runs the page until the new one takes over,
+  so both reads answer `Vary: *`, which Cache Storage refuses. The new `sw.js`
+  also deletes any copy it finds as it takes over, and the page does after each
+  of the three deletes. A browser test of this pull request found the copy.
 - The Kit's and `:core`'s ports, models and API calls came in this ticket, since
   the fixtures and goldens they are pinned by are shared. No screen uses them yet.
 
@@ -342,6 +347,8 @@ What the iPhone does that the sections above don't say, or say differently:
   or a 5xx keeps it.
 - *Save to a new event* hands the laps' clock over with the draft: it waits until
   the New Event form has posted the session.
+- **Apple's sheet comes before the account's switch.** A phone that can't show it
+  leaves the switch as it was, and the page stays open and says why.
 - The empty state has two wordings: for the first hour, that the watch may still be
   syncing; after it, the two things a driver can check.
 - **Both** purpose strings are in Info.plist. The app writes nothing to Health,

@@ -12,7 +12,7 @@
 // Reading it is Pro, like every trace beyond speed, throttle and brake.
 // Writing, deleting and exporting it are free: no write route checks
 // entitlement, and a lapsed driver can always remove it.
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { AppContext } from "../types";
 import { requireEntitlement } from "../middleware";
@@ -30,6 +30,15 @@ const OWN_LAPS =
 const deleteAllStmt = (db: D1Database, userId: number) =>
   db.prepare(`DELETE FROM lap_heart_rate WHERE lap_id IN (${OWN_LAPS})`).bind(userId);
 
+// Both reads are answered live and kept by nothing. `Vary: *` is for a service
+// worker older than this route: it stores every GET under /api, whatever
+// Cache-Control says, and it runs the page until the new one takes over. Cache
+// Storage refuses an answer that varies on everything (test/api/heart-rate.test.ts).
+const live = (c: Context<AppContext>) => {
+  c.header("Cache-Control", "no-store");
+  c.header("Vary", "*");
+};
+
 // What Settings shows: the switch, and the latest session with a reading and
 // where it came from. No figures, so it isn't gated.
 heartRate.get("/me/heart-rate", async (c) => {
@@ -45,6 +54,7 @@ heartRate.get("/me/heart-rate", async (c) => {
       )
       .bind(userId),
   ]);
+  live(c);
   const row = user.results[0] as { heart_rate_on_at: number | null } | undefined;
   return c.json({ on: row?.heart_rate_on_at != null, last: last.results[0] ?? null });
 });
@@ -156,5 +166,6 @@ heartRate.get("/events/:id/heart-rate", requireEntitlement, async (c) => {
   const laps = (rows.results as { lap_id: number; source: string; avg_bpm: number; max_bpm: number; readings: string }[]).map(
     (r) => ({ lap_id: r.lap_id, source: r.source, avg: r.avg_bpm, max: r.max_bpm, readings: JSON.parse(r.readings) })
   );
+  live(c);
   return c.json({ laps });
 });

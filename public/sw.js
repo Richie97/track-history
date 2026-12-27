@@ -63,6 +63,17 @@ self.addEventListener("install", (e) => {
   );
 });
 
+// Heart rate (NS-63) is read live or not at all: no copy of it is kept.
+const isHeartRate = (url) => /^\/api\/.*\/heart-rate$/.test(new URL(url).pathname);
+
+// The worker this one replaces kept every GET under /api, so it may have left
+// a copy. The rest of the driver's offline data stays.
+async function dropHeartRate() {
+  const cache = await caches.open(DATA_CACHE);
+  const kept = await cache.keys();
+  await Promise.all(kept.filter((req) => isHeartRate(req.url)).map((req) => cache.delete(req, { ignoreVary: true })));
+}
+
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches
@@ -71,6 +82,7 @@ self.addEventListener("activate", (e) => {
         Promise.all(keys.filter((k) => k !== SHELL_CACHE && k !== DATA_CACHE).map((k) => caches.delete(k)))
       )
       .then(() => self.clients.claim())
+      .then(dropHeartRate)
   );
 });
 
@@ -145,8 +157,7 @@ self.addEventListener("fetch", (e) => {
     // Web billing (NS-49): a price or a trial answered from a cache is one the
     // checkout behind it may not honour — the plans are live or not shown.
     if (url.pathname.startsWith("/api/billing/")) return;
-    // Heart rate (NS-63) is read live or not at all: no copy of it is kept.
-    if (/^\/api\/.*\/heart-rate$/.test(url.pathname)) return;
+    if (isHeartRate(url)) return;
     // Best-lap video (NS-45): the file is a ranged stream a cache would copy
     // whole, and its signed URL expires in an hour — neither belongs in a cache.
     if (url.pathname.startsWith("/clips/") || /^\/api\/(students\/\d+\/)?clips\//.test(url.pathname)) return;

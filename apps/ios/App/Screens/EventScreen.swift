@@ -24,6 +24,7 @@ struct EventScreen: View {
     @Environment(RecordingController.self) private var recorder
     @Environment(\.dismiss) private var dismiss
     @Environment(\.layout) private var layout
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// Optional: only the driver's own page reads it (NS-63).
     @Environment(HeartRateController.self) private var heart: HeartRateController?
     /// A student's event, read-only, when a coach opens it (NS-38): every write
@@ -825,43 +826,52 @@ struct EventScreen: View {
                     Button {
                         router.push(owner.link(.lap(eventId: model.eventId, sessionId: session.id, lapId: lap.id)))
                     } label: {
-                        HStack {
-                            // `String(...)` for the same reason as the copyright year in
-                            // Settings: a lap number is an identifier, not a quantity, and
-                            // `Text`'s number formatting would render lap 1024 as "1,024".
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Lap \(String(lap.lapNum))")
-                                    .teStyle(.sm)
-                                    .foregroundStyle(Color(.textMuted))
-                                // Under the number rather than after the time,
-                                // so the times still line up down the page.
-                                if let text = Self.heartText(lap, model.heart) {
-                                    HeartRateLine(text: text)
+                        let heartText = Self.heartText(lap, model.heart)
+                        // At the largest sizes a column beside the time is a word
+                        // wide, so the heart rate has the row's width under it.
+                        let heartBelow = typeSize.isAccessibilitySize
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack {
+                                // `String(...)` for the same reason as the copyright year in
+                                // Settings: a lap number is an identifier, not a quantity, and
+                                // `Text`'s number formatting would render lap 1024 as "1,024".
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Lap \(String(lap.lapNum))")
+                                        .teStyle(.sm)
+                                        .foregroundStyle(Color(.textMuted))
+                                    // Under the number rather than after the time,
+                                    // so the times still line up down the page.
+                                    if let heartText, !heartBelow {
+                                        HeartRateLine(text: heartText)
+                                    }
                                 }
-                            }
-                            Spacer()
-                            if let count = comments?.counts.byLap[lap.id] {
-                                // Coach comments on the lap (NS-52), accented
-                                // while one is unread.
-                                Text("💬 \(count.count)")
+                                Spacer()
+                                if let count = comments?.counts.byLap[lap.id] {
+                                    // Coach comments on the lap (NS-52), accented
+                                    // while one is unread.
+                                    Text("💬 \(count.count)")
+                                        .teStyle(.xs)
+                                        .foregroundStyle(count.unread > 0 ? Color(.accentInk) : Color(.textMuted))
+                                }
+                                if lap.clip != nil {
+                                    // A best-lap video (NS-45) plays on the lap's page.
+                                    Text("▶")
+                                        .teStyle(.xs)
+                                        .foregroundStyle(Color(.accentInk))
+                                }
+                                if lap.timeMs == session.bestLapMs {
+                                    Text("★")
+                                        .teStyle(.xs)
+                                        .foregroundStyle(Color(.accentInk))
+                                }
+                                TETime(ms: lap.timeMs, emphasized: lap.timeMs == session.bestLapMs)
+                                Image(systemName: "chevron.right")
                                     .teStyle(.xs)
-                                    .foregroundStyle(count.unread > 0 ? Color(.accentInk) : Color(.textMuted))
+                                    .foregroundStyle(Color(.textFaint))
                             }
-                            if lap.clip != nil {
-                                // A best-lap video (NS-45) plays on the lap's page.
-                                Text("▶")
-                                    .teStyle(.xs)
-                                    .foregroundStyle(Color(.accentInk))
+                            if let heartText, heartBelow {
+                                HeartRateLine(text: heartText)
                             }
-                            if lap.timeMs == session.bestLapMs {
-                                Text("★")
-                                    .teStyle(.xs)
-                                    .foregroundStyle(Color(.accentInk))
-                            }
-                            TETime(ms: lap.timeMs, emphasized: lap.timeMs == session.bestLapMs)
-                            Image(systemName: "chevron.right")
-                                .teStyle(.xs)
-                                .foregroundStyle(Color(.textFaint))
                         }
                         .contentShape(Rectangle())
                     }

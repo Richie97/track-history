@@ -5,8 +5,9 @@ import TrackEvolutionKit
 /// got a reading, and the ways to delete.
 ///
 /// Off, it is one line and a door to the page that turns it on. The door is a
-/// sheet on this card's own button, so Settings' root keeps the presentations it
-/// has.
+/// sheet on the card, so Settings' root keeps the presentations it has; and on the
+/// card rather than its button, which goes when the switch turns on and would take
+/// the page with it, before the page could say what went wrong.
 struct HeartRateSettingsCard: View {
     @Environment(HeartRateController.self) private var heart
     @Environment(AuthController.self) private var auth
@@ -31,6 +32,7 @@ struct HeartRateSettingsCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .sheet(isPresented: $showingPage) { HeartRatePage() }
         .task(id: Load(on: heart.isOn, revision: heart.revision)) { await load() }
     }
 
@@ -47,7 +49,6 @@ struct HeartRateSettingsCard: View {
             Button("Set up heart rate") { showingPage = true }
                 .buttonStyle(TEButtonStyle(kind: .quiet))
                 .accessibilityIdentifier("heartRateSetUp")
-                .sheet(isPresented: $showingPage) { HeartRatePage() }
         }
     }
 
