@@ -25,11 +25,14 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.trackevolution.screens.SessionStat
 import app.trackevolution.ui.theme.TrackTheme
 
@@ -61,7 +64,7 @@ fun SessionStatsStrip(items: List<SessionStat>, laps: List<Int>, modifier: Modif
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (spark) {
-                    StatCell("Lap times", sparkSpoken(laps)) { LapSparkline(laps, Modifier.size(width = 96.dp, height = CELL_CONTENT_HEIGHT)) }
+                    StatCell("Lap times", sparkSpoken(laps)) { LapSparkline(laps, Modifier.size(width = 96.dp, height = cellContentHeight())) }
                 }
                 figures.forEach { item ->
                     StatCell(item.label, item.spoken) {
@@ -108,8 +111,13 @@ fun SessionStatsStrip(items: List<SessionStat>, laps: List<Int>, modifier: Modif
     }
 }
 
-/** Every cell's content is this tall, so the strip's boxes line up whatever they hold. */
-private val CELL_CONTENT_HEIGHT = 22.dp
+/**
+ * Every cell's content is this tall, so the strip's boxes line up whatever they
+ * hold. It grows with the text: at a fixed height the largest font size lost the
+ * bottom of every figure.
+ */
+@Composable
+private fun cellContentHeight(): Dp = with(LocalDensity.current) { maxOf(22.dp, 22.sp.toDp()) }
 
 internal fun sparkSpoken(laps: List<Int>): String {
     val best = laps.indexOf(laps.minOrNull() ?: 0) + 1
@@ -131,7 +139,7 @@ private fun StatCell(label: String, spoken: String, modifier: Modifier = Modifie
             .clearAndSetSemantics { contentDescription = spoken },
     ) {
         Text(label.uppercase(), style = TrackTheme.typography.eyebrow, color = colors.textMuted)
-        Box(Modifier.height(CELL_CONTENT_HEIGHT), contentAlignment = Alignment.CenterStart) { content() }
+        Box(Modifier.height(cellContentHeight()), contentAlignment = Alignment.CenterStart) { content() }
     }
 }
 
